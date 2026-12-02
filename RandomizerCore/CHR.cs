@@ -115,12 +115,14 @@ public static class CHR
     // Items
     public static int HEART_CONTAINER = 0x1800;
     public static int MAGIC_CONTAINER = 0x1820;
-    public static int TROPHY = 0x32e0;
+    // The trophy, medicine and child are drawn from the item sprite page (ItemTileTable in FullItemShuffle.s:
+    // tiles $F3, $DF, $C9), not their vanilla CHR addresses
+    public static int TROPHY = 0x1a320;
     public static int MIRROR = 0x1a260;
     public static int BAGUS_NOTE = 0x1a280;
-    public static int MEDICINE = 0x3300;
+    public static int MEDICINE = 0x1a1e0;
     public static int WATER = 0x1a2c0;
-    public static int CHILD = 0x5300;
+    public static int CHILD = 0x1a080;
     public static int KEY = 0x8660;
     public static int FAIRY = 0x86a0;
     public static int PBAG = 0x8720;
