@@ -146,6 +146,8 @@ public class RandomizerProperties
     [NotMapped]
     public bool HintMarkers { get; set; }
     [NotMapped]
+    public ProgressionBalancing ProgressionBalancing { get; set; } = ProgressionBalancing.NORMAL;
+    [NotMapped]
     public string ArchipelagoSlotName { get; set; } = "";
     /// <summary>
     /// The text indexes of each Archipelago helpful hint, set while the texts are generated. A hint can use more than one

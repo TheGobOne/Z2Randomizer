@@ -67,6 +67,7 @@ public class ApYamlTests
               randomizer_version: "5.2.4"
               flags: "RANBvv1h+/="
               hash: "ABCDEF"
+              progression_balancing: 50
               replace_fire_with_dash: false
               start_magic_containers: 4
               start_heart_containers: 4
@@ -240,6 +241,18 @@ public class ApYamlTests
         props.ArchipelagoSpellHintSlots = new() { [Collectable.WATER] = 65, [Collectable.TROPHY] = 13, [Collectable.UPSTAB] = 78 };
 
         Build(props, Manifest(), Routes()).Should().Contain("  spell_hint_slots: {Trophy: 13, Water: 65, Upstab: 78}\n");
+    }
+
+    [TestMethod]
+    public void Build_WritesProgressionBalancing()
+    {
+        var props = Props();
+
+        Build(props, Manifest(), Routes()).Should().Contain("  progression_balancing: 50\n");
+
+        props.ProgressionBalancing = ProgressionBalancing.EXTREME;
+
+        Build(props, Manifest(), Routes()).Should().Contain("  progression_balancing: 99\n");
     }
 
     [TestMethod]

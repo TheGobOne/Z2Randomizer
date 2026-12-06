@@ -108,6 +108,8 @@ public static partial class ApYamlBuilder
         sb.Append("  randomizer_version: ").Append(Quoted(randomizerVersion)).Append('\n');
         sb.Append("  flags: ").Append(Quoted(props.Flags ?? "")).Append('\n');
         sb.Append("  hash: ").Append(Quoted(hash.Replace(" ", ""))).Append('\n');
+        // Archipelago's own option: how strongly progression items are moved to earlier spheres
+        sb.Append("  progression_balancing: ").Append((int)props.ProgressionBalancing).Append('\n');
         sb.Append("  replace_fire_with_dash: ").Append(props.ReplaceFireWithDash ? "true" : "false").Append('\n');
         sb.Append("  start_magic_containers: ").Append(props.StartMagicContainers).Append('\n');
         sb.Append("  start_heart_containers: ").Append(props.StartHearts).Append('\n');

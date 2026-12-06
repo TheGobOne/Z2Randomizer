@@ -846,6 +846,13 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private bool prioritizePalaceItems = false;
 
     /// <summary>
+    /// Written to the Archipelago YAML as progression_balancing (0-99). 50 is Archipelago's default.
+    /// </summary>
+    [Reactive]
+    [IgnoreInFlags]
+    private ProgressionBalancing progressionBalancing = ProgressionBalancing.NORMAL;
+
+    /// <summary>
     /// Archipelago mode with helpful hints: a "?" over each town NPC whose helpful hint the player has not read.
     /// On by default; the marks add a little CPU work to every town frame.
     /// </summary>
@@ -1499,6 +1506,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.ArchipelagoMode = archipelagoMode;
         properties.PrioritizePalaceItems = prioritizePalaceItems;
         properties.HintMarkers = hintMarkers;
+        properties.ProgressionBalancing = progressionBalancing;
         if (archipelagoMode)
         {
             if (ArchipelagoSignature.ValidateSlotName(archipelagoSlotName?.Trim()) is { } slotNameError)

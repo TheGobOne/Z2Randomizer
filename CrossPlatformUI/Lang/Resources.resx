@@ -337,6 +337,11 @@ Also writes an ap.yaml file for the Archipelago world with the slot name, seed, 
 <value>Adds the item locations of the palaces to the priority_locations in the ap.yaml, so Archipelago
 fills them with progression items first.</value>
 	</data>
+	<data name="ProgressionBalancingToolTip" xml:space="preserve">
+<value>Archipelago's progression_balancing option, written to the ap.yaml. Higher values make Archipelago move
+progression items to earlier spheres so you wait less on other players. Normal is 50 (Archipelago's default),
+Extreme is 99 and Disabled is 0.</value>
+	</data>
 	<data name="HintMarkersToolTip" xml:space="preserve">
 <value>Draws a white "?" over each town NPC who has a helpful hint you have not read yet. Needs Helpful Hints
 to be on. Adds a little CPU work to every town frame.</value>

@@ -883,6 +883,24 @@ public enum LessImportantLocationsOption
     RANDOM,
 }
 
+/// <summary>
+/// The Archipelago progression_balancing option. The value of each member is the number written to the YAML (0-99).
+/// </summary>
+[DefaultValue(NORMAL)]
+public enum ProgressionBalancing
+{
+    [Description("Disabled")]
+    DISABLED = 0,
+    [Description("Low")]
+    LOW = 25,
+    [Description("Normal")]
+    NORMAL = 50,
+    [Description("High")]
+    HIGH = 75,
+    [Description("Extreme")]
+    EXTREME = 99,
+}
+
 [DefaultValue(PATH)]
 public enum RiverDevilBlockerOption
 {
@@ -1008,6 +1026,7 @@ public record EnumDescription
 
 public static class Enums
 {
+    public static IEnumerable<EnumDescription> ProgressionBalancingList { get; } = ToDescriptions<ProgressionBalancing>();
     public static IEnumerable<EnumDescription> StartingTechList { get; } = ToDescriptions<StartingTechs>();
     public static IEnumerable<EnumDescription> StartingLivesList { get; } = ToDescriptions<StartingLives>();
     public static IEnumerable<EnumDescription> AttackEffectivenessList { get; } = ToDescriptions<AttackEffectiveness>();
