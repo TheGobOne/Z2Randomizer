@@ -45,18 +45,8 @@
                 <TextBlock Text="Builds the seed in memory and saves only the YAML. Generate saves the ROM too." FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0 4 0 0"/>
                 <TextBlock Text="{Binding RandomizerViewModel.YamlExportStatus}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0 4 0 0"/>
             </StackPanel>
-            <ComboBox
-                IsVisible="{Binding Config.ArchipelagoMode}"
-                Margin="17 18 17 0"
-                Theme="{StaticResource MaterialOutlineComboBox}"
-                ItemsSource="{Binding Source={x:Static rc:Enums.ProgressionBalancingList}}"
-                SelectedItem="{Binding Config.ProgressionBalancing, Converter={x:Static ui:Util.EnumConvert}}"
-                assists:ComboBoxAssist.Label="Progression Balancing"
-            >
-                <ToolTip.Tip><TextBlock Text="{x:Static lang:Resources.ProgressionBalancingToolTip}"/></ToolTip.Tip>
-            </ComboBox>
             <!-- Outlined text field with its label sitting in the border, to match the drop-downs -->
-            <Grid Margin="17 18 17 6" IsVisible="{Binding Config.ArchipelagoMode}">
+            <Grid Margin="17 18 17 0" IsVisible="{Binding Config.ArchipelagoMode}">
                 <Border
                     BorderBrush="{DynamicResource MaterialDesignTextBoxBorder}"
                     BorderThickness="1"
@@ -124,6 +114,17 @@
                 IsChecked="{Binding Config.IncludeQuestItemsInShuffle, Mode=OneWay}"
                 Content="Town quest items (water, mirror, Bagu's note)"
             />
+            <Grid Margin="17 18 17 6" IsVisible="{Binding Config.ArchipelagoMode}">
+                <ComboBox
+                    Margin="0"
+                    Theme="{StaticResource MaterialOutlineComboBox}"
+                    ItemsSource="{Binding Source={x:Static rc:Enums.ProgressionBalancingList}}"
+                    SelectedItem="{Binding Config.ProgressionBalancing, Converter={x:Static ui:Util.EnumConvert}}"
+                    assists:ComboBoxAssist.Label="Progression Balancing"
+                >
+                    <ToolTip.Tip><TextBlock Text="{x:Static lang:Resources.ProgressionBalancingToolTip}"/></ToolTip.Tip>
+                </ComboBox>
+            </Grid>
         </StackPanel>
     </Grid>
 </UserControl>
