@@ -148,7 +148,7 @@ public static class CHR
     public static readonly SpriteTile[] PBagTiles = [new(PBAG, 1, 2, [(0, 0)])];
     public static readonly SpriteTile[] JarTiles = [new(JAR, 1, 2, [(0, 0)])];
     public static readonly SpriteTile[] ShieldTiles = [new(0x1a3a0, 1, 2, [(0, 0), (1, 0, flipH: true)])];
-    public static readonly SpriteTile[] JumpTiles = [new(0x1a140, 1, 2, [(0, 0)]), new(0x1a120, 1, 2, [(1, 0)])];
+    public static readonly SpriteTile[] JumpTiles = [new(0x1a120, 1, 2, [(0, 0)]), new(0x1a140, 1, 2, [(1, 0, flipH: true)])];
     public static readonly SpriteTile[] LifeTiles = [new(0x1a160, 1, 2, [(0, 0)]), new(0x1a180, 1, 2, [(1, 0, flipH: true)])];
     public static readonly SpriteTile[] FireTiles = [new(0x520, 1, 2, [(0, 0)])];
     public static readonly SpriteTile[] ReflectTiles = [new(0x1a1a0, 1, 2, [(0, 0)]), new(0x1a1c0, 1, 2, [(1, 0, flipH: true)])];
