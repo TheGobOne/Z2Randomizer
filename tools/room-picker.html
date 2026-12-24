@@ -9,7 +9,7 @@
   <base href="https://initsu.github.io/Z2R-Rooms/">
   <link rel="stylesheet" href="index.css">
   <style>
-    body { padding-bottom: 7rem; }
+    body { padding-bottom: 10rem; }
     .room { cursor: pointer; outline: 4px solid transparent; }
     .room:hover { outline-color: #888; }
     .room[aria-checked="true"] { outline-color: #4caf50; background: #1f3a21; }
@@ -25,9 +25,13 @@
   <p id="loading" role="status">Loading rooms...</p>
   <div id="picker-bar" hidden>
     <div id="counts" role="status"></div>
+    <label>Description <input id="description" type="text" size="70" placeholder="Shown in the app under Pool File when this pool is picked"></label>
     <button id="pick-shown">Pick all shown</button>
     <button id="clear-shown">Clear all shown</button>
+    <button id="load">Load YAML...</button>
+    <input id="load-file" type="file" accept=".yaml,.yml" hidden>
     <button id="download">Download CustomRoomPool.yaml</button>
+    <div id="load-status" role="status"></div>
     <div>Save it in %LOCALAPPDATA%\Z2Randomizer\RoomPools (rename it as you like), then choose Palaces &gt; Room Pool &gt; Custom and pick it under Pool File.</div>
   </div>
   <script>
@@ -52,6 +56,42 @@
       // because the app ignores a pick of the disabled half on its own.
       const imageOf = card => card.querySelector('img').getAttribute('src');
       const picked = new Set(JSON.parse(localStorage.getItem('z2r-room-picks') ?? '[]'));
+      let poolName = 'My Room Pool';
+      const descriptionBox = byId('description');
+      descriptionBox.value = localStorage.getItem('z2r-room-description') ?? '';
+      descriptionBox.addEventListener('input', () => localStorage.setItem('z2r-room-description', descriptionBox.value));
+
+      // Reads one YAML value: double-quoted, single-quoted or plain.
+      function scalar(text) {
+        text = text.trim();
+        let match;
+        if ((match = text.match(/^"(?:[^"\\]|\\.)*"/))) { return JSON.parse(match[0]); }
+        if ((match = text.match(/^'((?:[^']|'')*)'/))) { return match[1].replaceAll("''", "'"); }
+        return text.replace(/\s+#.*$/, '').trim();
+      }
+
+      // Reads name, description and rooms_include, and lists the other top-level keys. This is not a full YAML parser.
+      function parsePool(text) {
+        const pool = { name: null, description: null, rooms: null, other: [] };
+        let inRooms = false;
+        for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+          if (/^\s*(#.*)?$/.test(line)) { continue; }
+          const item = line.match(/^\s*-\s+(.*)$/);
+          if (inRooms && item) { pool.rooms.push(scalar(item[1])); continue; }
+          inRooms = false;
+          const key = line.match(/^([A-Za-z_]\w*)\s*:\s*(.*)$/);
+          if (!key) { continue; }
+          const [, name, value] = key;
+          if (name === 'rooms_include') {
+            // A list written on the same line, such as [a, b], is not read.
+            if (scalar(value) === '') { pool.rooms = []; inRooms = true; }
+          } else if (name === 'name') { pool.name = scalar(value); }
+          // A description over several lines (> or | or an indented continuation) is not read.
+          else if (name === 'description' && scalar(value) !== '' && !/^[>|]/.test(value.trim())) { pool.description = scalar(value); }
+          else { pool.other.push(name); }
+        }
+        return pool;
+      }
 
       function setPicked(targets, on) {
         const images = new Set(targets.map(imageOf));
@@ -89,10 +129,43 @@
       const shown = () => cards.filter(card => card.getClientRects().length > 0);
       byId('pick-shown').addEventListener('click', () => setPicked(shown(), true));
       byId('clear-shown').addEventListener('click', () => setPicked(shown(), false));
+      byId('load').addEventListener('click', () => byId('load-file').click());
+      byId('load-file').addEventListener('change', async event => {
+        const file = event.target.files[0];
+        event.target.value = ''; // lets the same file be loaded again
+        if (!file) { return; }
+        const status = byId('load-status');
+        let pool;
+        try { pool = parsePool(await file.text()); }
+        catch (error) { status.textContent = `Could not read ${file.name} (${error.message}).`; return; }
+        if (!pool.rooms?.length) {
+          status.textContent = `${file.name} has no rooms_include list, so nothing was loaded. Write it as one "- Room name" per line.`;
+          return;
+        }
+        const wanted = new Set(pool.rooms);
+        const found = cards.filter(card => wanted.has(nameOf(card)));
+        const known = new Set(found.map(nameOf));
+        const missing = pool.rooms.filter(name => !known.has(name));
+        if (pool.name) { poolName = pool.name; }
+        descriptionBox.value = pool.description ?? '';
+        localStorage.setItem('z2r-room-description', descriptionBox.value);
+        picked.clear();
+        setPicked(found, true);
+        const notes = [`Loaded ${file.name}: ${picked.size} rooms picked, replacing the earlier picks.`];
+        if (missing.length) {
+          const shownNames = missing.slice(0, 5).join(', ');
+          notes.push(`${missing.length} not on this page, so left out: ${shownNames}${missing.length > 5 ? `, and ${missing.length - 5} more` : ''}.`);
+        }
+        if (pool.other.length) { notes.push(`Not kept, because this page only writes rooms_include: ${pool.other.join(', ')}.`); }
+        status.textContent = notes.join(' ');
+      });
       byId('download').addEventListener('click', () => {
         // A JSON string is also a valid double-quoted YAML string.
         const names = cards.map(nameOf).filter(name => picked.has(name)).map(name => `- ${JSON.stringify(name)}\n`);
-        const yaml = `name: "My Room Pool"\nrooms_include:\n${names.join('')}`;
+        const description = descriptionBox.value.trim();
+        const yaml = `name: ${JSON.stringify(poolName)}\n` +
+          (description ? `description: ${JSON.stringify(description)}\n` : '') +
+          `rooms_include:\n${names.join('')}`;
         const url = URL.createObjectURL(new Blob([yaml], { type: 'application/yaml' }));
         Object.assign(document.createElement('a'), { href: url, download: 'CustomRoomPool.yaml' }).click();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
