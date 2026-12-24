@@ -53,7 +53,12 @@ public class DesktopFileService : IFileSystemService
         // Older versions read a single pool file directly from the settings folder.
         var oldPool = Path.Combine(SettingsBasePath, "CustomRoomPool.yaml");
         var newPool = Path.Combine(UserRoomPoolsPath, "CustomRoomPool.yaml");
-        if (File.Exists(oldPool) && !File.Exists(newPool)) { File.Move(oldPool, newPool); }
+        if (File.Exists(oldPool) && !File.Exists(newPool))
+        {
+            // A locked file must not stop the app from starting. The next start tries again.
+            try { File.Move(oldPool, newPool); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     private string FullPath(IFileSystemService.RandomizerPath path, string filename) =>

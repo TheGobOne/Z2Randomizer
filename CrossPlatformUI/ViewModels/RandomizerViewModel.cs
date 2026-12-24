@@ -45,6 +45,15 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
     [RUISG.Reactive]
     public partial IReadOnlyList<string> RoomPoolFiles { get; private set; } = [];
 
+    /// <summary>The saved pool file, or null until it is listed, because the drop-down only shows a listed item.</summary>
+    [JsonIgnore]
+    public string? SelectedRoomPoolFile
+    {
+        get => RoomPoolFiles.Contains(Main.Config.CustomRoomPoolFile) ? Main.Config.CustomRoomPoolFile : null;
+        // The drop-down sends null when its list changes. That must not erase the saved choice.
+        set { if (value != null) { Main.Config.CustomRoomPoolFile = value; } }
+    }
+
     private CancellationTokenSource? customRoomRefresh;
     private (string Rooms, string Spec, RoomDiagnostic[] Warnings)? acknowledgedWarnings;
 
@@ -205,9 +214,13 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         // Replacing an identical list would make the drop-down clear its selection.
         if (!files.SequenceEqual(RoomPoolFiles)) { RoomPoolFiles = files; }
         var saved = Main.Config.CustomRoomPoolFile;
-        if (files.Count == 0 || files.Contains(saved)) { return false; }
-        Main.Config.CustomRoomPoolFile = files.Contains(CustomRoomLoader.SpecFilename) ? CustomRoomLoader.SpecFilename : files[0];
-        return true;
+        bool replaceSaved = files.Count != 0 && !files.Contains(saved);
+        if (replaceSaved)
+        {
+            Main.Config.CustomRoomPoolFile = files.Contains(CustomRoomLoader.SpecFilename) ? CustomRoomLoader.SpecFilename : files[0];
+        }
+        this.RaisePropertyChanged(nameof(SelectedRoomPoolFile));
+        return replaceSaved;
     }
 
     private async Task<CustomRoomSnapshot?> RefreshRoomPool(bool reviewAgain = false)
