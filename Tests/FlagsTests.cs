@@ -390,6 +390,18 @@ public class FlagsTests
     }
 
     [TestMethod]
+    public void CustomRoomPoolFileDefaultsAndIsIgnoredByFlags()
+    {
+        RandomizerConfiguration config = new();
+        var originalFlags = config.SerializeFlags();
+
+        Assert.AreEqual("CustomRoomPool.yaml", config.CustomRoomPoolFile);
+        config.CustomRoomPoolFile = "Mine.yaml";
+
+        Assert.AreEqual(originalFlags, config.SerializeFlags());
+    }
+
+    [TestMethod]
     public void DiffReturnsNothingForIdenticalConfigs()
     {
         RandomizerConfiguration config = new();

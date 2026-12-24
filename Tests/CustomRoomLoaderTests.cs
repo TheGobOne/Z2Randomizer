@@ -336,6 +336,20 @@ public class CustomRoomLoaderTests
     }
 
     [TestMethod]
+    public async Task OverrideErrorsNameTheChosenPoolFile()
+    {
+        var spec = RoomPoolSpecDeserializer.FromString("""
+            rooms:
+              - name: Missing room
+            """);
+        var result = await CustomRoomLoader.LoadAsync(Bundled(), spec, "Rooms",
+            () => Task.FromResult<IEnumerable<string>>([]), _ => throw new InvalidOperationException(),
+            specFilename: "Mine.yaml");
+
+        Assert.AreEqual("Mine.yaml", result.Diagnostics.Single(d => d.Id == "UnknownRoomOverride").Source);
+    }
+
+    [TestMethod]
     public async Task LoadedHashCoversAllDefinitionsAndIgnoresFormatAndSuppressions()
     {
         var bundled = new PalaceRooms(Array.Empty<Room>());

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -39,6 +40,10 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
     [JsonIgnore]
     [RUISG.Reactive]
     public partial bool CustomRoomsReady { get; private set; }
+
+    [JsonIgnore]
+    [RUISG.Reactive]
+    public partial IReadOnlyList<string> RoomPoolFiles { get; private set; } = [];
 
     private CancellationTokenSource? customRoomRefresh;
     private (string Rooms, string Spec, RoomDiagnostic[] Warnings)? acknowledgedWarnings;
@@ -155,7 +160,11 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
 
         var canReload = Main.RomFileViewModel.HasRomDataObservable
             .CombineLatest(this.WhenAnyValue(x => x.IsLoadingCustomRooms), (hasRom, loading) => hasRom && !loading);
-        ReloadRooms = ReactiveCommand.CreateFromTask(async () => { await RefreshRoomPool(reviewAgain: true); }, canReload);
+        ReloadRooms = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await RefreshRoomPoolFiles();
+            await RefreshRoomPool(reviewAgain: true);
+        }, canReload);
 
         VisitDiscord = ReactiveCommand.CreateFromTask<Control>(async control =>
         {
@@ -187,6 +196,20 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         this.WhenActivated(OnActivate);
     }
 
+    /// <summary>Lists the pool files, and picks another one when the saved choice is gone.</summary>
+    /// <returns>True when the choice changed. That change starts its own room refresh.</returns>
+    private async Task<bool> RefreshRoomPoolFiles()
+    {
+        var roomLoader = App.Current!.Services!.GetRequiredService<RoomLoaderService>();
+        var files = await roomLoader.ListRoomPools();
+        // Replacing an identical list would make the drop-down clear its selection.
+        if (!files.SequenceEqual(RoomPoolFiles)) { RoomPoolFiles = files; }
+        var saved = Main.Config.CustomRoomPoolFile;
+        if (files.Count == 0 || files.Contains(saved)) { return false; }
+        Main.Config.CustomRoomPoolFile = files.Contains(CustomRoomLoader.SpecFilename) ? CustomRoomLoader.SpecFilename : files[0];
+        return true;
+    }
+
     private async Task<CustomRoomSnapshot?> RefreshRoomPool(bool reviewAgain = false)
     {
         customRoomRefresh?.Cancel();
@@ -214,7 +237,7 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         try
         {
             var roomLoader = App.Current!.Services!.GetRequiredService<RoomLoaderService>();
-            var snapshot = await roomLoader.LoadCustomRooms(new VanillaRoomData(rom), refresh.Token);
+            var snapshot = await roomLoader.LoadCustomRooms(new VanillaRoomData(rom), Main.Config.CustomRoomPoolFile, refresh.Token);
             refresh.Token.ThrowIfCancellationRequested();
 
             var diagnostics = snapshot.Result.Diagnostics;
@@ -225,7 +248,7 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
                 return null;
             }
 
-            RoomPoolText = $"{snapshot.Spec.Description}\n\n(Hash: {hash})";
+            RoomPoolText = $"{snapshot.Spec.Description}\n\n(Hash: {hash})".TrimStart();
             var warnings = diagnostics.ToArray();
             bool accepted = true;
             if (warnings.Length != 0 && (reviewAgain || acknowledgedWarnings is not { } previous ||
@@ -282,8 +305,14 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         }
 
         var roomInputs = Main.RomFileViewModel.RomDataObservable.CombineLatest(
-            Main.WhenAnyValue(x => x.Config.RoomPoolOption), (rom, option) => (rom, option)).DistinctUntilChanged();
-        SubscribeExtensions.Subscribe(roomInputs, inputs => { _ = RefreshRoomPool(); })
+            Main.WhenAnyValue(x => x.Config.RoomPoolOption), Main.WhenAnyValue(x => x.Config.CustomRoomPoolFile),
+            (rom, option, poolFile) => (rom, option, poolFile)).DistinctUntilChanged();
+        SubscribeExtensions.Subscribe(roomInputs, async inputs =>
+        {
+            // Changing the saved choice raises this again, so the refresh waits for that pass.
+            if (inputs.option == RoomPoolOption.CUSTOM && await RefreshRoomPoolFiles()) { return; }
+            _ = RefreshRoomPool();
+        })
             .DisposeWith(disposables);
 
         // flag updates from RandomizerConfiguration always overwrites our flag input

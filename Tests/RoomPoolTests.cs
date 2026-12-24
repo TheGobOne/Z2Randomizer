@@ -292,7 +292,7 @@ public class RoomPoolTests
     public void Test_Presets()
     {
         var palaceRooms = TestRoomFiles.LoadBundledWithSyntheticRom();
-        var roomPoolYaml = Util.ReadAllTextFromFile("CustomRoomPool.yaml");
+        var roomPoolYaml = Util.ReadAllTextFromFile(Path.Combine(CustomRoomLoader.SpecFolder, CustomRoomLoader.SpecFilename));
         var roomPoolSpec = RoomPoolSpecDeserializer.FromString(roomPoolYaml);
 
         var props = CreateMockProps(blockersAnywhere: true);

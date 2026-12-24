@@ -26,11 +26,15 @@ public sealed record CustomRoomLoadResult(PalaceRooms? Rooms, IReadOnlyList<Room
 /// </summary>
 public static class CustomRoomLoader
 {
+    /// <summary>Folder that holds the pool files a player can choose from.</summary>
+    public const string SpecFolder = "RoomPools";
+    /// <summary>The pool file used when none is chosen.</summary>
     public const string SpecFilename = "CustomRoomPool.yaml";
 
     public static async Task<CustomRoomLoadResult> LoadAsync(PalaceRooms bundledRooms, RoomPoolSpec spec,
         string folder, Func<Task<IEnumerable<string>>> listFiles, Func<string, Task<string>> readFile,
-        CancellationToken cancellationToken = default, VanillaRoomData? vanillaRoomData = null)
+        CancellationToken cancellationToken = default, VanillaRoomData? vanillaRoomData = null,
+        string specFilename = SpecFilename)
     {
         var files = new List<RoomFileInput>();
         var inputs = new List<RoomValidationInput>();
@@ -89,7 +93,7 @@ public static class CustomRoomLoader
         // An ambiguous external name cannot be used as an override target.
         var unambiguous = definitions.Where(room => room.Name != null && !invalidNames.Contains(room.Name))
             .ToDictionary(room => room.Name, StringComparer.Ordinal);
-        var changed = ApplyOverrides(spec, unambiguous, diagnostics);
+        var changed = ApplyOverrides(spec, specFilename, unambiguous, diagnostics);
         var effectiveInputs = changed.Values.ToList();
         var externalByName = external.Where(input => input.Room.Name != null && !invalidNames.Contains(input.Room.Name))
             .ToDictionary(input => input.Room.Name, StringComparer.Ordinal);
@@ -171,7 +175,7 @@ public static class CustomRoomLoader
         }
     }
 
-    private static Dictionary<string, RoomValidationInput> ApplyOverrides(RoomPoolSpec spec,
+    private static Dictionary<string, RoomValidationInput> ApplyOverrides(RoomPoolSpec spec, string specFilename,
         Dictionary<string, Room> rooms, List<RoomDiagnostic> diagnostics)
     {
         var changed = new Dictionary<string, RoomValidationInput>(StringComparer.Ordinal);
@@ -212,7 +216,7 @@ public static class CustomRoomLoader
                 if (prior != null || rule.Enabled != original.Enabled || !string.IsNullOrEmpty(rule.Sideview) ||
                     !string.IsNullOrEmpty(rule.Enemies) || rule.ItemPresenceBits.HasValue)
                 {
-                    changed[rule.Name] = new(room, SpecFilename, index);
+                    changed[rule.Name] = new(room, specFilename, index);
                 }
             }
             catch (Exception exception) when (exception is FormatException or OverflowException)
@@ -234,6 +238,6 @@ public static class CustomRoomLoader
         }
 
         void Error(string id, string message, int? roomIndex = null, string? name = null) =>
-            diagnostics.Add(new(id, RoomDiagnosticSeverity.Error, SpecFilename, roomIndex, name, false, message));
+            diagnostics.Add(new(id, RoomDiagnosticSeverity.Error, specFilename, roomIndex, name, false, message));
     }
 }

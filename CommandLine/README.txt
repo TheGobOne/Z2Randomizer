@@ -18,7 +18,7 @@ Release tar.gz archives preserve executable permissions.
 PalaceRooms.json contains the bundled palace room definitions. Generation
 settings select which rooms can be drawn from it. DefaultPlayerOptions.json
 supplies player settings such as the sprite, music, and low-health beep.
-CustomRoomPool.yaml and the Rooms/ folder let you define your own room pool.
+The RoomPools/ and Rooms/ folders let you define your own room pool.
 
 Generate a ROM from flags
 -------------------------
@@ -81,14 +81,15 @@ Use a custom room pool
 
 Change RoomPoolOption in settings.json to "CUSTOM" and rerun the -c
 command. You can also use a flag string with Palaces > Room Pool set to
-Custom in the desktop app. Z2R reads CustomRoomPool.yaml beside the
-executable when run from the extracted folder. Edit or replace this
-file to choose groups, include or exclude individual rooms, or set
-room overrides.
+Custom in the desktop app. Z2R reads RoomPools/CustomRoomPool.yaml beside
+the executable when run from the extracted folder. To use another file in
+RoomPools/, set "CustomRoomPoolFile" in settings.json to its name. Edit or
+replace the pool file to choose groups, include or exclude individual
+rooms, or set room overrides.
 
 Put loose .json or .yaml room files directly in Rooms/ beside the
 executable. These rooms default to group CUSTOM, which is enabled in the
-packaged CustomRoomPool.yaml. See Rooms/README.txt for room examples.
+packaged RoomPools/CustomRoomPool.yaml. See Rooms/README.txt for room examples.
 
 Troubleshooting
 ---------------
@@ -99,4 +100,4 @@ Troubleshooting
                          or pass a JSON configuration with -c.
   Output path error      Create the folder first and point -o to it.
   Missing data files     Extract the whole archive into one folder. For a
-                         custom pool, check CustomRoomPool.yaml and Rooms/.
+                         custom pool, check RoomPools/ and Rooms/.

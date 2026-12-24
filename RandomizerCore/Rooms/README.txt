@@ -3,8 +3,14 @@ Custom palace rooms
 Put .json or .yaml room files directly here in Rooms/, then select
 Custom under Palaces → Room Pool. The app refreshes the files before generation.
 
-CustomRoomPool.yaml controls which rooms are included. Rooms in this folder
-default to group CUSTOM. Add CUSTOM to the pool's groups_include list, or
+A pool file controls which rooms are included. Pool files are .yaml files in
+the RoomPools folder: either the one beside the program (it holds the example
+CustomRoomPool.yaml), or the RoomPools folder in the Z2Randomizer settings
+folder (%LOCALAPPDATA%\Z2Randomizer\RoomPools on Windows). A file in the settings
+folder replaces a program file with the same name. When Custom is selected,
+the Palaces tab has a Pool File drop-down that lists every file.
+
+Rooms in this folder default to group CUSTOM. Add CUSTOM to the pool's groups_include list, or
 enable it through a groups entry:
 
 groups:

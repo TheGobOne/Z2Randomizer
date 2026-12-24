@@ -843,6 +843,11 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [IgnoreInFlags]
     private string outputFilenameTemplate = OutputFilenameFormatter.DefaultTemplate;
 
+    /// <summary>Which pool file in the RoomPools folder the Custom room pool reads.</summary>
+    [Reactive]
+    [IgnoreInFlags]
+    private string customRoomPoolFile = CustomRoomLoader.SpecFilename;
+
 
     [Reactive]
     [IgnoreInFlags]
