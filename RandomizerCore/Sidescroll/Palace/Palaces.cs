@@ -216,6 +216,17 @@ public class Palaces
             room.SetEffectiveRequirements(source.GetEffectiveRequirements(true), true);
         }
 
+        // So does a boss that guards an item. The search for reachable items reads the Link requirements in Mario mode too.
+        foreach (Palace palace in new[] { palaces[3], palaces[4] })
+        {
+            var requirements = palace.BossRoom!.GetEffectiveRequirements(props.MarioMode);
+            foreach (Room room in palace.ItemRooms.Where(room => room.HasTag(GuardianDoors.BossTag)))
+            {
+                room.SetEffectiveRequirements(requirements, false);
+                room.SetEffectiveRequirements(requirements, true);
+            }
+        }
+
         foreach (Room room in palaces.SelectMany(i => i.ItemRooms).Where(i => i.Collectable == null))
         {
             room.Collectable = Collectable.LARGE_BAG;

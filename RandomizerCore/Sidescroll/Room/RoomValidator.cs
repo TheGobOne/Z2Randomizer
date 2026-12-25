@@ -773,6 +773,8 @@ public static class RoomValidator
             {
                 Error("GuardianDoorSharesPage", "A collectable on the door's page would vanish when the guardian dies.");
             }
+            if (sv.SpritePalette != 0) { Error("GuardianSpritePalette", "The red door needs sprite palette 0. Other sprite palettes color it teal, black or magenta."); }
+            if (room.HasTag(GuardianDoors.GateTag)) { return; } // its guardians are in other rooms
             byte guardianId = GuardianDoors.GuardianId(room);
             int guardians = ee.Enemies.Count(enemy => enemy.IdByte == guardianId);
             if (guardians != 1) { Error("GuardianCount", $"A guardian room needs exactly one guardian (enemy 0x{guardianId:X2}), but has {guardians}."); }
@@ -782,7 +784,6 @@ public static class RoomValidator
             {
                 Error("GuardianEntranceBehindDoor", "Link must always enter in front of the door. Add a requirement of OUT_OF_LOGIC to the route from the exit behind the door to the exit in front.");
             }
-            if (sv.SpritePalette != 0) { Error("GuardianSpritePalette", "The red door needs sprite palette 0. Other sprite palettes color it teal, black or magenta."); }
         }
 
         private void CheckDoorsKeyRequirement<T>(Room room, SideviewEditable<T> sv) where T : struct, Enum

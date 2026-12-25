@@ -1338,6 +1338,7 @@ CheckController1ForUpAMagic:
             """;
         asm.Module().Code(
             $"GUARDIAN_ROOM_COUNT = {rows.Count}\n" +
+            (rows.Any(entry => entry.Id >= GuardianDoors.GateRowId) ? "GAUNTLET_GATES = 1\n" : "") +
             Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.GuardianDoor.s") +
             Lists("PRG4") + Lists("PRG5"),
             "guardian_door.s");
@@ -2324,6 +2325,37 @@ SelectHorizontalExitSlot:
         a.Module().Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.BuffCarock.s"), "buff_carock.s");
     }
 
+    /// <summary>The bytes of bank 4 that vanilla leaves unused: the FREE "PRG4" lines in FreeSpace.s.</summary>
+    private static readonly (int Start, int End)[] Bank4FreeRanges =
+    [
+        (0x83DC, 0x8470), (0x84F0, 0x8500), (0x8508, 0x850C), (0x870E, 0x871B), (0x8817, 0x88A0), (0x8EC3, 0x9400),
+        (0x9EE0, 0xA000), (0xA3FB, 0xA440), (0xA539, 0xA640), (0xA765, 0xA900), (0xBEFD, 0xBF00), (0xBF60, 0xC000),
+    ];
+
+    /// <summary>
+    /// Returns bank 4 with Harder Carock added, for the Gauntlet's copy. Bank 4 itself stays as it is, so palace 4
+    /// keeps its Carock. The assembler may only use bytes that are $FF now, so it cannot overwrite other patches.
+    /// </summary>
+    public async Task<byte[]> HarderCarockBank4(Assembler a)
+    {
+        const int bank4 = PrgRomOffs + 4 * 0x4000;
+        byte[] bank = GetBytes(bank4, 0x4000);
+        var module = a.Module();
+        foreach (var (first, end) in Bank4FreeRanges)
+        {
+            for (int i = first - 0x8000; i < end - 0x8000; i++)
+            {
+                int start = i;
+                while (i < end - 0x8000 && bank[i] == 0xFF) { i++; }
+                if (i - start > 1) { module.Free("PRG4", (ushort)(0x8000 + start), (ushort)(0x8000 + i - 1)); }
+            }
+        }
+        module.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.BuffCarock.s"), "buff_carock.s");
+        var result = await a.Apply((byte[])rawdata.Clone());
+        if (!result.success) { throw new ImpossibleException("Harder Carock does not fit into the Gauntlet's boss bank."); }
+        return result.romdata!.Skip(bank4).Take(0x4000).ToArray();
+    }
+
     /*
     public void AggressiveThunderbird()
     {
@@ -2461,6 +2493,7 @@ SelectHorizontalExitSlot:
         var a = asm.Module();
         byte helmetRoom = palaces[1].BossRoom!.Map;
         a.Assign("HelmetRoom", helmetRoom);
+        a.Assign("HELMETHEAD_ITEM_GUARDIAN", palaces[1].ItemRooms.Any(room => room.Boss == Boss.HELMETHEAD) ? 1 : 0);
         SetBossHpBarDivisors(a, randomizedStats);
         a.Assign("RANDOM_BOSS_ITEM", props.BossItem ? 1 : 0);
         a.Assign("AGGRESSIVE_TBIRD", props.AggressiveTbird ? 1 : 0);
@@ -2491,6 +2524,10 @@ SelectHorizontalExitSlot:
         {
             a.Assign("ENABLE_Z2_MARIO", 1);
         }
+        if (greatPalace.AllRooms.FirstOrDefault(room => room.Name == GauntletPalaceGenerator.DarkLinkRoomName) is { } darkLinkRoom)
+        {
+            a.Assign("DARK_LINK_MAP", darkLinkRoom.Map);
+        }
         a.Code($"""
             GAUNTLET_PRG_BANK = {GauntletRomBanks[0] / 2}
             GAUNTLET_ROOM_COUNT = {rooms.Count}
@@ -2500,6 +2537,14 @@ SelectHorizontalExitSlot:
 
             """ + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Gauntlet.s") + $"""
 
+            ; The hub's statue (enemy 5) always drops the red jar. Vanilla drops a Red Fokka when RNG bit 7 is set.
+            ; The lda was at $A536 (BD 1B 05). The bpl after it is always taken now, so the jar branch runs.
+            .segment "PRG5"
+            .org $A536
+                lda #$00
+                nop
+
+            .segment "PRG7"
             .reloc
             GauntletMaps:
                 .byte {Bytes(rooms.Select(room => (int)room.Map))}
@@ -2517,13 +2562,14 @@ SelectHorizontalExitSlot:
     /// Copies bank 4 to <see cref="GauntletRomBanks"/> and makes the bosses harder in the copy only,
     /// so palaces 1 to 6 keep their bosses. Call after everything else that writes to bank 4.
     /// </summary>
+    /// <param name="bank4WithHarderCarock">Bank 4 with <c>BuffCarock.s</c>, from <see cref="HarderCarockBank4"/>. Null when Hard Bosses already added it to bank 4.</param>
     /// <remarks>docs/gauntlet-research.md explains the edits.</remarks>
-    public void BuildGauntletBossBank(StatRandomizer stats, bool ohko, byte helmetheadMap)
+    public void BuildGauntletBossBank(StatRandomizer stats, bool ohko, byte helmetheadMap, byte[]? bank4WithHarderCarock = null)
     {
         const int bank4 = PrgRomOffs + 4 * 0x4000;
         int copy = PrgRomOffs + GauntletRomBanks[0] * 0x2000 - bank4; // add to a bank 4 offset to get the copy
         if (GetBytes(bank4 + copy, 0x4000).Any(b => b != 0)) { throw new ImpossibleException("The Gauntlet's ROM bank is already in use."); }
-        Put(bank4 + copy, GetBytes(bank4, 0x4000));
+        Put(bank4 + copy, bank4WithHarderCarock ?? GetBytes(bank4, 0x4000));
 
         void Edit(int offset, byte[] expected, byte[] replacement)
         {
@@ -2562,20 +2608,16 @@ SelectHorizontalExitSlot:
         int mapCall = 0x13AD3 + copy;
         if (GetByte(mapCall) != 0x20) { throw new ImpossibleException("The Gauntlet found no call to the Helmethead check."); }
         int mapCheck = GetShort(mapCall + 2, mapCall + 1) - 0x8000 + bank4 + copy;
-        if (GetByte(mapCheck) != 0xA9 || !GetBytes(mapCheck + 2, 4).SequenceEqual<byte>([0x4D, 0x61, 0x05, 0x60]))
+        // lda #room / eor MapNumber, or lda #2 / eor PalaceNumber when palace 2's item room has a Helmethead too
+        if (GetBytes(mapCheck, 6) is not [0xA9, _, 0x4D, 0x61 or 0x6C, 0x05, 0x60])
         {
             throw new ImpossibleException("The Gauntlet found an unexpected Helmethead check.");
         }
-        Put(mapCheck + 1, helmetheadMap);
+        Put(mapCheck, [0xA9, helmetheadMap, 0x4D, 0x61, 0x05]);
         // Other patches use the free bytes of bank 4 in order, so the two routines below go wherever the copy still has some.
-        (int Start, int End)[] freeRanges =
-        [
-            (0x83DC, 0x8470), (0x84F0, 0x8500), (0x8508, 0x850C), (0x870E, 0x871B), (0x8817, 0x88A0), (0x8EC3, 0x9400),
-            (0x9EE0, 0xA000), (0xA3FB, 0xA440), (0xA539, 0xA640), (0xA765, 0xA900), (0xBEFD, 0xBF00), (0xBF60, 0xC000),
-        ];
         byte[] PlaceRoutine(byte[] code)
         {
-            foreach (var (start, end) in freeRanges.Reverse())
+            foreach (var (start, end) in Bank4FreeRanges.Reverse())
             {
                 for (int address = end - code.Length; address >= start; address--)
                 {

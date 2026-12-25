@@ -120,8 +120,13 @@ DontSwitchMusicIfInPalace2:
 
 .reloc
 HelmetHeadGoomaFix:
+.if HELMETHEAD_ITEM_GUARDIAN
+    lda #2                      ; palace 2 has more than one Helmethead room
+    eor PalaceNumber
+.else
     lda #<HelmetRoom
     eor MapNumber
+.endif
     rts
 
 .org $bac3

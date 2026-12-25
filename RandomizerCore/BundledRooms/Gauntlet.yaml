@@ -10,28 +10,28 @@
   enemies: "01"
   connections: "0011"
 
-# The boss rooms copy the vanilla "Passthrough Rebo Room" with Great Palace tiles.
+# The boss rooms copy the vanilla "Passthrough Rebo Room" with Great Palace tiles. The rooms above a hub have an
+# elevator down (0100), the rooms below a hub have an elevator up (0010). Those four are dead ends.
 - name: Gauntlet Horsehead
   author: TheGobOne
   duplicate_group: Gauntlet Horsehead
   enabled: true
   target_palace_number: 7
-  sideview: "0E600E08E100D00860016F02D10E"
+  sideview: "2C600E08D00FD7FEF0500006009020904090609001060090209040906090D10EE100D00860016F02D10ED20F"
   enemies: "036C60"
-  connections: "1001"
+  connections: "0100"
   boss: HORSEHEAD
 - name: Gauntlet Helmethead
   author: TheGobOne
-  duplicate_group: Gauntlet Horsehead
+  duplicate_group: Gauntlet Helmethead
   enabled: true
   target_palace_number: 7
-  sideview: "0E600E08E100D00860016F02D10E"
+  sideview: "1A600F08D20E0506B090F0500106B090D80860016F02D10ED20F"
   enemies: "037C61"
-  connections: "1001"
+  connections: "0010"
   boss: HELMETHEAD
 - name: Gauntlet Rebonack
   author: TheGobOne
-  duplicate_group: Gauntlet Horsehead
   enabled: true
   target_palace_number: 7
   sideview: "0E600E08E100D00860016F02D10E"
@@ -43,18 +43,18 @@
   duplicate_group: Gauntlet Horsehead
   enabled: true
   target_palace_number: 7
-  sideview: "0E600E08E100D00860016F02D10E"
+  sideview: "2C600E08D00FD7FEF0500006009020904090609001060090209040906090D10EE100D00860016F02D10ED20F"
   enemies: "036B62"
-  connections: "1001"
+  connections: "0100"
   boss: CAROCK
 - name: Gauntlet Gooma
   author: TheGobOne
-  duplicate_group: Gauntlet Horsehead
+  duplicate_group: Gauntlet Helmethead
   enabled: true
   target_palace_number: 7
-  sideview: "0E600E08E100D00860016F02D10E"
+  sideview: "1A600F08D20E0506B090F0500106B090D80860016F02D10ED20F"
   enemies: "036C61"
-  connections: "1001"
+  connections: "0010"
   boss: GOOMA
 # Barba's room is the vanilla one up to its locked door, with Great Palace curtains. He rises out of the three lava pits.
 - name: Gauntlet Barba
@@ -65,3 +65,22 @@
   enemies: "037B61"
   connections: "1001"
   boss: BARBA
+# The locked door opens when all bosses before it are dead. No key opens it. The generator uses this room twice.
+- name: Gauntlet Gate
+  author: TheGobOne
+  tags: ["GuardianDoor", "GauntletGate"]
+  enabled: true
+  target_palace_number: 7
+  sideview: "10200E08D208E100D40E8205D308D50E"
+  enemies: "01"
+  connections: "1001"
+# Dark Link's vanilla room, open on both sides. The fight is here. The palace still ends in the vanilla
+# room, which plays only the Triforce scene (see Asm/Gauntlet.s).
+- name: Gauntlet Dark Link
+  author: TheGobOne
+  enabled: true
+  target_palace_number: 7
+  sideview: "1A603EC8DC0CD20AD20010AFA04F4D1451F4E200D00AD20CD20E"
+  enemies: "031D63"
+  connections: "1001"
+  boss: DARK_LINK

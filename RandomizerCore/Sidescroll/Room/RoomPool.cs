@@ -53,11 +53,15 @@ public class RoomPool
         // Remove the targets of all selected overrides before filtering out disabled rooms.
         var overriddenNames = rooms.Select(room => room.Overrides).OfType<string>().ToHashSet(StringComparer.Ordinal);
         rooms.RemoveAll(room => !room.Enabled || UsesOverriddenRoom(room));
+        // Guardian item rooms all exit to the left. A short Mirror palace has no place for the boss room, two of them and
+        // the mirror image of all three, so it keeps its normal item rooms. Random item counts never ask for this.
+        bool itemGuardian = props.ItemGuardian && palaceNumber < 7
+            && !(props.PalaceStyles[palaceNumber - 1] == PalaceStyle.MIRROR && props.PalaceLengths[palaceNumber - 1] < 16 && props.PalaceItemRoomCounts[palaceNumber - 1] > 1);
         // Returns copies, so the shared room list stays untouched for later seeds and palaces.
         Room WithGuardian(Room room) =>
-            GuardianDoors.ConvertToGuardianRoom(room, palaceNumber, props.ItemGuardian, props.BossGuardian) ?? room;
+            GuardianDoors.ConvertToGuardianRoom(room, palaceRooms.BundledRooms.VanillaBossRoom(palaceNumber), itemGuardian, props.BossGuardian) ?? room;
         for (int i = 0; i < rooms.Count; i++) { rooms[i] = WithGuardian(rooms[i]); }
-        if (props.ItemGuardian && (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview)) { RemoveDuplicateGuardianItemRooms(rooms); }
+        if (itemGuardian) { KeepGuardianItemRooms(); }
         GatherLinkedRooms(rooms, palaceRooms);
         SplitRooms(rooms);
         FinalizePool(palaceRooms.BundledRooms, palaceNumber, GetBlockedRoomPredicate(palaceNumber, props), UsesOverriddenRoom);
@@ -66,9 +70,26 @@ public class RoomPool
 
         bool UsesOverriddenRoom(Room room) => overriddenNames.Contains(room.Name) ||
             (room.LinkedRoomName is { } name && overriddenNames.Contains(name));
+
+        // Only item rooms that fit the palace's boss stay. A palace has up to three item rooms, so a pool
+        // with fewer than three that fit also gets the other bundled ones.
+        void KeepGuardianItemRooms()
+        {
+            bool uniqueLayouts = props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview;
+            rooms.RemoveAll(room => room.HasItem && !GuardianDoors.IsGuardianRoom(room));
+            if (uniqueLayouts) { RemoveDuplicateGuardianItemRooms(rooms); }
+            if (rooms.Count(room => room.HasItem) >= 3) { return; }
+            var names = rooms.Select(room => room.Name).ToHashSet();
+            var extras = palaceRooms.BundledRooms.RoomsInInputOrder
+                .Where(room => room.Enabled && room.HasItem && room.InPoolForPalace(palaceNumber) && !names.Contains(room.Name) && !UsesOverriddenRoom(room))
+                .Select(WithGuardian).Where(GuardianDoors.IsGuardianRoom).ToList();
+            ApplyPropertyExclusions(extras, props);
+            rooms.AddRange(extras);
+            if (uniqueLayouts) { RemoveDuplicateGuardianItemRooms(rooms); }
+        }
     }
 
-    /// Item rooms that differed only in their enemies are the same room once the knight is their only enemy.
+    /// Item rooms that differed only in their enemies are the same room once the boss is their only enemy.
     private static void RemoveDuplicateGuardianItemRooms(List<Room> rooms)
     {
         var seen = new HashSet<string>();

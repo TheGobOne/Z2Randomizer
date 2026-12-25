@@ -153,7 +153,10 @@ internal class ChaosPalaceGenerator : PalaceGenerator
                 }
             }
         }
-        List<Room> reachableRooms = palace.GetReachableRooms().ToList();
+        // With the boss rules on, one guardian room without a way in makes every other room count as unreachable,
+        // and the loop below never finishes. AllReachable applies the boss rules at the end.
+        bool ignoreBosses = palace.AllRooms.Any(GuardianDoors.IsGuardianRoom);
+        List<Room> reachableRooms = palace.GetReachableRooms(ignoreBosses: ignoreBosses).ToList();
         List<Room> unreachableRooms = palace.AllRooms.Except(reachableRooms).ToList();
         int connectionCount = 0;
         while (unreachableRooms.Count > 0 && connectionCount++ < CONNECTION_ATTEMPT_LIMIT)
@@ -165,7 +168,7 @@ internal class ChaosPalaceGenerator : PalaceGenerator
                 Room reachableRoom = reachableRooms.Sample(r) ?? throw new Exception("No reachable rooms remain)");
                 reachableRoom.ConnectRandomly(unreachableRoom, r);
             }
-            reachableRooms = palace.GetReachableRooms().ToList();
+            reachableRooms = palace.GetReachableRooms(ignoreBosses: ignoreBosses).ToList();
             unreachableRooms = palace.AllRooms.Except(reachableRooms).ToList();
         }
 

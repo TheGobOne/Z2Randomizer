@@ -24,10 +24,17 @@ internal static class GuardianDoors
     /// <summary>The table id for "the room's boss is the guardian" (BOSS_ID in GuardianDoor.s). It matches no enemy.</summary>
     internal const byte BossRowId = 0x3F;
 
+    /// <summary>
+    /// Marks a room whose door opens when bosses in other rooms are dead (see <see cref="GauntletPalaceGenerator"/>).
+    /// Its table id is <see cref="GateRowId"/> plus the number of gauntlet bosses that must be dead: 3 more for each gate.
+    /// </summary>
+    internal const string GateTag = "GauntletGate";
+    internal const byte GateRowId = 0x40;
+
     /// <summary>Generators pick the highest-priority room that fits, so converted rooms win over plain ones.</summary>
     internal const int PriorityBoost = 1000;
 
-    /// <summary>Marks a boss room whose boss is the guardian (Boss Guardian option).</summary>
+    /// <summary>Marks a room whose boss is the guardian (Item Guardian and Boss Guardian options).</summary>
     internal const string BossTag = "GuardianBoss";
 
     internal static bool IsGuardianRoom(Room room) => room.HasTag(Tag);
@@ -61,16 +68,18 @@ internal static class GuardianDoors
 
     /// <summary>
     /// The table GuardianDoor.s reads: one byte per map for each palace group (1/2/5, 3/4/6, Great Palace).
-    /// 0 = ordinary room, otherwise the guardian's enemy id (BossRowId for a boss).
+    /// 0 = ordinary room, otherwise the guardian's enemy id (BossRowId for a boss, GateRowId and up for a gate).
     /// Returns null when no placed room is a guardian room.
     /// </summary>
     internal static byte[]? BuildTable(IEnumerable<Room> placedRooms)
     {
         byte[]? table = null;
+        int gates = 0;
         foreach (Room room in placedRooms.Where(room => room.Enabled && IsGuardianRoom(room)))
         {
+            bool gate = room.HasTag(GateTag);
             int guardians = new EnemiesEditable(room.GeneratedEnemies!.Bytes).Enemies.Count(enemy => IsGuardian(room, enemy.IdByte));
-            if (guardians != 1)
+            if (guardians != 1 && !gate)
             {
                 throw new ImpossibleException($"Guardian room {room.Name} has {guardians} guardians, not 1.");
             }
@@ -82,7 +91,8 @@ internal static class GuardianDoors
                 _ => throw new ImpossibleException($"Guardian room {room.Name} has no palace group."),
             };
             table ??= new byte[3 * MapsPerGroup];
-            table[group * MapsPerGroup + room.Map] = room.HasTag(BossTag) ? BossRowId : GuardianEnemyId;
+            table[group * MapsPerGroup + room.Map] = gate ? (byte)(GateRowId + 3 * ++gates)
+                : room.HasTag(BossTag) ? BossRowId : GuardianEnemyId;
         }
         return table;
     }
@@ -92,11 +102,14 @@ internal static class GuardianDoors
     /// Returns a changed copy, or null when the room does not qualify. A room qualifies when it has
     /// one exit, so Link always enters in front of the door, and exactly one key door that stands
     /// between that exit and what it protects (the item, or the end of the boss room).
-    /// Item rooms also get a knight in front of the door as their only enemy.
+    /// An item room gets the palace's own boss as its only enemy, where that boss stands in the palace's boss room.
+    /// It needs an arena there (see <see cref="HasArena"/>). Link must come in from the left: from the right, the item
+    /// would be on page 0, where Carock and Barba record their defeat. Barba also needs his lava pits, so only the rooms
+    /// made for him have him (BundledRooms/BossItemRooms.yaml).
     /// </summary>
-    internal static Room? ConvertToGuardianRoom(Room room, int palaceNumber, bool items, bool bosses)
+    internal static Room? ConvertToGuardianRoom(Room room, Room palaceBossRoom, bool items, bool bosses)
     {
-        bool item = items && room.HasItem && room.Boss == Boss.NONE;
+        bool item = items && room.HasItem && !room.IsBossRoom && palaceBossRoom.Boss is >= Boss.HORSEHEAD and < Boss.BARBA;
         bool boss = bosses && room.IsBossRoom && room.Boss is >= Boss.HORSEHEAD and <= Boss.BARBA;
         if (!(item || boss) || IsGuardianRoom(room) || room.MirrorSideView != null || room.LinkedRoomName != null
             || room.IsStub || room.SideView.Length == 0 || room.Enemies == null
@@ -125,7 +138,6 @@ internal static class GuardianDoors
         var converted = new Room(room);
         if (boss)
         {
-            converted.Tags.Add(BossTag);
             var enemies = new EnemiesEditable(room.Enemies).Enemies.Where(enemy => enemy.IdByte == BossEnemyId(room.Boss)).ToList();
             if (enemies.Count != 1 || enemies[0].Page == door.Page || enemies[0].Page == 0 || !InFront(enemies[0].X)) { return null; }
         }
@@ -133,19 +145,17 @@ internal static class GuardianDoors
         {
             var items_ = sv.Commands.Where(cmd => cmd.IsItem()).ToList();
             if (items_.Count == 0 || items_.Any(cmd => InFront(cmd.AbsX) || cmd.Page == door.Page)) { return null; }
-            if (FindKnightSpot(sv, door.AbsX, exitLeft) is not (int x, int y)) { return null; }
-            var knight = new EnemyEntry { X = x, Y = y, IdByte = GuardianEnemyId };
-            // The red jar statue shares its page's item-presence bit, so it cannot stand on the door's or the item's page.
-            // In palaces 3, 4 and 6 the same statue can wake up as a second knight.
-            var statues = palaceNumber is 1 or 2 or 5
-                ? new EnemiesEditable(room.Enemies).Enemies.Where(enemy => enemy.IdByte == (byte)EnemiesPalace125.STRIKE_FOR_RED_JAR
-                    && enemy.Page != door.Page && items_.All(cmd => cmd.Page != enemy.Page))
-                : [];
-            byte[] enemies = [.. statues.Prepend(knight).SelectMany(enemy => enemy.Bytes)];
-            converted.Enemies = [(byte)(enemies.Length + 1), .. enemies];
+            var guardian = new EnemiesEditable(palaceBossRoom.Enemies!).Enemies.First(enemy => enemy.IdByte == BossEnemyId(palaceBossRoom.Boss));
+            // The boss's own requirements are added later (see Palaces.cs). They cannot be combined with the room's.
+            if (!exitLeft || door.Page <= guardian.Page || !HasArena(sv, guardian.Page) || !room.LinkRequirements.IsEmpty()) { return null; }
+            converted.Boss = palaceBossRoom.Boss;
+            converted.Enemies = [3, .. guardian.Bytes];
+            // Bosses use these two bits. A cleared bit means the boss is already dead.
+            converted.SetItemBit(0, true);
+            converted.SetItemBit(guardian.Page, true);
             converted.EnemyShuffle = null;
         }
-        converted.Tags.Add(Tag);
+        converted.Tags.AddRange([Tag, BossTag]);
         converted.Priority += PriorityBoost;
         return converted;
     }
@@ -158,18 +168,15 @@ internal static class GuardianDoors
             $" {cmd.AbsX}:{Convert.ToHexString(cmd.HasExtra() ? cmd.Bytes.AsSpan(0, 2) : cmd.Bytes)}"));
     }
 
-    /// <summary>A spot on the floor in front of the door, between it and the room's exit.</summary>
-    private static (int x, int y)? FindKnightSpot(SideviewEditable<PalaceObject> sv, int doorX, bool exitLeft)
+    /// <summary>
+    /// A boss locks the screen on its page and walks from side to side. That takes flat floor, three open rows
+    /// above it, and headroom except at the page's edges.
+    /// </summary>
+    private static bool HasArena(SideviewEditable<PalaceObject> sv, int page)
     {
         bool[,] grid = sv.CreateSolidGrid();
-        int width = grid.GetLength(0);
-        for (int step = 6; step <= 24; step++)
-        {
-            int x = exitLeft ? doorX - step : doorX + step;
-            if (x < 6 || x > width - 8) { continue; }
-            int y = SolidGridHelper.FindFloor(grid, x, 8, 1, 2);
-            if (y != 0) { return (x, y); }
-        }
-        return null;
+        bool Open(int x, int top, int bottom) => Enumerable.Range(top, bottom - top + 1).All(y => !grid[x, y]);
+        return Enumerable.Range(page * 16, 16).All(x => grid[x, 11] && Open(x, 8, 10))
+            && Enumerable.Range(page * 16 + 1, 14).All(x => Open(x, 4, 7));
     }
 }

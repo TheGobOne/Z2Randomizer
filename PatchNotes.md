@@ -5,12 +5,14 @@
 - Add aaron% room pool option with all current aaron2u2 rooms plus some resurrected ones.
 - Add Item Guardian and Boss Guardian options. The key door in front of a palace item, or
   behind a palace boss, becomes a red door that no key opens and Fairy cannot pass. It opens
-  when you kill the knight in front of it, or the boss.
+  when you kill the boss. In item rooms that is the palace's own boss, and palaces only use
+  item rooms where that boss has space to fight.
 - Tooltips of disabled checkboxes now show, so you can read what the option needs.
-- Add the Gauntlet Great Palace style: all six bosses in a row, then Thunderbird and Dark Link.
+- Add the Gauntlet Great Palace style: two hubs with three harder bosses each, blue doors that open when the bosses are dead, then Dark Link and Thunderbird as the last fight.
   The six bosses are faster, hit harder and have the most health the bar can show.
   Rebonack can't be downstabbed, except by Mario's stomp in Mario mode. Normal
   palaces keep the vanilla bosses.
+  Carock fires Harder Carock's beams, twice as often. The statue in each hub always drops the red jar.
 
 ## Custom Rooms
 

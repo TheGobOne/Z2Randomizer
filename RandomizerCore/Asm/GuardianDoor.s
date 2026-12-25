@@ -6,14 +6,18 @@
 ; once for each palace bank:
 ; GuardianRoomKeys: (world - 3) << 6 | map
 ; GuardianRoomIds: the guardian's enemy id, or BOSS_ID when the room's boss is the guardian.
+; An id of GATE_ID + n is a blue gate in the gauntlet: it opens when the first n rooms of GauntletMaps are
+; cleared. GAUNTLET_GATES is defined when the rom has one.
 ; Link never enters from behind the door, so only the guardian's side is handled.
 ; Banks 0 and 7 are nearly full in Mario mode, so everything that can live in the palace banks does.
 
 .include "z2r.inc"
 
 BOSS_ID = $3f                   ; matches no enemy
+GATE_ID = $40
 SPRITE_PALETTE_GOLD = $01
 SPRITE_PALETTE_RED = $02
+SPRITE_PALETTE_BLUE = $03
 TILE_DOOR_PLAIN = $74           ; the door's top and bottom tile. The middle tile has a keyhole.
 ; Screen columns where the player can see the door open.
 OPEN_LEFT = $10
@@ -155,6 +159,9 @@ GuardianDoorDraw:
     sta SpriteTilenumber,y
     tya
     pha
+.ifdef GAUNTLET_GATES
+    jsr OpenGauntletGate
+.endif
     ldx Enemy1XPositionHi
     jsr bank7_Test_Item_Presence_Bit
     bne @Closed
@@ -195,6 +202,11 @@ GuardianDoorDraw:
     pla
     tay
     lda #SPRITE_PALETTE_RED
+.ifdef GAUNTLET_GATES
+    bit GuardianId              ; bit 6 is set for a gate
+    bvc @Store
+    lda #SPRITE_PALETTE_BLUE
+.endif
     bne @Store
 @Gold:
     lda #SPRITE_PALETTE_GOLD
@@ -208,3 +220,32 @@ SideOfDoor:
     lda LinkXPositionHi,x
     sbc Enemy1XPositionHi
     rts
+
+.ifdef GAUNTLET_GATES
+.import GauntletMaps
+.reloc
+; Clears the item bit of a gate's page once its bosses are dead. A boss room is cleared when the bit of
+; page 1, where the boss is, is clear: Link has taken what the boss dropped.
+OpenGauntletGate:
+    lda GuardianId
+    sec
+    sbc #GATE_ID
+    bcc @Done                   ; another guardian door
+    tay
+@Next:
+    lda GauntletMaps - 1,y
+    lsr
+    tax
+    lda #$40                    ; page 1 of an even map
+    bcc @Test
+    lda #$04                    ; page 1 of an odd map
+@Test:
+    and ItemPresenceBitsGP,x
+    bne @Done
+    dey
+    bne @Next
+    ldx Enemy1XPositionHi
+    jmp bank7_Clear_Item_Presence_Bit
+@Done:
+    rts
+.endif

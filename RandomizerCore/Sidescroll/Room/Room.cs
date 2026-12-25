@@ -449,11 +449,10 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
         Boss.HORSEHEAD => palaceNumber is 1 or 2 or 5,
         Boss.HELMETHEAD => palaceNumber is 1 or 2 or 5,
         Boss.REBONACK => palaceNumber is 3 or 4 or 6,
-        // Only the Gauntlet puts Carock and Gooma in a room that is not a palace's boss room.
-        Boss.GOOMA or Boss.CAROCK when TargetPalaceNumber == 7 => palaceNumber == 7,
+        // Only the Gauntlet puts these bosses in a room that is not a palace's boss room.
+        Boss.GOOMA or Boss.CAROCK or Boss.DARK_LINK when TargetPalaceNumber == 7 => palaceNumber == 7,
         Boss.BARBA => palaceNumber == 6,
         Boss.THUNDERBIRD => palaceNumber == 7,
-        //Boss.DARK_LINK => palaceNumber == 7,
         _ => throw new ArgumentOutOfRangeException(nameof(Boss), Boss, "Unsupported mini boss?"),
     };
 

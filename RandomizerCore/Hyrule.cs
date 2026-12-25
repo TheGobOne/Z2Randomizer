@@ -522,7 +522,14 @@ public class Hyrule
             if (props.PalaceStyles[6] == PalaceStyle.GAUNTLET)
             {
                 byte helmetheadMap = palaces[6].AllRooms.First(room => GauntletPalaceGenerator.IsGauntletBossRoom(room) && room.Boss == Boss.HELMETHEAD).Map;
-                ROMData.BuildGauntletBossBank(randomizedStats, props.AttackEffectiveness == AttackEffectiveness.OHKO, helmetheadMap);
+                // Without Hard Bosses, the copy gets Harder Carock from a scratch assembly, so bank 4 keeps its own Carock.
+                byte[]? bank4WithHarderCarock = null;
+                if (!props.HardBosses)
+                {
+                    using Assembler carock = CreateAssemblyEngine(withFreeSpace: false);
+                    bank4WithHarderCarock = await ROMData.HarderCarockBank4(carock);
+                }
+                ROMData.BuildGauntletBossBank(randomizedStats, props.AttackEffectiveness == AttackEffectiveness.OHKO, helmetheadMap, bank4WithHarderCarock);
             }
 
             byte[] z2Hash;
@@ -567,7 +574,8 @@ public class Hyrule
         }
     }
 
-    private Assembler CreateAssemblyEngine()
+    /// <param name="withFreeSpace">False for a scratch assembly that must not reuse the bytes the main build placed in free space.</param>
+    private Assembler CreateAssemblyEngine(bool withFreeSpace = true)
     {
         var asm = NewAssembler(assemblerOptions, false);
         asm.Callbacks = new Js65Callbacks
@@ -576,6 +584,10 @@ public class Hyrule
         };
 
         asm.Module().Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Init.s"), "__init.s");
+        if (withFreeSpace)
+        {
+            asm.Module().Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.FreeSpace.s"), "__free.s");
+        }
 
         return asm;
     }

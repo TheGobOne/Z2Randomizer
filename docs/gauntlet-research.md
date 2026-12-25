@@ -1,13 +1,45 @@
 # Gauntlet Great Palace: research note
 
 Goal: a Great Palace style with Horsehead, Helmethead, Rebonack, Carock, Gooma and Barba, all harder,
-followed by Thunderbird and Dark Link. The harder bosses must appear only in the gauntlet.
+followed by Dark Link and Thunderbird. The harder bosses must appear only in the gauntlet.
 
 Result: it works in the Great Palace. Mapping a private bank copy, only in gauntlet boss rooms, solves both the
 cross-bank problem and the gauntlet-only rule.
 
 Status: all six bosses are built and were fought in Mesen. "Simulated" means the vanilla ROM's own code was run in a 6502 simulator (py65) with the boss and Link held at a
 fixed distance.
+
+## Layout
+
+```
+Entrance (down) Connector -> Hub 1 -> Rebonack -> Gate 1 -> Hub 2 -> Barba -> Gate 2 -> Dark Link -> Thunderbird -> ending
+                             up: Horsehead                  up: Carock
+                             down: Helmethead               down: Gooma
+```
+
+- Both hubs are "GP 4 way refill room" with its fairy and red jar and without its other enemies.
+- A gate is a blue door. Gate 1 opens when the first three bosses are dead, gate 2 when all six are. Keys, the Magic Key
+  and Fairy do not open it.
+- With Remove Thunderbird, gate 2 leads to the normal Dark Link room, with the fight and the ending.
+
+## Gates
+
+A gate is a guardian door (`GuardianDoor.s`) with table id `$40 + n`. It opens when the first n rooms of `GauntletMaps`
+are cleared. The door code tests each boss room's item bit for page 1, where the boss is. In the bit table at `$06C0`,
+that bit clears when Link gets the boss's drop, which is also when the screen unlocks. Page 0's bit is no use: only
+Carock, Rebonack and Barba clear it, when they die. The bits survive death and game over.
+
+## Dark Link before Thunderbird
+
+Dark Link's code counts its steps in `$63`: 0 waits for Link, 1 to 3 are the fight, 4 is his end, 5 to 7 are the Triforce
+scene, and the last step sets `GameEvent` (`$076C`) to 3, which ends the game. `Gauntlet.s` changes two entries of the
+step table at `$97CE` and his init pointer at `$948B`:
+
+- In the room "Gauntlet Dark Link", step 5 unlocks the screen, restores the palette, the controls and the palace theme,
+  and clears the page 0 item bit. When that bit is clear, he does not appear again.
+- In the palace's last room, step 0 jumps to step 5, so only the Triforce scene plays.
+
+Changing table entries leaves the steps' own code alone. Mario mode, stat tracking and the pause menu patch that code.
 
 ## Design
 
@@ -62,8 +94,9 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 | Gooma | Move 2x | `0x130BA`: `08 F8 08` to `10 F0 10` | 858 to 1711 px |
 | Gooma | Mace 2x | `0x1352E` `2F` to `18`, `0x13562` `0F` to `08`, `0x1355E` `20` to `10`, `0x13631` and `0x136AD` `4A` to `EA` | 61 to 117 mace steps |
 | Rebonack, unhorsed | Swords 2x | `0x11DF9` `18` to `0C`, `0x11DD0` `3F` to `1F` | 54 to 100 swords |
-| Carock | Beams 2x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` and six `EA` | Two beams per 49 frames instead of one |
+| Carock | Harder Carock, beams 2x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` and six `EA`; `BuffCarock.s` in the copy | Two beams per 49 frames instead of one. Harder Carock: wave shots, random high or low, teleports to the side away from Link |
 | Barba | Rise, sink and fire 2x | 18 small edits, listed below | Cycle of 361 frames to about 183 |
+| Hub statue | Always the red jar | `$A536` in bank 5: `BD 1B 05` to `A9 00 EA` | Vanilla drops a jar or a Red Fokka by RNG bit 7. Bank 5 holds only the one Great Palace in this ROM |
 
 All edits except the routines (`HeadSpit`, `HelmetSpit`, `CarockFire`) and the head release were applied together in one
 image. The flying-head, Carock and Barba cycle results were measured separately.
@@ -74,8 +107,12 @@ Helmethead uses the same walking code. His speed doubles (8 to 16) but he covers
 (681 to 954 px in about 3,100 frames), because the shared walk-length edit makes each walk shorter.
 
 `HeadSpit`, `HelmetSpit` and `CarockFire` go into the copy's first run of unused (`$FF`) bytes, found by scanning the bank's
-free ranges (the `FREE "PRG4"` lines in `Init.s`) from the top. Fixed addresses (`$BF60`, `$BFE0`) failed with Hard
+free ranges (the `FREE "PRG4"` lines in `FreeSpace.s`) from the top. Fixed addresses (`$BF60`, `$BFE0`) failed with Hard
 Bosses plus Mario mode or guardian doors, because Harder Carock and the guardian code fill the end of the bank.
+
+Without Hard Bosses, `BuffCarock.s` is assembled a second time into a scratch copy of bank 4. That scratch assembly
+leaves out `FreeSpace.s`, because its free ranges include bytes the main build has already used (the Helmethead check at
+`$888A`). It may only use free bytes from the `PRG4` lines in `FreeSpace.s` that are still `$FF`, and the build stops when the code doesn't fit. Bank 4 itself stays vanilla, so palace 4 keeps its Carock.
 
 ```
 HeadSpit:                CarockFire:
@@ -197,7 +234,7 @@ C#, small edits in about ten files plus one new generator:
 
 - `PalaceStyle.GAUNTLET`, added at the end of the enum so existing flag strings still parse. Exclude it from normal
   palaces. `DefaultWeight(0)` keeps it out of Random.
-- A generator for a fixed chain: entrance, six boss rooms, Thunderbird, Dark Link, with a fixed palace length.
+- A generator with a fixed layout and a fixed palace length.
 - Six boss rooms built from Great Palace tiles. Barba needs openings at X `$18`, `$6B` and `$B8`. Rebonack's room
   must leave enemy slot 3 free.
 - `Palace.RandomizeEnemies` must skip gauntlet rooms, or it would read boss IDs as Great Palace enemies.
@@ -210,8 +247,8 @@ and enemy bytes are written as they are.
 
 ## Boss rooms
 
-Helmethead, Carock and Gooma use the Horsehead room's sideview (`0E600E08E100D00860016F02D10E`, shared through
-`duplicate_group: Gauntlet Horsehead`). Barba has its own sideview: the vanilla room up to the locked door, Great
+Horsehead and Carock share one sideview, with an elevator down. Helmethead and Gooma share another, with an elevator up.
+These four rooms are dead ends. The elevator is hidden while the boss locks the screen and returns at the unlock. Barba has its own sideview: the vanilla room up to the locked door, Great
 Palace curtains and three lava pits. None of the six rooms sets `is_boss_room`, because a palace may have only one.
 `Room.IsMiniBossCompatibleWithPalace` allows Gooma and Carock when the room's target palace is 7 and the palace is 7.
 `Palaces.cs` copies palace 4's boss requirements to the Carock room (Reflect) and palace 5's to the Gooma room.
@@ -225,6 +262,22 @@ the `jsr` in its own bank and patches the map number to the gauntlet's Helmethea
 Rebonack can't be downstabbed, mounted or on foot. The hook at `$E6F3` sends a downstab to `$E654`, the game's own shield
 block, which plays the clink and bounces Link. Mario mode replaces the code at `$E6F3` and reuses the bytes after it, so
 the hook is left out there and a stomp still hurts Rebonack. When you add a hook, search `Asm/z2mario` as well as `Asm`.
+
+## Checked in Mesen (branching layout)
+
+A script walked Link through the rooms and killed each boss through the boss's own collision code.
+
+- Entrance to Barba's room in one run, then Barba to the Triforce scene and the end of the game in a second run. Both with
+  the plain gauntlet, boss item drops, Mario mode, and Mario mode combined with Hard Bosses, guardians and boss item drops.
+- Gate 1 stays closed with all bosses alive, with 3 keys, with the Magic Key and with Fairy. Gate 2 stays closed with only
+  Carock alive and with only Gooma alive. Each opens when its last boss is cleared.
+- Bosses stay dead when Link returns, including Dark Link and Thunderbird. The screen does not lock again.
+- Link can go back from gate 2 to hub 2 over the lava in Barba's room with normal jumps.
+- About 3 seconds after Barba dies, the game gives Link the key wherever he stands, from any of the three pits.
+- Dying in the Dark Link fight restarts his room. After a game over the cleared bosses stay cleared.
+- With Remove Thunderbird, gate 2 leads to the Dark Link fight and the ending.
+
+The two sections below are about the older layout, a straight line of rooms. The boss results still apply.
 
 ## Checked in Mesen (Horsehead and Rebonack)
 
@@ -246,12 +299,10 @@ the hook is left out there and a stomp still hurts Rebonack. When you add a hook
   in the older script. Carock takes damage only from a reflected beam, so his kill was tested with Reflect and his
   health at 1. Carock's key was collected on the plain gauntlet, with guardian doors, with one-hit KO, and with Hard
   Bosses plus guardian doors (a crouching test Link missed the key there, a standing one took it).
-- Barba's key lands on the edge of a brick platform. One run picked it up with a hover trick in the script. Link dies
-  if he falls into the lava.
 - Room changes seen: 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9. Barba to Thunderbird was seen with the screen unlock
   forced by the script. The Thunderbird room (map 2, Dark Link is map 1) shows Thunderbird with his own sprites.
 - Carock fires 33 beams in 2,400 frames at vanilla speed and 66 in the gauntlet, with and without Hard Bosses (which
-  adds `BuffCarock.s`). Gooma moves 1.97x as far and throws the mace 1.9x as often. Barba moves 2.25x as far and
+  adds `BuffCarock.s`). Those counts predate the gauntlet's own Harder Carock. Not measured again after that change. Gooma moves 1.97x as far and throws the mace 1.9x as often. Barba moves 2.25x as far and
   shoots 1.9x as many fireballs. Helmethead shoots 3x as often and the flying heads about 2.1x. Helmethead's speed is
   2x but he covers only 1.4x the ground, because the walk-length edit is shared with Horsehead.
 - Downstabs sent into the hit routine do no damage to Rebonack in either form, and normal stabs still do. Downstabs still
@@ -268,11 +319,8 @@ the hook is left out there and a stomp still hurts Rebonack. When you add a hook
 
 ## Not yet known
 
-- Whether Rebonack can be beaten in Mario mode, and whether Mario can leave Helmethead's and Carock's rooms. The test
-  script could not hit past Rebonack's shield, and it did not reach the exit for the other two.
+- Whether a player can beat Rebonack in Mario mode. The test script could not hit past his shield with normal attacks.
 - Rebonack's downstab block with real jump and down input. The tests set Link's downstab state at the hit routine.
 - How hard Helmethead is with normal play. The walk-up test Link landed no hit in about 2,700 frames at the final spit
   rate and two at the 2x rate. The kill was seen with Link held beside him at head height.
-- Whether Barba's key can be picked up without the hover trick, and the unlock-to-exit walk on his room without forcing
-  the unlock.
-- No single run fought all six bosses from the front door. Each fight started from a script jump into its room.
+- How hard the whole palace is. No script fought all the bosses with normal attacks.

@@ -1,6 +1,8 @@
 using System.Reflection;
 using Desktop.Common;
 using Z2Randomizer.RandomizerCore;
+using Z2Randomizer.RandomizerCore.Enemy;
+using Z2Randomizer.RandomizerCore.Sidescroll;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
@@ -14,25 +16,51 @@ public class GauntletPalaceTests
     [TestCategory("RequiresVanillaRom")]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task LinkMeetsEveryBossInOneLine(bool removeTbird)
+    public async Task EachHubLeadsToThreeBossesAndAGate(bool removeTbird)
     {
         var rooms = new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(VanillaRomTestInputs.ReadBaseRom()));
         var props = new RandomizerProperties { RemoveTbird = removeTbird, ShufflePalaceItems = false, DropsMayBypassBosses = false, RequireTbird = false };
         var palace = await new GauntletPalaceGenerator(rooms).GeneratePalace(props, null!, new Random(1), 0, 7, 0);
 
-        List<Boss> bosses = [];
-        for (var room = palace.Entrance!.Down; room != null; room = room.Right)
+        foreach (var room in palace.AllRooms)
         {
-            if (room.Boss != Boss.NONE) { bosses.Add(room.Boss); }
+            var errors = RoomValidator.Validate([new(room, room.Name)]).Where(d => d.Severity == RoomDiagnosticSeverity.Error);
+            Assert.AreEqual("", string.Join("\n", errors), room.Name);
             Assert.IsTrue(room.Right == null || room.Right.Left == room);
+            Assert.IsTrue(room.Down == null || room.Down.Up == room);
         }
-        List<Boss> expected =
-        [
-            Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK, Boss.CAROCK, Boss.GOOMA, Boss.BARBA,
-            Boss.THUNDERBIRD, Boss.DARK_LINK,
-        ];
-        if (removeTbird) { expected.Remove(Boss.THUNDERBIRD); }
-        CollectionAssert.AreEqual(expected, bosses);
+
+        var last = palace.Entrance!.Down!;
+        foreach (var (above, below, right) in new[] { (Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK), (Boss.CAROCK, Boss.GOOMA, Boss.BARBA) })
+        {
+            var hub = last.Right!;
+            CollectionAssert.AreEqual(
+                new[] { EnemiesGreatPalace.FAIRY, EnemiesGreatPalace.STRIKE_FOR_RED_JAR_OR_FOKKA },
+                new EnemiesEditable<EnemiesGreatPalace>(hub.Enemies!).Enemies.Select(enemy => enemy.Id).ToArray());
+            CollectionAssert.AreEqual(new[] { above, below, right }, new[] { hub.Up!.Boss, hub.Down!.Boss, hub.Right!.Boss });
+            last = hub.Right.Right!;
+            Assert.IsTrue(last.HasTag(GuardianDoors.GateTag));
+        }
+
+        List<Boss> end = [];
+        for (var room = last.Right; room != null; room = room.Right) { end.Add(room.Boss); }
+        // With Thunderbird, Dark Link fights before Thunderbird and the last room only plays the ending.
+        CollectionAssert.AreEqual(removeTbird ? new[] { Boss.DARK_LINK } : new[] { Boss.DARK_LINK, Boss.THUNDERBIRD, Boss.DARK_LINK }, end);
+        Assert.IsNull(palace.BossRoom!.Right);
+
+        for (int i = 0; i < palace.AllRooms.Count; i++)
+        {
+            var room = palace.AllRooms[i];
+            room.FinalPalaceNumber = 7;
+            room.Map = (byte)i;
+            room.GeneratedEnemies = new GeneratedEnemyData(room.Enemies!);
+        }
+        var gateRow = GuardianDoors.BuildTable(palace.AllRooms)!.Where(id => id != 0).ToArray();
+        CollectionAssert.AreEqual(new byte[] { GuardianDoors.GateRowId + 3, GuardianDoors.GateRowId + 6 }, gateRow);
+        // A gate opens when the first 3 or 6 of these rooms are cleared.
+        CollectionAssert.AreEqual(
+            new[] { Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK, Boss.CAROCK, Boss.GOOMA, Boss.BARBA },
+            palace.AllRooms.Where(GauntletPalaceGenerator.IsGauntletBossRoom).Select(room => room.Boss).ToArray());
     }
 
     [TestMethod]
@@ -52,6 +80,21 @@ public class GauntletPalaceTests
         Assert.AreEqual(0x07, rom.GetByte(0x23C36)); // Horsehead's swing, 0x0F in bank 4
         Assert.AreEqual(0xEA, rom.GetByte(0x2322E)); // no boss music request, 0x85 in bank 4
         Assert.AreEqual(0x2A, rom.GetByte(0x24001)); // the gauntlet's Helmethead room
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    public async Task HarderCarockIsAddedWithoutChangingBank4()
+    {
+        var vanilla = VanillaRomTestInputs.ReadBaseRom();
+        var rom = new ROM(vanilla, true);
+        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), null!, null) { ROMData = rom };
+        using var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, [false])!;
+
+        byte[] bank4 = await rom.HarderCarockBank4(engine);
+
+        Assert.AreEqual(0x4C, bank4[0x2EC4]); // jmp ChooseNewCarrockXPosition, in place of lda $051B,x
+        CollectionAssert.AreEqual(vanilla[0x10010..0x14010], rom.GetBytes(0x10010, 0x4000));
     }
 
     [TestMethod]
@@ -123,7 +166,7 @@ public class GauntletPalaceTests
         var vanilla = VanillaRomTestInputs.ReadBaseRom();
         var rom = new ROM(vanilla, true);
         var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), null!, null) { ROMData = rom };
-        var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, null)!;
+        var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, [true])!;
         engine.Module().Code("""
             .export SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank
             SwapPRG = $C000
@@ -135,6 +178,18 @@ public class GauntletPalaceTests
         Assert.IsTrue(result.success, string.Join("\n", result.messages));
         int hook = 0x1C010 + 0xE6F3 - 0xC000;
         Assert.AreEqual(mario ? vanilla[hook] : 0x20, result.romdata[hook]); // 0x20 is jsr
+        // The hub statue always drops the red jar: lda #0 replaces lda RNG, so the bpl after it is always taken.
+        CollectionAssert.AreEqual(new byte[] { 0xA9, 0x00, 0xEA }, result.romdata[0x16546..0x16549]);
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    public void OtherPalaceStylesCannotPickGauntletRooms()
+    {
+        var rooms = new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(VanillaRomTestInputs.ReadBaseRom()));
+        var gauntletRooms = rooms.RoomsInInputOrder.Where(room => room.Name.StartsWith("Gauntlet ")).ToList();
+        Assert.AreEqual(9, gauntletRooms.Count);
+        Assert.IsTrue(gauntletRooms.All(room => room.Group == RoomGroup.NONE), "room pools pick rooms by group");
     }
 
     [TestMethod]

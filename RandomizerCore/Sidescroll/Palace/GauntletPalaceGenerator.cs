@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace Z2Randomizer.RandomizerCore.Sidescroll.Palace;
@@ -8,21 +6,19 @@ namespace Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 
 /// <summary>
-/// Builds a Great Palace that is one straight line: the entrance, each boss in
-/// <see cref="BossRoomNames"/>, Thunderbird, then Dark Link.
+/// Builds a Great Palace with all six bosses of palaces 1 to 6. Two hubs lead to three bosses each: one up,
+/// one down and one to the right. Behind the boss to the right, a gate stays closed until all three are dead.
+/// Dark Link and Thunderbird follow the second gate.
 /// </summary>
 /// <remarks>
-/// The bosses come from palaces 1 to 6. Asm/Gauntlet.s and <see cref="ROM.BuildGauntletBossBank"/>
-/// make them work, and make them harder, in the Great Palace.
+/// Asm/Gauntlet.s and <see cref="ROM.BuildGauntletBossBank"/> make the bosses work, and make them harder,
+/// in the Great Palace. Asm/GuardianDoor.s runs the gates.
+/// The palace ends in the vanilla Dark Link room. Dark Link fights in <see cref="DarkLinkRoomName"/>, and the
+/// last room only plays the ending. Without Thunderbird he fights in the last room, as in every other palace style.
 /// </remarks>
 internal class GauntletPalaceGenerator(PalaceRooms bundledRooms) : PalaceGenerator
 {
-    /// <summary>The bosses in the order of their palaces.</summary>
-    internal static readonly string[] BossRoomNames =
-    [
-        "Gauntlet Horsehead", "Gauntlet Helmethead", "Gauntlet Rebonack",
-        "Gauntlet Carock", "Gauntlet Gooma", "Gauntlet Barba",
-    ];
+    internal const string DarkLinkRoomName = "Gauntlet Dark Link";
 
     /// <summary>Whether the room holds a palace 1 to 6 boss in the Great Palace.</summary>
     internal static bool IsGauntletBossRoom(Room room) =>
@@ -39,27 +35,44 @@ internal class GauntletPalaceGenerator(PalaceRooms bundledRooms) : PalaceGenerat
             return room;
         }
 
-        palace.Entrance = Add("Vanilla GP Entrance");
-        palace.Entrance.IsRoot = true;
-        Room last = Add("Gauntlet Connector");
-        palace.Entrance.Down = last;
-        last.Up = palace.Entrance;
-
-        void Append(Room next)
+        static void Stack(Room top, Room bottom)
         {
+            top.Down = bottom;
+            bottom.Up = top;
+        }
+
+        Room last;
+        Room Append(string name)
+        {
+            Room next = Add(name);
             last.Right = next;
             next.Left = last;
-            last = next;
+            return last = next;
         }
 
-        foreach (string name in BossRoomNames) { Append(Add(name)); }
+        // GauntletGate in GuardianDoor.s counts the boss rooms in the order they are added here.
+        void AppendHub(string above, string below, string right)
+        {
+            Room hub = Append("GP 4 way refill room");
+            hub.Enemies = [5, 0x6C, 0x80, 0x51, 0x85]; // only the fairy and the red jar of this room
+            Stack(Add(above), hub);
+            Stack(hub, Add(below));
+            Append(right);
+            Append("Gauntlet Gate");
+        }
+
+        palace.Entrance = Add("Vanilla GP Entrance");
+        palace.Entrance.IsRoot = true;
+        last = Add("Gauntlet Connector");
+        Stack(palace.Entrance, last);
+        AppendHub("Gauntlet Horsehead", "Gauntlet Helmethead", "Gauntlet Rebonack");
+        AppendHub("Gauntlet Carock", "Gauntlet Gooma", "Gauntlet Barba");
         if (!props.RemoveTbird)
         {
-            palace.TbirdRoom = Add("thunderbird 1");
-            Append(palace.TbirdRoom);
+            Append(DarkLinkRoomName);
+            palace.TbirdRoom = Append("thunderbird 1");
         }
-        palace.BossRoom = Add("Vanilla Dark Link Room");
-        Append(palace.BossRoom);
+        palace.BossRoom = Append("Vanilla Dark Link Room");
 
         palace.IsValid = palace.AllReachable(props)
             ? true

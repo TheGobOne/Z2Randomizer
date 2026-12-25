@@ -133,13 +133,14 @@ public class Palace(int number, bool palaceItemsAreShufflable)
         bool allowFinalBossEnterGoingLeft = false,
         bool dropsMayBypassMiniBosses = false,
         bool dropsMayBypassFinalBosses = false,
-        bool tBirdRequired = false)
+        bool tBirdRequired = false,
+        bool ignoreBosses = false)
     {
         if (Entrance == null)
         {
             throw new Exception("Palace Entrance is missing");
         }
-        foreach (Room room in AllRooms.Where(room => room.Boss != Boss.NONE))
+        foreach (Room room in AllRooms.Where(room => !ignoreBosses && room.Boss != Boss.NONE))
         {
             if (AllowEnterGoingLeft(room, tBirdRequired, allowMiniBossEnterGoingLeft, allowFinalBossEnterGoingLeft))
             {
@@ -151,7 +152,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                 return [Entrance];
             }
         }
-        if (!AllBossRoomsHaveValidEntry(dropsMayBypassMiniBosses, dropsMayBypassFinalBosses, tBirdRequired, allowMiniBossEnterGoingLeft, allowFinalBossEnterGoingLeft))
+        if (!ignoreBosses && !AllBossRoomsHaveValidEntry(dropsMayBypassMiniBosses, dropsMayBypassFinalBosses, tBirdRequired, allowMiniBossEnterGoingLeft, allowFinalBossEnterGoingLeft))
         {
             return [Entrance];
         }

@@ -1,0 +1,33 @@
+# Item rooms for the Item Guardian option. They have no group, so only that option adds them to a palace.
+# Barba needs his three lava pits, so no other item room fits him. Up to the locked door these are his
+# vanilla boss room.
+- name: Barba Item Room
+  author: TheGobOne
+  tags: ["GuardianDoor", "GuardianBoss"]
+  enabled: true
+  target_palace_number: 6
+  sideview: "27600E08DD0CA220D108208FF012A322F311A222F312A321D20E8405DC08A24581C1930F02D40F"
+  enemies: "037B61"
+  connections: "1000"
+  has_item: true
+  boss: BARBA
+- name: Barba Item Room With Long Pedestal
+  author: TheGobOne
+  tags: ["GuardianDoor", "GuardianBoss"]
+  enabled: true
+  target_palace_number: 6
+  sideview: "25600E08DD0CA220D108208FF012A322F311A222F312A321D40E8405D509A547940F02D80F"
+  enemies: "037B61"
+  connections: "1000"
+  has_item: true
+  boss: BARBA
+- name: Barba Item Room With Far Pedestal
+  author: TheGobOne
+  tags: ["GuardianDoor", "GuardianBoss"]
+  enabled: true
+  target_palace_number: 6
+  sideview: "27600E08DD0CA220D108208FF012A322F311A222F312A321D20E8405DC08A54581C1930F02D20F"
+  enemies: "037B61"
+  connections: "1000"
+  has_item: true
+  boss: BARBA

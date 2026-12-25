@@ -5,8 +5,8 @@
 ; runs its enemies, that copy is mapped. All other code still sees bank 5.
 ;
 ; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW, GAUNTLET_HELMETHEAD_ROW
-; and GAUNTLET_REBONACK_ROW,
-; and appends three lists. Row 1 is the first gauntlet boss room, row 0 is any other room:
+; and GAUNTLET_REBONACK_ROW, and DARK_LINK_MAP when Dark Link fights before Thunderbird.
+; It appends three lists. Row 1 is the first gauntlet boss room, row 0 is any other room:
 ; GauntletMaps: the room's map number (starts at row 1)
 ; GauntletSpriteBanks: the boss palace's sprite bank 4, the first of the boss's two 1 KB banks (starts at row 1)
 ; GauntletEnemyTables: high byte of the room's enemy tables (starts at row 0)
@@ -15,6 +15,7 @@
 .import SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank
 .export LoadGauntletSpriteBanks
 .export IsGauntletRoom
+.export GauntletMaps
 
 SpawnEnemy := $d625
 RunEnemies := $d5a7
@@ -231,3 +232,72 @@ NoDownstabOnRebonack:
     cmp #$08
     rts
 .endif ; ENABLE_Z2_MARIO
+
+; Dark Link before Thunderbird. His code counts its steps in $63: 0 waits for Link, 1 to 3 are the fight, 4 is his
+; end, 5 to 7 are the Triforce scene that ends the game. In room DARK_LINK_MAP he stops before step 5 and lets Link
+; go on. The palace's last room goes from step 0 to step 5.
+.ifdef DARK_LINK_MAP
+.segment "PRG5"
+DarkLinkInit := $9796
+DarkLinkWait := $97de
+TriforceScene := $9b53
+DarkLinkStep := $63
+LinkFrozen := $de
+bank7_Clear_Item_Presence_Bit := $c295  ; both take X = page
+bank7_Test_Item_Presence_Bit := $c2a6
+
+.org $948b
+    .word GauntletDarkLinkInit
+.reloc
+GauntletDarkLinkInit:
+    lda MapNumber
+    cmp #DARK_LINK_MAP
+    bne @Alive
+    ldx #0
+    jsr bank7_Test_Item_Presence_Bit
+    php
+    ldx EnemyIndex
+    plp
+    bne @Alive
+    sta EnemyStatus,x           ; A is 0: he is dead
+    rts
+@Alive:
+    jmp DarkLinkInit
+
+.org $97ce
+    .word DarkLinkStart         ; step 0
+.reloc
+DarkLinkStart:
+    jsr DarkLinkWait
+    lda DarkLinkStep
+    beq @Done                   ; Link is not there yet
+    lda MapNumber
+    cmp #DARK_LINK_MAP
+    beq @Done
+    lda #5
+    sta DarkLinkStep
+    lda #$40
+    sta $0504                   ; the scene starts when this timer runs out
+@Done:
+    rts
+
+.org $97d8
+    .word DarkLinkEnd           ; step 5
+.reloc
+DarkLinkEnd:
+    lda MapNumber
+    cmp #DARK_LINK_MAP
+    beq @Defeated
+    jmp TriforceScene
+@Defeated:
+    ldx #0
+    stx EnemyStatus             ; Dark Link is always in slot 0
+    stx ScrollFrozen
+    stx LinkFrozen
+    stx $0753                   ; the shadow's palette bits
+    lda #$02
+    sta TrackToPlay             ; the palace theme, as after a boss key
+    lda #$0e
+    sta PpuMacroSelector        ; the room's own colors. Step 4 does this too, but not in Mario mode.
+    jmp bank7_Clear_Item_Presence_Bit
+.endif

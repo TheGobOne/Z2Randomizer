@@ -172,7 +172,7 @@ public class GuardianDoorTests
         var vanilla = VanillaRomTestInputs.ReadBaseRom();
         var rom = new ROM(vanilla, true);
         var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), null!, null) { ROMData = rom };
-        var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, null)!;
+        var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, [true])!;
         var (_, hall) = LoadHall();
         rom.AddGuardianDoors(engine, GuardianDoors.BuildTable([Placed(hall, 1, 5), Placed(hall, 3, 9), Placed(hall, 7, 63)])!);
 
