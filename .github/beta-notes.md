@@ -19,7 +19,7 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 
 ## Please test
 
-- Use Gob's Rooms.yaml custom room settings.
+- On the Palaces tab, set Room Pool to Custom, then pick Gob's Rooms.yaml under Pool File.
 - Turn on Item Guardian and Boss Guardian, use the Reconstructed, Loopy or Chaos palace style, and play a few palaces. The red door should stay shut until the Guardian or boss is dead, and no key should open it.
 - Try to pass a red door as Fairy.
 - Set Fire Spell to 50/50 Random/Dash and generate a few seeds.
