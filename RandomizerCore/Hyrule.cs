@@ -3836,6 +3836,7 @@ FlagHudUpdate:
         rom.FixItemPickup(engine, props.FastItemPickup);
         rom.CollisionFixes(engine);
         rom.FixSideviewTransitions(engine);
+        rom.PreventLinkFeet(engine);
         if (!randomizeMusic) // custom music already optimizes the overworld similarly
         {
             rom.OptimizeOverworldByteDecode(engine);

@@ -17,6 +17,8 @@
 - Fixed a Guardian jumping to Link when Link touched the red door from the right.
 - Fixed seeds that never finished with short Mirror palaces and more than one item room. Mirror
   palaces now have at least 10 rooms and at most 3 item rooms.
+- Link Feet no longer works: turning around at the screen edge as Link now puts you back on the side
+  of the encounter tile that you left through. Fairy Feet still works.
 
 ## Custom Rooms
 

@@ -2342,6 +2342,45 @@ SelectHorizontalExitSlot:
 """, "FixSideviewTransitions.s");
     }
 
+    /// <summary>
+    /// Stops Link from skipping a passthrough tile by turning around at the screen edge (Link Feet).
+    /// Fairy can still do it (Fairy Feet).
+    /// </summary>
+    public void PreventLinkFeet(Assembler asm)
+    {
+        asm.Module().Code(/* lang=s */"""
+; After a passthrough area, the overworld code at $cce7/$cd01 picks the side of the tile
+; to put Link on from the direction he faces, not from the side he left through.
+; If he turns around on the one frame between going offscreen and the exit check,
+; he comes out on the far side. Make Link face the side he left through instead.
+
+.include "z2r.inc"
+
+.segment "PRG7"
+
+; Every horizontal exit gets here, with FairyState not cleared yet.
+.org $e179
+    jsr FaceExitSide     ; was: lda #$00, sta FairyState
+    nop
+
+.reloc
+FaceExitSide:
+    lda FairyState
+    bne @ClearFairy      ; leave Fairy Feet alone
+    lda LinkOffscreenBits
+    and #$04             ; set for a left exit, same check as $e173
+    lsr
+    lsr                  ; also clears carry
+    adc #$01             ; 1=right, 2=left
+    sta LinkFacingDirection
+@ClearFairy:
+    lda #$00
+    sta FairyState
+    rts
+
+""", "prevent_link_feet.s");
+    }
+
     public void BuffCarrock(Assembler a)
     {
         a.Module().Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.BuffCarock.s"), "buff_carock.s");
