@@ -1,16 +1,76 @@
-; Guardian doors: a locked door that no key opens. It opens when its guardian dies.
-; The randomizer appends GuardianRoomTable: one byte per palace map (64 maps for each of
-; world 3, 4 and 5). 0 = ordinary room. Otherwise (door page << 6) | guardian enemy id.
+; Guardian doors: a red locked door that no key opens. It opens when its guardian dies.
+; The guardian's death only clears the item-presence bit of the door's page. The door itself
+; sees the cleared bit and opens once it is on screen. If Link leaves first, it is simply gone.
+;
+; The randomizer defines GUARDIAN_ROOM_COUNT and appends two lists with one byte per guardian room,
+; once for each palace bank:
+; GuardianRoomKeys: (world - 3) << 6 | map
+; GuardianRoomIds: the guardian's enemy id, or BOSS_ID when the room's boss is the guardian.
 ; Link never enters from behind the door, so only the guardian's side is handled.
+; Banks 0 and 7 are nearly full in Mario mode, so everything that can live in the palace banks does.
 
 .include "z2r.inc"
 
-ENEMY_LOCKED_DOOR = $02
+BOSS_ID = $3f                   ; matches no enemy
 SPRITE_PALETTE_GOLD = $01
 SPRITE_PALETTE_RED = $02
+TILE_DOOR_PLAIN = $74           ; the door's top and bottom tile. The middle tile has a keyhole.
+; Screen columns where the player can see the door open.
+OPEN_LEFT = $10
+OPEN_RIGHT = $e0
+
+RoomDoorPosition := $0758       ; the room's locked door: page << 4 | tile. 0 = none
+
+; Both take X = page and clobber A, Y, zp_00, zp_01.
+bank7_Clear_Item_Presence_Bit := $c295
+bank7_Test_Item_Presence_Bit := $c2a6   ; Z set when the bit is clear
+
+; Runs when the room data's locked door is read. Looks the room up and sets GuardianId.
+.macro FIND_GUARDIAN RoomKeys, RoomIds
+    .local Find, Found
+    lda WorldNumber             ; 3, 4, 5 becomes $00, $40, $80
+    sec
+    sbc #3
+    lsr
+    ror
+    ror
+    ora MapNumber
+    ldx #GUARDIAN_ROOM_COUNT
+Find:
+    cmp RoomKeys - 1,x
+    beq Found
+    dex
+    bne Find
+    dex
+    stx GuardianId              ; $ff: keys open this door
+    lda $010a
+    rts
+Found:
+    lda RoomIds - 1,x
+    sta GuardianId
+    lda $010a
+    rts
+.endmacro
+
+.segment "PRG4"                 ; palaces 1 to 6
+.org $8245
+    jsr GuardianLookupPRG4      ; was lda $010a
+.reloc
+GuardianLookupPRG4:
+    FIND_GUARDIAN GuardianRoomKeysPRG4, GuardianRoomIdsPRG4
+
+.segment "PRG5"                 ; Great Palace
+.org $8256
+    jsr GuardianLookupPRG5      ; was lda $010a
+.reloc
+GuardianLookupPRG5:
+    FIND_GUARDIAN GuardianRoomKeysPRG5, GuardianRoomIdsPRG5
+
+.segment "PRG0"
+.org $91c1
+    jsr GuardianSpellFlags      ; was lda $6df9,y (the Spell spell skips enemies with bit 4 set)
 
 .segment "PRG7"
-bank7_Clear_Item_Presence_Bit := $c295  ; X = page. Clobbers A, Y, zp_00, zp_01.
 
 .org $d9da
     jsr GuardianDoorKeyCheck    ; was lda HaveMagicKey
@@ -18,121 +78,133 @@ bank7_Clear_Item_Presence_Bit := $c295  ; X = page. Clobbers A, Y, zp_00, zp_01.
 .org $dcbf
     jmp GuardianKillCheck       ; was inc EnemyStatus,x : rts
 
-.org $f172
-    jsr GuardianDoorPalette     ; was lda #$01 : sta SpriteAttributes,y
-    nop
-    nop
+.org $de15
+    jsr GuardianBossDefeated    ; was jsr $de20 (the boss's explosion is over: its item appears)
 
-.reloc
-; Out: A = table row for the current room (Z set when it is not a guardian room). Clobbers X.
-GuardianRow:
-    lda WorldNumber
-    sec
-    sbc #3
-    cmp #3
-    bcs @None                   ; towns, caves and the overworld
-    asl
-    asl
-    asl
-    asl
-    asl
-    asl
-    ora MapNumber
-    tax
-    lda GuardianRoomTable,x
-    rts
-@None:
-    lda #0
-    rts
+.org $f172
+    jsr GuardianDoorDraw        ; was lda #$01 : sta SpriteAttributes,y
+    ldx EnemyIndex
 
 .reloc
 ; Runs where a door that was just touched would check the Magic Key and the key count.
 GuardianDoorKeyCheck:
-    txa
-    pha
-    jsr GuardianRow
-    beq @Normal
-    pla                         ; guardian door: keys do nothing. Leave the door routine
-    tax                         ; the way its own rts does (drop our return address).
-    pla
-    pla
+    lda GuardianId
+    bmi @Normal
+    pla                         ; keys do nothing here. Leave the door routine the way
+    pla                         ; its own rts does (drop our return address).
     rts
 @Normal:
-    pla
-    tax
     lda HaveMagicKey
     rts
 
 .reloc
-; Runs once when an enemy's explosion starts. Opens the door when the guardian dies.
+; Runs once per enemy, when its explosion ends. Compares the enemy in the room data,
+; because the Spell spell changes Enemy0Type.
 GuardianKillCheck:
     inc EnemyStatus,x
-    pha
-    txa
-    pha
-    tya
-    pha
-    lda zp_00
-    pha
-    lda zp_01
-    pha
-    jsr GuardianRow
-    beq @Done
-    sta zp_00
+    ldy Enemy0DataIndex,x
+    bmi GuardianRts             ; not from the room data
+    iny
+    lda (EnemyDataPtr),y        ; x bits, enemy id
     and #$3f
+; In: A = the dead enemy's id, or BOSS_ID.
+GuardianDied:
+    cmp GuardianId
+    bne GuardianRts
+    lda RoomDoorPosition
+    beq GuardianRts             ; no door here: GuardianId is left over from another room
+    lsr
+    lsr
+    lsr
+    lsr
+    tax
+    jsr bank7_Clear_Item_Presence_Bit
     ldx EnemyIndex
-    cmp Enemy0Type,x
-    bne @Done                   ; some other enemy died
-    lda zp_00
-    lsr
-    lsr
-    lsr
-    lsr
-    lsr
-    lsr
-    tax
-    jsr bank7_Clear_Item_Presence_Bit   ; the door stays open if Link leaves and returns
-    ldx #5
-@Find:
-    lda Enemy0Type,x
-    cmp #ENEMY_LOCKED_DOOR
-    bne @Next
-    lda EnemyStatus,x
-    beq @Next
-    lda Enemy0State2,x
-    bne @Next
-    inc Enemy0State2,x          ; start the opening animation
-    lda #$80
-    sta ComplexSfxToPlay
-@Next:
-    dex
-    bpl @Find
-@Done:
-    pla
-    sta zp_01
-    pla
-    sta zp_00
-    pla
-    tay
-    pla
-    tax
-    pla
+GuardianRts:
     rts
 
 .reloc
-; Runs where the door picks its sprite palette: red in guardian rooms, gold otherwise.
-GuardianDoorPalette:
-    txa
+; Runs where the Spell spell looks up an enemy's flags. Y = the enemy's type.
+; The guardian gets the "immune" bit, so the spell cannot turn it into another enemy.
+GuardianSpellFlags:
+    lda RoomDoorPosition
+    beq @Normal                 ; no door here: GuardianId is left over from another room
+    cpy GuardianId
+    bne @Normal
+    lda #$10
+    rts
+@Normal:
+    lda $6df9,y
+    rts
+
+.reloc
+; Runs where a defeated boss turns into its item.
+GuardianBossDefeated:
+    lda #BOSS_ID
+    jsr GuardianDied
+    jmp $de20                   ; the call this hook replaced
+
+.reloc
+; Runs each frame the door is drawn, where it picks its sprite palette. Y = sprite index.
+; Out: A = palette (the two stores that follow use it).
+; The game always puts a locked door in slot 1.
+GuardianDoorDraw:
+    lda GuardianId
+    bmi @Gold
+    lda #TILE_DOOR_PLAIN
+    sta SpriteTilenumber,y
+    tya
     pha
-    jsr GuardianRow
-    beq @Gold
+    ldx Enemy1XPositionHi
+    jsr bank7_Test_Item_Presence_Bit
+    bne @Closed
+    lda Enemy1State2
+    bne @Red                    ; already opening
+    lda EnemyXScreenPosition
+    sec
+    sbc #OPEN_LEFT
+    cmp #OPEN_RIGHT - OPEN_LEFT
+    bcs @Red
+    inc Enemy1State2            ; start the opening animation
+    lda #$80
+    sta ComplexSfxToPlay
+    bne @Red
+; Enemies walk through locked doors. While the door is closed, a guardian that ends up behind it
+; is put back in the doorway, where Link can reach him.
+@Closed:
+    ldx #0
+    jsr SideOfDoor
+    ror zp_01                   ; bit 7 = Link's side
+    ldx #6
+@Next:
+    lda Enemy0Type - 1,x        ; X counts from Link: 1 = enemy slot 0
+    cmp GuardianId
+    bne @Skip
+    jsr SideOfDoor
+    ror
+    eor zp_01
+    bpl @Skip
+    lda Enemy1XPositionLo
+    sta LinkXPosition,x
+    lda Enemy1XPositionHi
+    sta LinkXPositionHi,x
+@Skip:
+    dex
+    bne @Next
+@Red:
+    pla
+    tay
     lda #SPRITE_PALETTE_RED
     bne @Store
 @Gold:
     lda #SPRITE_PALETTE_GOLD
 @Store:
     sta SpriteAttributes,y
-    pla
-    tax
-    lda SpriteAttributes,y      ; the two stores that follow use A
+    rts
+; In: X = 0 for Link, 1 to 6 for an enemy. Out: carry set when it is at or right of the door.
+SideOfDoor:
+    lda LinkXPosition,x
+    cmp Enemy1XPositionLo
+    lda LinkXPositionHi,x
+    sbc Enemy1XPositionHi
     rts

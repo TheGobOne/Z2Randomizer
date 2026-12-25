@@ -2,6 +2,8 @@
 ; Doors still update often enough to stop Link's velocity and push him back.
 ; Fairy explicitly skips all recoil ($D9C3), letting it keep moving through.
 ; (This looks like an accidental interaction, rather than intentional design.)
+;
+; GUARDIAN_DOORS_ONLY: only guardian doors (GuardianDoor.s) are solid. Fairy still passes key doors.
 
 .include "z2r.inc"
 
@@ -20,6 +22,10 @@ DoorCollisionCadence:
     lda Enemy0Type,x
     cmp #ENEMY_LOCKED_DOOR
     bne @NotDoor
+.ifdef GUARDIAN_DOORS_ONLY
+    bit GuardianId              ; $ff: keys open this door
+    bmi @NotDoor
+.endif
     ; Match bank7_Update_Enemy_Contact_With_Link logic:
     ; Check collision on odd slot+even frame / even slot+odd frame.
     ; *Except* do not clear EnemyState contact bit for locked doors on the other frame.

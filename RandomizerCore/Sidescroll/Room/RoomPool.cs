@@ -48,20 +48,31 @@ public class RoomPool
 
     private void BuildPool(List<Room> rooms, PalaceRooms palaceRooms, int palaceNumber, RandomizerProperties props)
     {
-        // Without the fairy block, the fairy could pass a guardian door that never opened.
-        // Custom pools reach this method too, so it applies to them as well.
-        if (!props.LockedDoorsBlockFairy) { rooms.RemoveAll(GuardianDoors.IsGuardianRoom); }
         // Incompatible entries cannot enter the pool or remove their override targets.
         rooms.RemoveAll(room => !palaceRooms.GetPrimaryRoom(room).InPoolForPalace(palaceNumber));
         // Remove the targets of all selected overrides before filtering out disabled rooms.
         var overriddenNames = rooms.Select(room => room.Overrides).OfType<string>().ToHashSet(StringComparer.Ordinal);
         rooms.RemoveAll(room => !room.Enabled || UsesOverriddenRoom(room));
+        // Returns copies, so the shared room list stays untouched for later seeds and palaces.
+        Room WithGuardian(Room room) =>
+            GuardianDoors.ConvertToGuardianRoom(room, palaceNumber, props.ItemGuardian, props.BossGuardian) ?? room;
+        for (int i = 0; i < rooms.Count; i++) { rooms[i] = WithGuardian(rooms[i]); }
+        if (props.ItemGuardian && (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview)) { RemoveDuplicateGuardianItemRooms(rooms); }
         GatherLinkedRooms(rooms, palaceRooms);
         SplitRooms(rooms);
         FinalizePool(palaceRooms.BundledRooms, palaceNumber, GetBlockedRoomPredicate(palaceNumber, props), UsesOverriddenRoom);
+        // A pool without boss rooms falls back to the palace's own boss room, which is added after the conversion above.
+        if (BossRooms.Count == 1 && ReferenceEquals(BossRooms[0], VanillaBossRoom)) { BossRooms[0] = WithGuardian(VanillaBossRoom); }
 
         bool UsesOverriddenRoom(Room room) => overriddenNames.Contains(room.Name) ||
             (room.LinkedRoomName is { } name && overriddenNames.Contains(name));
+    }
+
+    /// Item rooms that differed only in their enemies are the same room once the knight is their only enemy.
+    private static void RemoveDuplicateGuardianItemRooms(List<Room> rooms)
+    {
+        var seen = new HashSet<string>();
+        rooms.RemoveAll(room => room.HasItem && GuardianDoors.IsGuardianRoom(room) && !seen.Add(GuardianDoors.ItemRoomLayout(room)));
     }
 
     static List<Room> GatherRoomsFromSpec(PalaceRooms sourceRooms, PalaceRooms roomsForPalace, RoomPoolSpec roomPoolSpec, int palaceNumber, PalaceStyle palaceStyle)

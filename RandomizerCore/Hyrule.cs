@@ -3808,13 +3808,14 @@ FlagHudUpdate:
         rom.DontCountExpDuringTalking(engine);
         rom.FixElevatorPositionInFallRooms(engine);
         rom.AllowForChangingDoorYPosition(engine);
-        if (props.LockedDoorsBlockFairy)
+        var guardianRoomTable = GuardianDoors.BuildTable(palaces.SelectMany(palace => palace.AllRooms));
+        // Fairy must never pass a guardian door. Without the option it still passes the other locked doors.
+        if (props.LockedDoorsBlockFairy || guardianRoomTable != null)
         {
-            rom.BlockFairyThroughLockedDoors(engine);
+            rom.BlockFairyThroughLockedDoors(engine, guardianDoorsOnly: !props.LockedDoorsBlockFairy);
         }
-        if (GuardianDoors.BuildTable(palaces.SelectMany(palace => palace.AllRooms)) is { } guardianRoomTable)
+        if (guardianRoomTable != null)
         {
-            if (!props.LockedDoorsBlockFairy) { throw new ImpossibleException("Guardian doors need Locked Doors Block Fairy."); }
             rom.AddGuardianDoors(engine, guardianRoomTable);
         }
         rom.AllowForChangingElevatorYPosition(engine);

@@ -3,6 +3,10 @@
 ## Testing build
 
 - Add aaron% room pool option with all current aaron2u2 rooms plus some resurrected ones.
+- Add Item Guardian and Boss Guardian options. The key door in front of a palace item, or
+  behind a palace boss, becomes a red door that no key opens and Fairy cannot pass. It opens
+  when you kill the knight in front of it, or the boss.
+- Tooltips of disabled checkboxes now show, so you can read what the option needs.
 
 ## Custom Rooms
 
@@ -19,6 +23,8 @@ any easily found errors - to save some time testing.
 Custom room pool files are now .yaml files in a RoomPools/ folder
 (beside the program, or in the settings folder). When Custom is
 selected, a Pool File drop-down on the Palaces tab picks which one to use.
+The "Create custom rooms" button there opens a page where you click rooms to
+build a pool file.
 
 ### Changes
 

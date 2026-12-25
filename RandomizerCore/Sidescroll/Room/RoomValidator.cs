@@ -773,10 +773,11 @@ public static class RoomValidator
             {
                 Error("GuardianDoorSharesPage", "A collectable on the door's page would vanish when the guardian dies.");
             }
-            int guardians = ee.Enemies.Count(enemy => enemy.IdByte == GuardianDoors.GuardianEnemyId);
-            if (guardians != 1) { Error("GuardianCount", $"A guardian room needs exactly one guardian (enemy 0x{GuardianDoors.GuardianEnemyId:X2}), but has {guardians}."); }
+            byte guardianId = GuardianDoors.GuardianId(room);
+            int guardians = ee.Enemies.Count(enemy => enemy.IdByte == guardianId);
+            if (guardians != 1) { Error("GuardianCount", $"A guardian room needs exactly one guardian (enemy 0x{guardianId:X2}), but has {guardians}."); }
             if (room.EnemyShuffle != null) { Error("GuardianEnemyShuffle", "A guardian room cannot use enemy_shuffle, because the guardian must stay."); }
-            var guardian = ee.Enemies.FirstOrDefault(enemy => enemy.IdByte == GuardianDoors.GuardianEnemyId);
+            var guardian = ee.Enemies.FirstOrDefault(enemy => enemy.IdByte == guardianId);
             if (guardian != null && GuardianDoors.CanCrossFromBehind(room, guardian.X, doors[0].AbsX))
             {
                 Error("GuardianEntranceBehindDoor", "Link must always enter in front of the door. Add a requirement of OUT_OF_LOGIC to the route from the exit behind the door to the exit in front.");

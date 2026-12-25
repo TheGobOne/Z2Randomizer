@@ -1312,17 +1312,31 @@ CheckController1ForUpAMagic:
         a.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Recoil.s"), "recoil.s");
     }
 
-    public void BlockFairyThroughLockedDoors(Assembler asm)
+    public void BlockFairyThroughLockedDoors(Assembler asm, bool guardianDoorsOnly)
     {
-        asm.Module().Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.LockedDoorsBlockFairy.s"), "locked_doors_block_fairy.s");
+        asm.Module().Code((guardianDoorsOnly ? "GUARDIAN_DOORS_ONLY = 1\n" : "") + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.LockedDoorsBlockFairy.s"), "locked_doors_block_fairy.s");
     }
 
     public void AddGuardianDoors(Assembler asm, byte[] roomTable)
     {
-        string table = string.Join(",", roomTable.Select(row => "$" + row.ToString("X2")));
+        // The rom gets only the guardian rooms: their table index and their guardian.
+        var rows = roomTable.Select((id, index) => (Id: id, Index: (byte)index)).Where(entry => entry.Id != 0).ToList();
+        static string Bytes(IEnumerable<byte> values) => string.Join(",", values.Select(value => "$" + value.ToString("X2")));
+        string Lists(string bank) => $"""
+
+            .segment "{bank}"
+            .reloc
+            GuardianRoomKeys{bank}:
+                .byte {Bytes(rows.Select(entry => entry.Index))}
+            .reloc
+            GuardianRoomIds{bank}:
+                .byte {Bytes(rows.Select(entry => entry.Id))}
+
+            """;
         asm.Module().Code(
+            $"GUARDIAN_ROOM_COUNT = {rows.Count}\n" +
             Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.GuardianDoor.s") +
-            "\n.segment \"PRG7\"\n.reloc\nGuardianRoomTable:\n.byte " + table + "\n",
+            Lists("PRG4") + Lists("PRG5"),
             "guardian_door.s");
     }
 

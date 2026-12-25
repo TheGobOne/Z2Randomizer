@@ -559,6 +559,35 @@ public class PalaceTests
     }
 
     [TestMethod]
+    public void GuardianBoss_IsNeverEnteredFromBehind()
+    {
+        // The guardian door behind the boss stays shut until the boss dies, so no option may open that route.
+        Palace palace = BuildFinalBossDropBypassPalace(1);
+        palace.AllReachable(ReachabilityProps(dropsMayBypassBosses: true)).Should().BeTrue();
+        palace.AllReachable(ReachabilityProps(), allowMiniBossEnterGoingLeft: true, allowFinalBossEnterGoingLeft: true).Should().BeTrue();
+
+        palace.AllRooms.First(room => room.Name == "B").Tags.Add(GuardianDoors.Tag);
+
+        palace.AllReachable(ReachabilityProps(dropsMayBypassBosses: true)).Should().BeFalse();
+        palace.AllReachable(ReachabilityProps(), allowMiniBossEnterGoingLeft: true, allowFinalBossEnterGoingLeft: true).Should().BeFalse();
+
+        // Chaos: the boss room's own left exit leads to the room behind the door.
+        Palace chaos = new(1, false);
+        AddRoom(chaos, 0, 0, "Entrance", isEntrance: true, hasRightExit: true);
+        AddRoom(chaos, 1, 0, "B", hasLeftExit: true, hasRightExit: true, hasBoss: true, isBossRoom: true);
+        AddRoom(chaos, 2, 0, "C", hasLeftExit: true);
+        var (entrance, boss, behind) = (chaos.AllRooms[0], chaos.AllRooms[1], chaos.AllRooms[2]);
+        (entrance.Right, boss.Left, boss.Right, behind.Left) = (boss, behind, behind, boss);
+        chaos.AllReachable(ReachabilityProps(), allowBacktracking: true).Should().BeTrue();
+        boss.Tags.Add(GuardianDoors.Tag);
+        chaos.AllReachable(ReachabilityProps(), allowBacktracking: true).Should().BeFalse();
+
+        Palace noBypass = ContinueAfterBoss(1);
+        noBypass.AllRooms.First(room => room.Name == "B").Tags.Add(GuardianDoors.Tag);
+        noBypass.AllReachable(ReachabilityProps()).Should().BeTrue();
+    }
+
+    [TestMethod]
     public void AllowMiniBossEnterGoingLeft_UnsolvablePalace_StillReturnsFalse()
     {
         Palace palace = BuildUnreachableBossPalace();

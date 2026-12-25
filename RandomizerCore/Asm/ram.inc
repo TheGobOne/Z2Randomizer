@@ -629,6 +629,8 @@ RESV BlockBreakAddrHi, BREAKABLE_BLOCK_COUNT ; Vanilla addr $0433 - Collision ta
 RESV TwisterCurrentPalaceSlot
 ; Nonzero if we are changing continents with the warp and need to reload it
 RESV TwisterPendingPalaceLocation
+; Enemy id whose death opens the room's locked door. Negative when keys open the door. Stale in rooms without a door
+RESV GuardianId
 
 .ifdef ENABLE_Z2_MARIO
 

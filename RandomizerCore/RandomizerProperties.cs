@@ -130,6 +130,8 @@ public partial class RandomizerProperties
         && palaceNumber < 7
         && (palaceNumber < 6 || BlockersAnywhere || RemoveItems.Contains(Collectable.MAGIC_KEY));
     public bool LockedDoorsBlockFairy { get; set; } = false;
+    public bool ItemGuardian { get; set; } = false;
+    public bool BossGuardian { get; set; } = false;
     public partial bool RemoveLongDeadEnds { get; set; }
     public partial bool IncludeExpertRooms { get; set; }
     [NotMapped]

@@ -120,11 +120,12 @@ public class Palace(int number, bool palaceItemsAreShufflable)
         return r.Boss != Boss.NONE;
     }
 
+    // A boss that is a guardian seals its door until it dies, so no route may lead in behind that door.
     private static bool AllowEnterGoingLeft(Room bossRoom, bool tBirdRequired, bool allowMiniBossEnterGoingLeft, bool allowFinalBossEnterGoingLeft)
-        => IsMiniBoss(bossRoom, tBirdRequired) ? allowMiniBossEnterGoingLeft : allowFinalBossEnterGoingLeft;
+        => !GuardianDoors.IsGuardianRoom(bossRoom) && (IsMiniBoss(bossRoom, tBirdRequired) ? allowMiniBossEnterGoingLeft : allowFinalBossEnterGoingLeft);
 
     private static bool DropsMayBypass(Room bossRoom, bool dropsMayBypassMiniBosses, bool dropsMayBypassFinalBosses, bool tBirdRequired)
-        => IsMiniBoss(bossRoom, tBirdRequired) ? dropsMayBypassMiniBosses : dropsMayBypassFinalBosses;
+        => !GuardianDoors.IsGuardianRoom(bossRoom) && (IsMiniBoss(bossRoom, tBirdRequired) ? dropsMayBypassMiniBosses : dropsMayBypassFinalBosses);
 
     public IEnumerable<Room> GetReachableRooms(
         bool allowBacktracking = false,
@@ -562,6 +563,11 @@ public class Palace(int number, bool palaceItemsAreShufflable)
             }
             foreach (Room? neighbor in room.GetNeighborsOutgoing())
             {
+                if (neighbor == bossRoom && GuardianDoors.IsGuardianRoom(bossRoom) && bossRoom.Left is { } left && reached.Add(left))
+                {
+                    // Link can also leave a guardian room the way he came in. In Chaos that exit can lead somewhere new.
+                    roomsToCheck.Push(left);
+                }
                 if (neighbor is null || neighbor == bossRoom)
                 {
                     continue;

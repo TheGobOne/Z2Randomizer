@@ -1,11 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using ReactiveUI;
 using ReactiveUI.Binding;
@@ -53,6 +55,12 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         // The drop-down sends null when its list changes. That must not erase the saved choice.
         set { if (value != null) { Main.Config.CustomRoomPoolFile = value; } }
     }
+
+    // The browser version has no local page, so it does not show the button.
+    private static readonly FileInfo roomPickerPage = new(Path.Combine(AppContext.BaseDirectory, "room-picker.html"));
+
+    [JsonIgnore]
+    public bool HasRoomPicker => roomPickerPage.Exists;
 
     private CancellationTokenSource? customRoomRefresh;
     private (string Rooms, string Spec, RoomDiagnostic[] Warnings)? acknowledgedWarnings;
@@ -174,6 +182,15 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
             await RefreshRoomPoolFiles();
             await RefreshRoomPool(reviewAgain: true);
         }, canReload);
+
+        CreateCustomRooms = ReactiveCommand.CreateFromTask<Control>(async control =>
+        {
+            var topLevel = TopLevel.GetTopLevel(control);
+            if (topLevel is not null)
+            {
+                await topLevel.Launcher.LaunchFileInfoAsync(roomPickerPage);
+            }
+        });
 
         VisitDiscord = ReactiveCommand.CreateFromTask<Control>(async control =>
         {
@@ -567,6 +584,8 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
     public ReactiveCommand<RxVoid, RxVoid> Generate { get; }
     [JsonIgnore]
     public ReactiveCommand<RxVoid, RxVoid> ReloadRooms { get; }
+    [JsonIgnore]
+    public ReactiveCommand<Control, RxVoid> CreateCustomRooms { get; }
     [JsonIgnore]
     public ReactiveCommand<RxVoid, RxVoid> SaveFolder { get; }
     [JsonIgnore]

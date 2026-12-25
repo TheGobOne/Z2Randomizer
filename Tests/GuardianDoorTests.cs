@@ -12,7 +12,7 @@ namespace Z2Randomizer.Tests;
 public class GuardianDoorTests
 {
     private const string HallName = "Guardian Door Hall";
-    private const byte GuardianRow = 0x5A; // door on page 1, enemy 0x1A
+    private const byte Knight = GuardianDoors.GuardianEnemyId;
 
     private static (PalaceRooms Rooms, Room Hall) LoadHall()
     {
@@ -130,9 +130,9 @@ public class GuardianDoorTests
         Assert.IsNull(GuardianDoors.BuildTable([]));
         var table = GuardianDoors.BuildTable([Placed(hall, 1, 5), Placed(hall, 3, 9), Placed(hall, 7, 63)])!;
         Assert.AreEqual(192, table.Length);
-        Assert.AreEqual(GuardianRow, table[5]);
-        Assert.AreEqual(GuardianRow, table[64 + 9]);
-        Assert.AreEqual(GuardianRow, table[128 + 63]);
+        Assert.AreEqual(Knight, table[5]);
+        Assert.AreEqual(Knight, table[64 + 9]);
+        Assert.AreEqual(Knight, table[128 + 63]);
         Assert.AreEqual(3, table.Count(row => row != 0));
     }
 
@@ -148,7 +148,7 @@ public class GuardianDoorTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void RoomPoolHoldsGuardianRoomsOnlyWithTheFairyBlock(bool blocksFairy)
+    public void RoomPoolHoldsGuardianRoomsWithOrWithoutTheFairyBlock(bool blocksFairy)
     {
         var rooms = TestRoomFiles.LoadBundledWithSyntheticRom();
         var spec = RoomPoolSpecDeserializer.FromString($"groups_include: [VANILLA, V4_0, V5_0]\nrooms_include: [\"{HallName}\"]")!;
@@ -163,7 +163,7 @@ public class GuardianDoorTests
             LockedDoorsBlockFairy = blocksFairy,
         };
         var pool = new RoomPool(rooms, 1, props, spec);
-        Assert.AreEqual(blocksFairy, pool.NormalRooms.Any(room => room.Name == HallName));
+        Assert.IsTrue(pool.NormalRooms.Any(room => room.Name == HallName));
     }
 
     [TestMethod]
@@ -174,8 +174,7 @@ public class GuardianDoorTests
         var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), null!, null) { ROMData = rom };
         var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, null)!;
         var (_, hall) = LoadHall();
-        var table = GuardianDoors.BuildTable([Placed(hall, 1, 5)])!;
-        rom.AddGuardianDoors(engine, table);
+        rom.AddGuardianDoors(engine, GuardianDoors.BuildTable([Placed(hall, 1, 5), Placed(hall, 3, 9), Placed(hall, 7, 63)])!);
 
         var result = await rom.ApplyAsm(engine);
 
@@ -184,9 +183,26 @@ public class GuardianDoorTests
         CollectionAssert.AreEqual(new byte[] { 0xAD, 0x8C, 0x07 }, vanilla[Bank7(0xD9DA)..(Bank7(0xD9DA) + 3)]);
         CollectionAssert.AreEqual(new byte[] { 0xF6, 0xB6, 0x60 }, vanilla[Bank7(0xDCBF)..(Bank7(0xDCBF) + 3)]);
         CollectionAssert.AreEqual(new byte[] { 0xA9, 0x01, 0x99, 0x02, 0x02 }, vanilla[Bank7(0xF172)..(Bank7(0xF172) + 5)]);
+        CollectionAssert.AreEqual(new byte[] { 0x20, 0x20, 0xDE }, vanilla[Bank7(0xDE15)..(Bank7(0xDE15) + 3)]);
         Assert.AreEqual(0x20, result.romdata[Bank7(0xD9DA)]); // jsr
         Assert.AreEqual(0x4C, result.romdata[Bank7(0xDCBF)]); // jmp
         Assert.AreEqual(0x20, result.romdata[Bank7(0xF172)]); // jsr
-        Assert.IsTrue(result.romdata.AsSpan(0x1C010, 0x4000).IndexOf(table) >= 0, "Room table missing from bank 7.");
+        Assert.AreEqual(0x20, result.romdata[Bank7(0xDE15)]); // jsr, now to the boss hook
+        // The Spell spell skips enemies with bit 4 in their flags. The guardian gets that bit through a hook in bank 0.
+        int spellFlags = 0x10 + 0x91C1 - 0x8000;
+        CollectionAssert.AreEqual(new byte[] { 0xB9, 0xF9, 0x6D }, vanilla[spellFlags..(spellFlags + 3)]);
+        Assert.AreEqual(0x20, result.romdata[spellFlags]); // jsr
+        Assert.AreNotEqual(0xDE20, result.romdata[Bank7(0xDE16)] | result.romdata[Bank7(0xDE17)] << 8);
+        // Each palace bank looks a room up in two short lists when it reads the room's door. They hold only the guardian rooms.
+        foreach (var (bank, readDoor) in new[] { (4, 0x8245), (5, 0x8256) })
+        {
+            int start = 0x10 + bank * 0x4000;
+            int hook = start + readDoor - 0x8000;
+            CollectionAssert.AreEqual(new byte[] { 0xAD, 0x0A, 0x01 }, vanilla[hook..(hook + 3)]);
+            Assert.AreEqual(0x20, result.romdata[hook]); // jsr
+            var data = result.romdata.AsSpan(start, 0x4000);
+            Assert.IsTrue(data.IndexOf(new byte[] { 5, 64 + 9, 128 + 63 }) >= 0, $"Room keys missing from bank {bank}.");
+            Assert.IsTrue(data.IndexOf(new byte[] { Knight, Knight, Knight }) >= 0, $"Guardian ids missing from bank {bank}.");
+        }
     }
 }

@@ -923,6 +923,20 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [Reactive]
     private bool shareSeedAcrossDifficulty = false;
 
+    // Only palaces 1 to 6 change, and Vanilla and Vanilla Shuffle palaces use their own rooms.
+    private bool guardiansIncluded() =>
+        normalPalaceStyle is not (PalaceStyle.VANILLA or PalaceStyle.SHUFFLED);
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool itemGuardian = false;
+    public bool itemGuardianIncluded() => guardiansIncluded();
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool bossGuardian = false;
+    public bool bossGuardianIncluded() => guardiansIncluded();
+
     //Meta
     [Reactive]
     [Required]
@@ -1314,6 +1328,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         }
         properties.RoomPoolOption = roomPoolOption;
         properties.KeyLogic = keyLogicIncluded() ? keyLogic : KeyLogicOption.FAIRY_OR_MAGICKEY;
+        properties.ItemGuardian = itemGuardianIncluded() && itemGuardian;
+        properties.BossGuardian = bossGuardianIncluded() && bossGuardian;
         properties.LockedDoorsBlockFairy = lockedDoorsBlockFairy ?? GetIndeterminateFlagValue(r);
         properties.BlockersAnywhere = blockingRoomsInAnyPalaceIncluded() && blockingRoomsInAnyPalace;
         properties.RemoveLongDeadEnds = removeLongDeadEndsIncluded() && removeLongDeadEnds;

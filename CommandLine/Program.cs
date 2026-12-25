@@ -50,7 +50,15 @@ public class Program
                 logger.Error("The flag string is required");
                 return -1;
             }
-            configuration = new RandomizerConfiguration(Flags);
+            try
+            {
+                configuration = new RandomizerConfiguration(Flags);
+            }
+            catch (Exception exception)
+            {
+                logger.Error($"The flag string does not work with this version: {exception.Message}");
+                return -1;
+            }
         }
         else
         {

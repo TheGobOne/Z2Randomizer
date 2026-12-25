@@ -1308,6 +1308,29 @@ This is a wildly different gameplay experience, so be warned when setting this f
 	<data name="BlockingRoomsInAnyPalace" xml:space="preserve">
 		<value>Blocking Rooms in Any Palace</value>
 	</data>
+	<data name="ItemGuardian" xml:space="preserve">
+		<value>Item Guardian</value>
+	</data>
+	<data name="ItemGuardianToolTip" xml:space="preserve">
+		<value>The key door in front of a palace item becomes a red guardian door. No key opens it, and Fairy cannot pass it.
+A Blue Iron Knuckle is the only enemy in the room. The door opens when you kill it.
+
+Only item rooms with one side exit and a key door in front of the item can change. They are picked first, so you see fewer kinds of item room. Other item rooms can still appear, unchanged.
+
+Works only when Normal Palace Style is not Vanilla or Vanilla Shuffle.</value>
+	</data>
+	<data name="BossGuardian" xml:space="preserve">
+		<value>Boss Guardian</value>
+	</data>
+	<data name="BossGuardianToolTip" xml:space="preserve">
+		<value>The key door behind a palace boss becomes a red guardian door. No key opens it, and Fairy cannot pass it.
+The door opens when you kill the boss. The boss fight does not change.
+If the boss drops a key, you can use it on another door.
+
+Only boss rooms with one side exit and a key door behind the boss can change. They are picked first. Other boss rooms can still appear, unchanged. Tower palaces never have a boss guardian door.
+
+Works only when Normal Palace Style is not Vanilla or Vanilla Shuffle.</value>
+	</data>
 	<data name="ChangeItemSprites" xml:space="preserve">
 		<value>Change Item Sprites</value>
 	</data>
@@ -1798,7 +1821,8 @@ on Controller 1</value>
 	<data name="LockedDoorsBlockFairyToolTip" xml:space="preserve">
 	<value>Prevent Fairy from slipping through locked palace doors without a key.
 With Fairy or Magic Key logic, palaces require Magic Key instead of Fairy.
-Removing Magic Key requires Keys Per Palace Solvable key logic and disables Blockers Anywhere.</value>
+Removing Magic Key requires Keys Per Palace Solvable key logic and disables Blockers Anywhere.
+Item Guardian and Boss Guardian on the Palaces tab need this option checked.</value>
 	</data>
 	<data name="RemoveMagicKey" xml:space="preserve">
 		<value>Remove Magic Key</value>

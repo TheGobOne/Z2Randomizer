@@ -56,6 +56,8 @@ public class PropertyInitializationTests
         var props = new RandomizerProperties();
         Assert.IsEmpty(props.RemoveItems);
         Assert.IsFalse(props.LockedDoorsBlockFairy);
+        Assert.IsFalse(props.ItemGuardian);
+        Assert.IsFalse(props.BossGuardian);
     }
 
     [TestMethod]

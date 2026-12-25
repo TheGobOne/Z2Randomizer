@@ -48,7 +48,10 @@
                 </v:FlexColumnOption>
                 <v:FlexColumnOption
                     IsVisible="{Binding Config.RoomPoolOption, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static core:RoomPoolOption.CUSTOM}}">
-                    <Button Margin="48 4 0 8" Content="Reload Rooms" Command="{Binding RandomizerViewModel.ReloadRooms}" />
+                    <Button Margin="24 4 24 8" Height="36" Content="Reload Rooms" Command="{Binding RandomizerViewModel.ReloadRooms}" />
+                    <Button Margin="24 0 24 8" Height="36" Content="Create custom rooms"
+                            IsVisible="{Binding RandomizerViewModel.HasRoomPicker}"
+                            Command="{Binding RandomizerViewModel.CreateCustomRooms}" CommandParameter="{Binding $self}" />
                 </v:FlexColumnOption>
                 <v:FlexColumnOption
                     IsVisible="{Binding Config.RoomPoolOption, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static core:RoomPoolOption.USE_CHECKBOXES}}">
@@ -71,6 +74,8 @@
             <z:Z2ComboBox Flag="KeyLogic" />
             <z:Z2ComboBox Flag="PalaceItemRoomCount" />
             <z:Z2ComboBox Flag="BossRoomsExitType" />
+            <z:Z2CheckBox Flag="ItemGuardian" />
+            <z:Z2CheckBox Flag="BossGuardian" />
 
             <StackPanel Margin="0">
                 <TextBlock Text="{x:Static lang:Resources.PalacesToCompleteMinCaption}" Classes="SectionCaption" />

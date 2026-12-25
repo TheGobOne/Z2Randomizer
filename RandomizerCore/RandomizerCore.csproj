@@ -86,6 +86,8 @@
   <ItemGroup Label="Rooms" Condition="'$(MSBuildProjectName)' != 'RandomizerCore.Browser'">
     <None Update="Rooms\README.txt;Rooms\*.json;Rooms\*.yaml;Rooms\*.yml" CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\tools\room-picker.html" Link="room-picker.html" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
   <ItemGroup Label="Sprites">
     <None Update="Sprites\*.ips" CopyToOutputDirectory="PreserveNewest"

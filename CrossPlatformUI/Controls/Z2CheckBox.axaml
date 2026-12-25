@@ -89,5 +89,8 @@
         </Style>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type local:Z2CheckBox}" TargetType="local:Z2CheckBox"
-                  BasedOn="{StaticResource {x:Type CheckBox}}" />
+                  BasedOn="{StaticResource {x:Type CheckBox}}">
+        <!-- The tooltip says what a disabled option needs. -->
+        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+    </ControlTheme>
 </ResourceDictionary>
