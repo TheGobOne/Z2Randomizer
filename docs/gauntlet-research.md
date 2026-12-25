@@ -17,7 +17,8 @@ Entrance (down) Connector -> Hub 1 -> Rebonack -> Gate 1 -> Hub 2 -> Barba -> Ga
                              down: Helmethead               down: Gooma
 ```
 
-- Both hubs are "GP 4 way refill room" with its fairy and red jar and without its other enemies.
+- Both hubs are "GP 4 way refill room" with its fairy and red jar and without its other enemies. The elevator command
+  is `F1 5C` in place of `F1 50`, so the car starts at Y `$38`, level with the upper floor.
 - A gate is a blue door. Gate 1 opens when the first three bosses are dead, gate 2 when all six are. Keys, the Magic Key
   and Fairy do not open it.
 - With Remove Thunderbird, gate 2 leads to the normal Dark Link room, with the fight and the ending.
@@ -94,7 +95,7 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 | Gooma | Move 2x | `0x130BA`: `08 F8 08` to `10 F0 10` | 858 to 1711 px |
 | Gooma | Mace 2x | `0x1352E` `2F` to `18`, `0x13562` `0F` to `08`, `0x1355E` `20` to `10`, `0x13631` and `0x136AD` `4A` to `EA` | 61 to 117 mace steps |
 | Rebonack, unhorsed | Swords 2x | `0x11DF9` `18` to `0C`, `0x11DD0` `3F` to `1F` | 54 to 100 swords |
-| Carock | Harder Carock, beams 2x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` and six `EA`; `BuffCarock.s` in the copy | Two beams per 49 frames instead of one. Harder Carock: wave shots, random high or low, teleports to the side away from Link |
+| Carock | Harder Carock, beams 2x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` and six `EA`; `BuffCarock.s` in the copy, with its 50/50 fast beam branch `F0 10` replaced by `EA EA` | Two beams per 49 frames instead of one, all at speed `$30`. Harder Carock: wave shots, random high or low, teleports to the side away from Link |
 | Barba | Rise, sink and fire 2x | 18 small edits, listed below | Cycle of 361 frames to about 183 |
 | Hub statue | Always the red jar | `$A536` in bank 5: `BD 1B 05` to `A9 00 EA` | Vanilla drops a jar or a Red Fokka by RNG bit 7. Bank 5 holds only the one Great Palace in this ROM |
 
@@ -302,7 +303,8 @@ The two sections below are about the older layout, a straight line of rooms. The
 - Room changes seen: 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9. Barba to Thunderbird was seen with the screen unlock
   forced by the script. The Thunderbird room (map 2, Dark Link is map 1) shows Thunderbird with his own sprites.
 - Carock fires 33 beams in 2,400 frames at vanilla speed and 66 in the gauntlet, with and without Hard Bosses (which
-  adds `BuffCarock.s`). Those counts predate the gauntlet's own Harder Carock. Not measured again after that change. Gooma moves 1.97x as far and throws the mace 1.9x as often. Barba moves 2.25x as far and
+  adds `BuffCarock.s`). Those counts predate the gauntlet's own Harder Carock. With it, 83 of 83 shots flew at speed
+  `$30`, in pairs 8 frames apart, and 39 of them weaved over 18 pixels, with and without Hard Bosses. Gooma moves 1.97x as far and throws the mace 1.9x as often. Barba moves 2.25x as far and
   shoots 1.9x as many fireballs. Helmethead shoots 3x as often and the flying heads about 2.1x. Helmethead's speed is
   2x but he covers only 1.4x the ground, because the walk-length edit is shared with Horsehead.
 - Downstabs sent into the hit routine do no damage to Rebonack in either form, and normal stabs still do. Downstabs still

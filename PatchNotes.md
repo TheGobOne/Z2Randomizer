@@ -12,7 +12,8 @@
   The six bosses are faster, hit harder and have the most health the bar can show.
   Rebonack can't be downstabbed, except by Mario's stomp in Mario mode. Normal
   palaces keep the vanilla bosses.
-  Carock fires Harder Carock's beams, twice as often. The statue in each hub always drops the red jar.
+  Carock fires Harder Carock's straight and weaving beams, twice as many and always at the fast speed.
+  The statue in each hub always drops the red jar. The hub elevator starts level with the upper floor.
 
 ## Custom Rooms
 

@@ -37,6 +37,7 @@ public class GauntletPalaceTests
             CollectionAssert.AreEqual(
                 new[] { EnemiesGreatPalace.FAIRY, EnemiesGreatPalace.STRIKE_FOR_RED_JAR_OR_FOKKA },
                 new EnemiesEditable<EnemiesGreatPalace>(hub.Enemies!).Enemies.Select(enemy => enemy.Id).ToArray());
+            Assert.AreEqual(0x5C, hub.SideView[Array.IndexOf(hub.SideView, (byte)0xF1) + 1]); // the elevator starts at the upper floor
             CollectionAssert.AreEqual(new[] { above, below, right }, new[] { hub.Up!.Boss, hub.Down!.Boss, hub.Right!.Boss });
             last = hub.Right.Right!;
             Assert.IsTrue(last.HasTag(GuardianDoors.GateTag));
@@ -65,7 +66,7 @@ public class GauntletPalaceTests
 
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]
-    public void OnlyTheCopyOfTheBossBankGetsHarder()
+    public async Task OnlyTheCopyOfTheBossBankGetsHarder()
     {
         var vanilla = VanillaRomTestInputs.ReadBaseRom();
         // Bosses.s makes the Helmethead check a routine that compares the map number. Stand in for it in unused bytes.
@@ -74,7 +75,7 @@ public class GauntletPalaceTests
         vanilla[0x13AD5] = 0xBF;
         new byte[] { 0xA9, 0x00, 0x4D, 0x61, 0x05, 0x60 }.CopyTo(vanilla, 0x14000);
         var rom = new ROM(vanilla, true);
-        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A);
+        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, await HarderCarockFor(rom));
 
         CollectionAssert.AreEqual(vanilla[0x10010..0x14010], rom.GetBytes(0x10010, 0x4000));
         Assert.AreEqual(0x07, rom.GetByte(0x23C36)); // Horsehead's swing, 0x0F in bank 4
@@ -100,9 +101,42 @@ public class GauntletPalaceTests
         CollectionAssert.AreEqual(vanilla[0x10010..0x14010], rom.GetBytes(0x10010, 0x4000));
     }
 
+    // The Gauntlet's copy takes Harder Carock from the assembler when Hard Bosses is off. Tests use the same path.
+    private static async Task<byte[]> HarderCarockFor(ROM rom)
+    {
+        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), null!, null) { ROMData = rom };
+        using var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, [false])!;
+        return await rom.HarderCarockBank4(engine);
+    }
+
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]
-    public void TheBossBankEditsFindFreeBytesWhenTheEndOfTheBankIsTaken()
+    public async Task GauntletBeamsAreAlwaysFast()
+    {
+        var vanilla = VanillaRomTestInputs.ReadBaseRom();
+        vanilla[0x13AD3] = 0x20;
+        vanilla[0x13AD4] = 0xF0;
+        vanilla[0x13AD5] = 0xBF;
+        new byte[] { 0xA9, 0x00, 0x4D, 0x61, 0x05, 0x60 }.CopyTo(vanilla, 0x14000);
+        var rom = new ROM(vanilla, true);
+        byte[] harder = await HarderCarockFor(rom);
+        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, harder);
+
+        // Harder Carock's "and #1 / beq +16" makes half its beams fast. The copy skips that branch with two nops.
+        static int Count(byte[] bank, byte[] pattern) =>
+            Enumerable.Range(0, bank.Length - pattern.Length + 1).Count(i => bank.AsSpan(i, pattern.Length).SequenceEqual(pattern));
+        byte[] check = [0x29, 0x01, 0xF0, 0x10, 0xB9, 0x77, 0x00];
+        byte[] fast = [0x29, 0x01, 0xEA, 0xEA, 0xB9, 0x77, 0x00];
+        byte[] copy = rom.GetBytes(0x20010, 0x4000);
+        Assert.AreEqual(1, Count(harder, check));
+        Assert.AreEqual(0, Count(copy, check));
+        Assert.AreEqual(1, Count(copy, fast));
+        CollectionAssert.AreEqual(vanilla[0x10010..0x14010], rom.GetBytes(0x10010, 0x4000));
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    public async Task TheBossBankEditsFindFreeBytesWhenTheEndOfTheBankIsTaken()
     {
         var vanilla = VanillaRomTestInputs.ReadBaseRom();
         vanilla[0x13AD3] = 0x20;
@@ -112,7 +146,7 @@ public class GauntletPalaceTests
         // Other patches, such as Hard Bosses and guardian doors, can use all of $BF60 to $BFEF.
         Array.Fill<byte>(vanilla, 0x60, 0x13F70, 0x90);
         var rom = new ROM(vanilla, true);
-        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A);
+        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, await HarderCarockFor(rom));
 
         // The calls and the length of each routine: flying heads' spit, Helmethead's spit, Carock's beams.
         foreach (var (call, length) in new[] { (0x23D79, 5), (0x23AED, 10), (0x22EAB, 14) })

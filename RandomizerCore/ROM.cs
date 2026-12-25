@@ -2645,6 +2645,17 @@ SelectHorizontalExitSlot:
             [.. PlaceRoutine([0xC9, 0xE8, 0xF0, 0x04, 0xC9, 0xE0, 0xD0, 0x05, 0xA9, 0x02, 0x4C, 0xD3, 0xAE, 0x60]),
                0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA]);
 
+        // Harder Carock makes a beam fast half the time: "and #1 / beq". The Gauntlet's beams are always fast, so
+        // skip that branch. Its address depends on where the assembler put BuffCarock.s, so find it by its bytes.
+        byte[] fastRoll = [0x29, 0x01, 0xF0, 0x10, 0xB9, 0x77, 0x00]; // and #1 / beq +16 / lda $77,y
+        ReadOnlySpan<byte> bossBank = GetBytes(bank4 + copy, 0x4000);
+        int fastRollAt = bossBank.IndexOf(fastRoll);
+        if (fastRollAt < 0 || fastRollAt != bossBank.LastIndexOf(fastRoll))
+        {
+            throw new ImpossibleException("The Gauntlet found no single fast beam check in the boss bank.");
+        }
+        Edit(bank4 + fastRollAt + 2, [0xF0, 0x10], [0xEA, 0xEA]);
+
         // Gooma walks twice as fast and throws his mace twice as often.
         Edit(0x130BA, [0x08, 0xF8, 0x08], [0x10, 0xF0, 0x10]);
         Edit(0x1352E, [0x2F], [0x18]);

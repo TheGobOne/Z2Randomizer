@@ -55,6 +55,13 @@ internal class GauntletPalaceGenerator(PalaceRooms bundledRooms) : PalaceGenerat
         {
             Room hub = Append("GP 4 way refill room");
             hub.Enemies = [5, 0x6C, 0x80, 0x51, 0x85]; // only the fairy and the red jar of this room
+            // The elevator command is $F1 $5p. Its low nibble p sets the car's start height: Y = $98 - 8p.
+            // p = 12 puts the car level with the upper floor, so Link can walk across the gap.
+            byte[] sideView = (byte[])hub.SideView.Clone();
+            int elevator = Array.IndexOf(sideView, (byte)0xF1);
+            if (elevator < 0 || sideView[elevator + 1] != 0x50) { throw new ImpossibleException("The Gauntlet hub has no elevator at the expected place."); }
+            sideView[elevator + 1] = 0x5C;
+            hub.SideView = sideView;
             Stack(Add(above), hub);
             Stack(hub, Add(below));
             Append(right);
