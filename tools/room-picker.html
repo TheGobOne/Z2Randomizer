@@ -8,6 +8,8 @@
   <title>Z2R room picker</title>
   <base href="https://initsu.github.io/Z2R-Rooms/">
   <link rel="stylesheet" href="index.css">
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@5.6.1/dist/browser/js-yaml.umd.min.js"
+          integrity="sha256-fs/9bQGZmH5vv7jd94llVEuBvy3FvKjDqSDlOxsFjnU=" crossorigin="anonymous" defer></script>
   <style>
     body { padding-bottom: 10rem; }
     .room { cursor: pointer; outline: 4px solid transparent; }
@@ -62,36 +64,43 @@
       descriptionBox.value = localStorage.getItem('z2r-room-description') ?? '';
       descriptionBox.addEventListener('input', () => localStorage.setItem('z2r-room-description', descriptionBox.value));
 
-      // Reads one YAML value: double-quoted, single-quoted or plain.
-      function scalar(text) {
-        text = text.trim();
-        let match;
-        if ((match = text.match(/^"(?:[^"\\]|\\.)*"/))) { return JSON.parse(match[0]); }
-        if ((match = text.match(/^'((?:[^']|'')*)'/))) { return match[1].replaceAll("''", "'"); }
-        return text.replace(/\s+#.*$/, '').trim();
-      }
+      // The app reads only the enabled half of a segmented room, which the page lists first.
+      const seenImages = new Set();
+      const mainRooms = cards.filter(card => !seenImages.has(imageOf(card)) && seenImages.add(imageOf(card)));
 
-      // Reads name, description and rooms_include, and lists the other top-level keys. This is not a full YAML parser.
-      function parsePool(text) {
-        const pool = { name: null, description: null, rooms: null, other: [] };
-        let inRooms = false;
-        for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
-          if (/^\s*(#.*)?$/.test(line)) { continue; }
-          const item = line.match(/^\s*-\s+(.*)$/);
-          if (inRooms && item) { pool.rooms.push(scalar(item[1])); continue; }
-          inRooms = false;
-          const key = line.match(/^([A-Za-z_]\w*)\s*:\s*(.*)$/);
-          if (!key) { continue; }
-          const [, name, value] = key;
-          if (name === 'rooms_include') {
-            // A list written on the same line, such as [a, b], is not read.
-            if (scalar(value) === '') { pool.rooms = []; inRooms = true; }
-          } else if (name === 'name') { pool.name = scalar(value); }
-          // A description over several lines (> or | or an indented continuation) is not read.
-          else if (name === 'description' && scalar(value) !== '' && !/^[>|]/.test(value.trim())) { pool.description = scalar(value); }
-          else { pool.other.push(name); }
+      // Works out which rooms a pool file uses, following RoomPool.cs. A rule with a condition counts as used.
+      function applyRules(pool) {
+        const list = key => [].concat(pool[key] || []);
+        const isOn = rule => !/^(false|no|n|off)$/i.test(rule.enabled ?? '');
+        const names = rules => rules.map(rule => rule.name);
+        const offGroups = names(list('groups').filter(rule => !isOn(rule) && !rule.condition));
+        const groups = [...list('groups_include').filter(name => !offGroups.includes(name)), ...names(list('groups').filter(isOn))];
+        const wanted = new Set([...list('rooms_include'), ...names(list('rooms').filter(isOn))]);
+        const removed = new Set([...list('rooms_exclude'), ...names(list('rooms').filter(rule => !isOn(rule)))]);
+        const wantedImages = new Set(cards.filter(card => wanted.has(nameOf(card))).map(imageOf));
+        const inGroup = (card, name) => card.classList.contains(`RoomGroup-${name}`);
+        // As in the app, exclusions come last, so they also remove rooms that were included by name.
+        const rooms = mainRooms.filter(card =>
+          (wantedImages.has(imageOf(card)) || groups.some(name => inGroup(card, name))) &&
+          !removed.has(nameOf(card)) && !list('tags_exclude').some(tag => card.classList.contains(`Tag-${tag}`)));
+
+        const known = new Set(cards.map(nameOf));
+        const missing = [...wanted].filter(name => !known.has(name));
+        const emptyGroups = groups.filter(name => !cards.some(card => inGroup(card, name)));
+        const unused = ['author', 'tags', 'tags_include'].filter(key => list(key).length);
+        const rules = [...list('groups'), ...list('rooms')];
+        const lost = new Set([
+          ...rules.filter(rule => rule.condition).map(rule => `the condition on ${rule.name}`),
+          ...rules.flatMap(Object.keys).filter(key => !['name', 'enabled', 'condition'].includes(key))]);
+        const notes = [];
+        if (missing.length) {
+          notes.push(`${missing.length} not on this page, so left out: ${missing.slice(0, 5).join(', ')}` +
+            `${missing.length > 5 ? `, and ${missing.length - 5} more` : ''}.`);
         }
-        return pool;
+        if (emptyGroups.length) { notes.push(`Groups with no rooms on this page: ${emptyGroups.join(', ')}.`); }
+        if (unused.length) { notes.push(`Rules this page cannot apply: ${unused.join(', ')}.`); }
+        if (lost.size) { notes.push(`Save as writes a plain list of rooms, without: ${[...lost].join(', ')}.`); }
+        return { rooms, notes };
       }
 
       function setPicked(targets, on) {
@@ -136,30 +145,25 @@
         event.target.value = ''; // lets the same file be loaded again
         if (!file) { return; }
         const status = byId('file-status');
-        let pool;
-        try { pool = parsePool(await file.text()); }
-        catch (error) { status.textContent = `Could not read ${file.name} (${error.message}).`; return; }
-        if (!pool.rooms?.length) {
-          status.textContent = `${file.name} has no rooms_include list, so nothing was loaded. Write it as one "- Room name" per line.`;
+        let pool, result;
+        try {
+          // This schema keeps every value as text, so a room name like "8" stays a name.
+          pool = jsyaml.load(await file.text(), { schema: jsyaml.FAILSAFE_SCHEMA }) ?? {};
+          result = applyRules(pool);
+        } catch (error) { status.textContent = `Could not read ${file.name} (${error.message}).`; return; }
+        if (!result.rooms.length) {
+          status.textContent = [`${file.name} has no rooms that this page can pick, so nothing was loaded.`, ...result.notes].join(' ');
           return;
         }
-        const wanted = new Set(pool.rooms);
-        const found = cards.filter(card => wanted.has(nameOf(card)));
-        const known = new Set(found.map(nameOf));
-        const missing = pool.rooms.filter(name => !known.has(name));
-        fileName = file.name;
+        // Saving over a file that has group rules would lose them, so only a plain room list keeps its file name.
+        const isPlainList = Object.keys(pool).every(key => ['name', 'description', 'version', 'rooms_include'].includes(key));
+        fileName = isPlainList ? file.name : 'CustomRoomPool.yaml';
         if (pool.name) { poolName = pool.name; }
-        descriptionBox.value = pool.description ?? '';
+        descriptionBox.value = (pool.description ?? '').replace(/\s+/g, ' ').trim();
         localStorage.setItem('z2r-room-description', descriptionBox.value);
         picked.clear();
-        setPicked(found, true);
-        const notes = [`Loaded ${file.name}: ${picked.size} rooms picked, replacing the earlier picks.`];
-        if (missing.length) {
-          const shownNames = missing.slice(0, 5).join(', ');
-          notes.push(`${missing.length} not on this page, so left out: ${shownNames}${missing.length > 5 ? `, and ${missing.length - 5} more` : ''}.`);
-        }
-        if (pool.other.length) { notes.push(`Not kept, because this page only writes rooms_include: ${pool.other.join(', ')}.`); }
-        status.textContent = notes.join(' ');
+        setPicked(result.rooms, true);
+        status.textContent = [`Loaded ${file.name}: ${picked.size} rooms picked, replacing the earlier picks.`, ...result.notes].join(' ');
       });
       byId('save').addEventListener('click', async () => {
         // A JSON string is also a valid double-quoted YAML string.
