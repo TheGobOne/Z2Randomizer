@@ -1152,7 +1152,7 @@ public static class Enums
     public static IEnumerable<EnumDescription> NormalPalaceStyleList { get; }
         = ToDescriptions<PalaceStyle>(i => i.NormalPalaceStyle());
     public static IEnumerable<EnumDescription> GpStyleList { get; }
-        = ToDescriptions<PalaceStyle>(i => i.IsGpStyle());
+        = ToDescriptions<PalaceStyle>(i => i.IsGpStyle()).OrderBy(i => ((PalaceStyle)i.Value!).IsMetastyle()); // Random goes last
     public static IEnumerable<EnumDescription> BossRoomsExitTypeList { get; } = ToDescriptions<BossRoomsExitType>();
     public static IEnumerable<EnumDescription> PalaceDropStyleList { get; } = ToDescriptions<PalaceDropStyle>();
     public static IEnumerable<EnumDescription> KeyLogicList { get; } = ToDescriptions<KeyLogicOption>();

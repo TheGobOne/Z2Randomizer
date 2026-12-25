@@ -1043,7 +1043,9 @@ styles.</value>
 	</data>
 	<data name="GpStyleToolTip" xml:space="preserve">
 <value>Sets the palace generator for the Great Palace. See the Wiki for more details about palace
-styles.</value>
+styles.
+
+Gauntlet: Fight all the previous bosses before unlocking Thunderbird and Dark Link. This is a very challenging setting and it is highly recommended to have Shield and Life spells and not be under leveled.</value>
 	</data>
 	<data name="GpLength" xml:space="preserve">
 <value>GP Length</value>
@@ -1314,9 +1316,9 @@ This is a wildly different gameplay experience, so be warned when setting this f
 	</data>
 	<data name="ItemGuardianToolTip" xml:space="preserve">
 		<value>The key door in front of a palace item becomes a red guardian door. No key opens it, and Fairy cannot pass it.
-The palace's own boss guards the room, for example Gooma in palace 5. The door opens when you kill it. The boss drops its key or item as usual.
+A strong enemy blocks the way. The door opens when you kill it. It drops its key or item as usual.
 
-Palaces only use item rooms where that boss has space to fight, so you see fewer kinds of item room. If the room pool has fewer than three such rooms, built-in ones are added. Normal item rooms appear only in a palace with more item rooms than that, and in Mirror palaces shorter than 16 rooms with more than one item room. The item in palace 4 is behind Carock, so it needs Reflect.
+Palaces only use item rooms where that enemy has space to fight, so you see fewer kinds of item room. If the room pool has fewer than three such rooms, built-in ones are added. Normal item rooms appear only in a palace with more item rooms than that, and in Mirror palaces shorter than 16 rooms with more than one item room. The item in palace 4 is behind Carock, so it needs Reflect.
 
 Works only when Normal Palace Style is not Vanilla or Vanilla Shuffle.</value>
 	</data>

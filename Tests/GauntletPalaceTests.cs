@@ -265,5 +265,8 @@ public class GauntletPalaceTests
     {
         Assert.IsTrue(PalaceStyle.GAUNTLET.IsGpStyle());
         Assert.IsFalse(PalaceStyle.GAUNTLET.NormalPalaceStyle());
+        // These are the lists behind the two Palace Style drop-downs.
+        CollectionAssert.AreEqual(new[] { "Gauntlet", "Random" }, Enums.GpStyleList.Select(style => style.Description).TakeLast(2).ToArray());
+        Assert.IsFalse(Enums.NormalPalaceStyleList.Any(style => style.Description == "Gauntlet"));
     }
 }

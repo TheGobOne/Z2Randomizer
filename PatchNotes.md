@@ -5,19 +5,13 @@
 - Add aaron% room pool option with all current aaron2u2 rooms plus some resurrected ones.
 - Add Item Guardian and Boss Guardian options. The key door in front of a palace item, or
   behind a palace boss, becomes a red door that no key opens and Fairy cannot pass. It opens
-  when you kill the boss. In item rooms that is the palace's own boss, and palaces only use
-  item rooms where that boss has space to fight.
+  when you kill the enemy that guards it.
+- The Blue Iron Knuckle has been retired. A strong enemy blocks the way.
 - Add a 50/50 Random/Dash choice to Fire Spell: Pair With Random or Replace With Dash, with an
   equal chance of each. Flag strings from earlier builds no longer work.
 - Tooltips of disabled checkboxes now show, so you can read what the option needs.
-- Add the Gauntlet Great Palace style: two hubs with three harder bosses each, blue doors that open when the bosses are dead, then Dark Link and Thunderbird as the last fight.
-  The six bosses are faster, hit harder and have the most health the bar can show.
-  Rebonack can't be downstabbed, except by Mario's stomp in Mario mode. Normal
-  palaces keep the vanilla bosses.
-  Helmethead's helmets come off when the fight starts. About a second later the two flying helmets rise above him and fly at Link.
-  Carock fires Harder Carock's straight and weaving beams, three per attack and always at the fast speed. His beams do 50% more damage.
-  Thunderbird is always aggressive and spits fire up to twice as fast as in his aggressive phase, and moves 50% faster. He takes half damage and has overhealth, except with one-hit kills.
-  The statue in each hub always drops the red jar. The hub elevator starts level with the upper floor.
+- Add the Gauntlet Great Palace style. Fight all the previous bosses before unlocking Thunderbird and Dark Link. This is a very challenging setting and it is highly recommended to have Shield and Life spells and not be under leveled.
+- Continued to curate Gob's Room custom room YAML.
 - Add a dragon head above the entrance of Palace 6, so you can tell it from Palace 3 at the door.
 - Fixed an issue where the seed code could match for different ROMs. It now also depends on the
   palace rooms and the randomizer version, so seeds show a different code than before.

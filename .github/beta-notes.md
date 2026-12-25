@@ -1,39 +1,49 @@
-Gob Stuff beta 1 is a test build of Zelda II Randomizer with guardian doors and a few other changes. It is built on the `testing` branch of initsu/Z2Randomizer (commit c762b181) and is not an official release.
+Gob Stuff beta 2 is a test build of Zelda II Randomizer. It adds the Gauntlet Great Palace and a stronger enemy at every guarded item. It is built on the `testing` branch of initsu/Z2Randomizer (commit c762b181) and is not an official release.
 
 ## Install
 
-1. Download `Z2Randomizer-gob-stuff-beta-1-Windows.zip` below and unzip it to a normal folder, not Program Files.
-2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-1]`. If Windows SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
+1. Download `Z2Randomizer-gob-stuff-beta-2-Windows.zip` below and unzip it to a normal folder, not Program Files.
+2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-2]`. If Windows SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
 
-The beta keeps its settings in a `Settings` folder beside the program, so it does not change your normal Z2R settings. It does not check for updates. To update, download the next beta.
+The beta keeps its settings in a `Settings` folder beside the program, so it does not change your normal Z2R settings. To keep your beta 1 settings, copy the `Settings` folder from beta 1 into the new folder. The beta does not check for updates. To update, download the next beta.
 
-## What is new
+## New since beta 1
 
-- Item Guardian and Boss Guardian options on the Palaces tab. The key door in front of a palace item, or behind a palace boss, becomes a red door that no key opens and Fairy cannot pass. It opens when you kill the Guardian in front of it, or the boss. Guardians are immune to the Spell spell.
-- Fire Spell has a new choice, 50/50 Random/Dash: Pair With Random or Replace With Dash, with an equal chance of each.
+- New Gauntlet style for the Great Palace. Fight all the previous bosses before unlocking Thunderbird and Dark Link. This is a very challenging setting and it is highly recommended to have Shield and Life spells and not be under leveled.
+- The Blue Iron Knuckle has been retired. A strong enemy blocks the way.
+- Gob's Rooms.yaml comes with the program. To use it, set Room Pool to Custom on the Palaces tab, then pick it under Pool File.
+- Continued to curate Gob's Room custom room YAML.
+- Item Guardian and Boss Guardian work in every generated palace style, and Tower palaces can have a Boss Guardian.
+- Link Feet no longer works: turning around at the screen edge as Link now puts you back on the side of the encounter tile that you left through. Fairy Feet still works.
+- Mirror palaces have at least 10 rooms and at most 3 item rooms.
+
+## Fixed since beta 1
+
+- Several kinds of seeds that never finished generating, such as short Mirror palaces with more than one item room.
+- A Guardian jumping to Link when Link touched the red door from the right.
+- Wrong pictures for the trophy, medicine and child on the spoiler map.
+
+## Already in beta 1
+
+- Item Guardian and Boss Guardian options on the Palaces tab. The key door in front of a palace item, or behind a palace boss, becomes a red door that no key opens and Fairy cannot pass. It opens when you kill the enemy that guards it.
+- Fire Spell choice 50/50 Random/Dash: Pair With Random or Replace With Dash, with an equal chance of each.
 - A dragon head above the entrance of Palace 6, so you can tell it from Palace 3 at the door.
-- Custom room pool files are .yaml files in a RoomPools folder. A Pool File drop-down on the Palaces tab picks one, and the Create custom rooms button opens a page where you click rooms to build a pool file.
-- Tooltips of disabled checkboxes now show, so you can read what the option needs.
-- Fixed a crash on start when there is no settings file.
-- Fixed a bug from the original game where part of a window near the top of the screen could show the wrong colors.
-- Fixed a Guardian jumping to Link when Link touched the red door from the right.
-- Fixed seeds that never finished with short Mirror palaces and more than one item room.
+- Room pool files in a RoomPools folder, with a Pool File drop-down and a Create custom rooms button on the Palaces tab.
 
 ## Please test
 
-- On the Palaces tab, set Room Pool to Custom, then pick Gob's Rooms.yaml under Pool File.
-- Turn on Item Guardian and Boss Guardian, and play a few palaces in different palace styles. The red door should stay shut until the Guardian or boss is dead, and no key should open it.
-- Beat a boss in a Tower palace with Boss Guardian on. You reach that boss by elevator, and this kind of guardian room is new.
+- Set GP Palace Style to Gauntlet and play the Great Palace to the end. Each blue door should stay shut until the bosses before it are dead.
+- Turn on Item Guardian and Boss Guardian, and play a few palaces in different palace styles. The red door should stay shut until the enemy that guards it is dead, and no key should open it.
 - Try to pass a red door as Fairy.
-- Set Fire Spell to 50/50 Random/Dash and generate a few seeds.
-- Tell us about any crash and any seed you cannot finish.
+- Tell us about any crash, any wrong graphics in a boss fight, and any seed you cannot finish.
 
 ## Things to know
 
-- Flag strings from other versions do not load in this beta, and flag strings from this beta do not load in other versions.
-- The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle.
-- Thunder still kills a Guardian, and that opens the door.
-- There is no guardian room in the Great Palace.
+- Flag strings from beta 1 load in beta 2, but the same seed and flags give a different game. Flag strings from other Z2R versions do not load.
+- With Item Guardian on, you need Reflect to get the item in palace 4.
+- The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
+- Gauntlet does not work with Mario Mode and Flute Warp on at the same time. The seed fails to generate.
+- With Item Rooms Per Palace on Random (Include Zero), some seeds never finish generating. Try another seed.
 
 ## Report a bug
 
