@@ -3840,7 +3840,7 @@ FlagHudUpdate:
         rom.ApplyBossPatches(engine, props, randomizedStats, palaces);
         if (props.PalaceStyles[6] == PalaceStyle.GAUNTLET)
         {
-            rom.AddGauntlet(engine, palaces[6]);
+            rom.AddGauntlet(engine, palaces[6], props.MarioMode);
         }
         StatTracking(props, engine);
         AddCredits(engine, props);

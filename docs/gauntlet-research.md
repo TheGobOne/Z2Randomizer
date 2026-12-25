@@ -56,7 +56,8 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 |---|---|---|---|
 | Horsehead, Helmethead | Move 2x | `0x13A64`: `08 F8 08` to `10 F0 10` | 1023 to 2046 px, 357 to 713 px |
 | Horsehead | Swing 2x | `0x13C36`: `0F` to `07`, `0x13BD1`: `10` to `08`, `0x13BF1` and `0x13C11`: `07` to `03` | See below |
-| Helmethead | Spit 2x | `0x13AF0`: `7F` to `3F` | 16 to 32 spits |
+| Helmethead | Spit 3x (2x, then 50% more after playtesting) | `0x13AED`: `A5 12 29 7F` to `jsr HelmetSpit` and `EA` | Every 43 frames instead of 128 |
+| Helmethead | Flying heads out at the start | `0x13B13`: `F0 4F` to `EA EA`, `0x13B1B`: `A9 10` to `A9 04` | Both out 15 frames after he starts to move |
 | Flying heads | Spit 2x | `0x13D79`: `BD 01 04` to `jsr HeadSpit` | A chance to spit every 64 frames instead of 128 |
 | Gooma | Move 2x | `0x130BA`: `08 F8 08` to `10 F0 10` | 858 to 1711 px |
 | Gooma | Mace 2x | `0x1352E` `2F` to `18`, `0x13562` `0F` to `08`, `0x1355E` `20` to `10`, `0x13631` and `0x136AD` `4A` to `EA` | 61 to 117 mace steps |
@@ -64,15 +65,15 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 | Carock | Beams 2x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` and six `EA` | Two beams per 49 frames instead of one |
 | Barba | Rise, sink and fire 2x | 18 small edits, listed below | Cycle of 361 frames to about 183 |
 
-All edits except `HeadSpit` and `CarockFire` were applied together in one image. The flying-head, Carock and Barba
-cycle results were measured separately.
+All edits except the routines (`HeadSpit`, `HelmetSpit`, `CarockFire`) and the head release were applied together in one
+image. The flying-head, Carock and Barba cycle results were measured separately.
 
 Horsehead needs the three timer edits. In Mesen, with only the speed and `0x13C36` changed, he stepped out of his own
 reach and swung 0.74x as often. With all of them he moved 2.2x as far and swung 2.1x as often (5 runs of 4,000 frames).
 Helmethead uses the same walking code. His speed doubles (8 to 16) but he covers only 1.4x the distance
 (681 to 954 px in about 3,100 frames), because the shared walk-length edit makes each walk shorter.
 
-`HeadSpit` and `CarockFire` go into the copy's first run of unused (`$FF`) bytes, found by scanning the bank's
+`HeadSpit`, `HelmetSpit` and `CarockFire` go into the copy's first run of unused (`$FF`) bytes, found by scanning the bank's
 free ranges (the `FREE "PRG4"` lines in `Init.s`) from the top. Fixed addresses (`$BF60`, `$BFE0`) failed with Hard
 Bosses plus Mario mode or guardian doors, because Harder Carock and the guardian code fill the end of the bank.
 
@@ -86,6 +87,15 @@ HeadSpit:                CarockFire:
                          @Fire:
                              lda #$02
                              jmp $AED3
+
+HelmetSpit:              ; Z set when the frame counter is a multiple of 43
+    lda $12
+    sec
+@Loop:
+    sbc #43
+    bcs @Loop
+    cmp #(256 - 43)
+    rts
 ```
 
 Barba edits: `0x1316A` `D6 2A D6 2A D6 2A` to `E9 06 95 2A EA EA`; `0x131DE` `F6 2A F6 2A` to `69 04 95 2A`;
@@ -149,7 +159,8 @@ Measured in Mesen over about 3,100 frames, vanilla speeds against gauntlet speed
 
 | Boss | What | Vanilla | Gauntlet |
 |---|---|---|---|
-| Helmethead | His own shots | 23 | 47 |
+| Helmethead | His own shots (2x setting) | 23 | 47 |
+| Helmethead | His own shots, 2x setting against the final one (1,984 frames) | 31 | 46 |
 | Flying heads | Shots per head-frame | 7 in 998 | 35 in 2,331 (2.1x) |
 | Carock | Beams | 61 | 122 |
 | Gooma | Movement | 1,029 | 2,025 |
@@ -205,9 +216,15 @@ Palace curtains and three lava pits. None of the six rooms sets `is_boss_room`, 
 `Room.IsMiniBossCompatibleWithPalace` allows Gooma and Carock when the room's target palace is 7 and the palace is 7.
 `Palaces.cs` copies palace 4's boss requirements to the Carock room (Reflect) and palace 5's to the Gooma room.
 
-Sprite banks: Horsehead and Helmethead 0x2C, Rebonack and Barba 0x64, Carock 0x54, Gooma 0x5C. Helmethead and Gooma
+Sprite banks: Horsehead and Helmethead 0x2C, Rebonack and Barba 0x64, Carock 0x54, Gooma 0x5C. That number is the
+palace's sprite bank 4. `LoadGauntletSpriteBanks` loads banks 1 to 6 of the palace, because Gooma's legs and mace and
+Carock's beams are outside banks 4 and 5. Bank 0 holds Link (or Mario) and bank 7 the custom items. Helmethead and Gooma
 share enemy `$21`; `HelmetHeadGoomaFix` in `Bosses.s` tells them apart by map number. The copy reads the target out of
 the `jsr` in its own bank and patches the map number to the gauntlet's Helmethead room.
+
+Rebonack can't be downstabbed, mounted or on foot. The hook at `$E6F3` sends a downstab to `$E654`, the game's own shield
+block, which plays the clink and bounces Link. Mario mode replaces the code at `$E6F3` and reuses the bytes after it, so
+the hook is left out there and a stomp still hurts Rebonack. When you add a hook, search `Asm/z2mario` as well as `Asm`.
 
 ## Checked in Mesen (Horsehead and Rebonack)
 
@@ -235,8 +252,12 @@ the `jsr` in its own bank and patches the map number to the gauntlet's Helmethea
   forced by the script. The Thunderbird room (map 2, Dark Link is map 1) shows Thunderbird with his own sprites.
 - Carock fires 33 beams in 2,400 frames at vanilla speed and 66 in the gauntlet, with and without Hard Bosses (which
   adds `BuffCarock.s`). Gooma moves 1.97x as far and throws the mace 1.9x as often. Barba moves 2.25x as far and
-  shoots 1.9x as many fireballs. Helmethead shoots 2x as often and the flying heads about 2.1x. Helmethead's speed is
+  shoots 1.9x as many fireballs. Helmethead shoots 3x as often and the flying heads about 2.1x. Helmethead's speed is
   2x but he covers only 1.4x the ground, because the walk-length edit is shared with Horsehead.
+- Downstabs sent into the hit routine do no damage to Rebonack in either form, and normal stabs still do. Downstabs still
+  hurt Horsehead and Gooma.
+- Helmethead's body blocks every hit and only his head takes damage, as in vanilla. He dies with both heads already out.
+- Thunderbird's room has the same sprite banks after Barba's room as when it is entered directly.
 - The flying heads die without freezing the game, so the `$22` guard in `FixedTbirdExplosionHandler` works.
 - Option sets that generated and booted: boss item drops, Hard Bosses, wide boss health, one-hit KO, no Thunderbird,
   exit to palace, guardian doors, vanilla rooms, random palace styles, Mario mode, three more seeds, and two sets that
@@ -247,8 +268,11 @@ the `jsr` in its own bank and patches the map number to the gauntlet's Helmethea
 
 ## Not yet known
 
-- Whether Rebonack, Helmethead and Carock can be beaten and left in Mario mode. The test script could not hit past
-  Rebonack's shield, and it did not reach the exit for the other two.
+- Whether Rebonack can be beaten in Mario mode, and whether Mario can leave Helmethead's and Carock's rooms. The test
+  script could not hit past Rebonack's shield, and it did not reach the exit for the other two.
+- Rebonack's downstab block with real jump and down input. The tests set Link's downstab state at the hit routine.
+- How hard Helmethead is with normal play. The walk-up test Link landed no hit in about 2,700 frames at the final spit
+  rate and two at the 2x rate. The kill was seen with Link held beside him at head height.
 - Whether Barba's key can be picked up without the hover trick, and the unlock-to-exit walk on his room without forcing
   the unlock.
 - No single run fought all six bosses from the front door. Each fight started from a script jump into its room.

@@ -2471,7 +2471,7 @@ SelectHorizontalExitSlot:
     }
 
     /// <summary>Lets the Great Palace run bosses from palaces 1 to 6. See <see cref="BuildGauntletBossBank"/>.</summary>
-    public void AddGauntlet(Assembler asm, Palace greatPalace)
+    public void AddGauntlet(Assembler asm, Palace greatPalace, bool marioMode)
     {
         var rooms = greatPalace.AllRooms.Where(GauntletPalaceGenerator.IsGauntletBossRoom).ToList();
         static string Bytes(IEnumerable<int> values) => string.Join(",", values.Select(value => "$" + value.ToString("X2")));
@@ -2486,11 +2486,17 @@ SelectHorizontalExitSlot:
             _ => throw new ImpossibleException($"{boss} is not in the Gauntlet."),
         };
         static int EnemyTables(Boss boss) => boss.GetPalaceGroup() == PalaceGrouping.Palace346 ? 0xA9 : 0x94;
-        asm.Module().Code($"""
+        var a = asm.Module();
+        if (marioMode)
+        {
+            a.Assign("ENABLE_Z2_MARIO", 1);
+        }
+        a.Code($"""
             GAUNTLET_PRG_BANK = {GauntletRomBanks[0] / 2}
             GAUNTLET_ROOM_COUNT = {rooms.Count}
             GAUNTLET_HORSEHEAD_ROW = {rooms.FindIndex(room => room.Boss == Boss.HORSEHEAD) + 1}
             GAUNTLET_HELMETHEAD_ROW = {rooms.FindIndex(room => room.Boss == Boss.HELMETHEAD) + 1}
+            GAUNTLET_REBONACK_ROW = {rooms.FindIndex(room => room.Boss == Boss.REBONACK) + 1}
 
             """ + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Gauntlet.s") + $"""
 
@@ -2547,8 +2553,11 @@ SelectHorizontalExitSlot:
         Edit(0x11DF9, [0x18], [0x0C]);                         // unhorsed Rebonack: throw swords 2x as often
         Edit(0x11DD0, [0x3F], [0x1F]);
 
-        // Helmethead walks with Horsehead's table above. His spit comes twice as often.
-        Edit(0x13AF0, [0x7F], [0x3F]);
+        // Helmethead walks with Horsehead's table above.
+        // The flying heads come out when the fight starts, not after the first hit: drop the "was hit" test.
+        // The wait before the second one is 16 frames instead of 64.
+        Edit(0x13B13, [0xF0, 0x4F], [0xEA, 0xEA]);
+        Edit(0x13B1B, [0xA9, 0x10], [0xA9, 0x04]);
         // Helmethead and Gooma are both enemy $21. A routine tells them apart by the room's map number.
         int mapCall = 0x13AD3 + copy;
         if (GetByte(mapCall) != 0x20) { throw new ImpossibleException("The Gauntlet found no call to the Helmethead check."); }
@@ -2583,6 +2592,11 @@ SelectHorizontalExitSlot:
 
         // The flying heads spit every 64 frames, not every 128.
         Edit(0x13D79, [0xBD, 0x01, 0x04], PlaceRoutine([0xBD, 0x01, 0x04, 0x0A, 0x60])); // lda $0401,x / asl a / rts
+
+        // Helmethead spits when the frame counter is a multiple of 43, 6 times in 256 frames. Vanilla: every 128 frames, 2 times.
+        // lda $12 / sec / loop: sbc #43 / bcs loop / cmp #(256 - 43) / rts
+        Edit(0x13AED, [0xA5, 0x12, 0x29, 0x7F],
+            [.. PlaceRoutine([0xA5, 0x12, 0x38, 0xE9, 0x2B, 0xB0, 0xFC, 0xC9, 0xD5, 0x60]), 0xEA]);
 
         // Carock shoots at $E8 of his attack timer. He shoots again at $E0.
         Edit(0x12EAB, [0xC9, 0xE8, 0xD0, 0x05, 0xA9, 0x02, 0x20, 0xD3, 0xAE],

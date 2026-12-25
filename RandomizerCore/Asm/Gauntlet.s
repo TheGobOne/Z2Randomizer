@@ -4,10 +4,11 @@
 ; puts a harder copy of bank 4 in GAUNTLET_PRG_BANK. While a gauntlet boss room spawns and
 ; runs its enemies, that copy is mapped. All other code still sees bank 5.
 ;
-; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW and GAUNTLET_HELMETHEAD_ROW,
+; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW, GAUNTLET_HELMETHEAD_ROW
+; and GAUNTLET_REBONACK_ROW,
 ; and appends three lists. Row 1 is the first gauntlet boss room, row 0 is any other room:
 ; GauntletMaps: the room's map number (starts at row 1)
-; GauntletSpriteBanks: the first of the boss's two 1 KB sprite banks (starts at row 1)
+; GauntletSpriteBanks: the boss palace's sprite bank 4, the first of the boss's two 1 KB banks (starts at row 1)
 ; GauntletEnemyTables: high byte of the room's enemy tables (starts at row 0)
 
 .include "z2r.inc"
@@ -129,6 +130,18 @@ LoadGauntletSpriteBanks:
     stx SpChrBank4Reg
     inx
     stx SpChrBank5Reg
+    inx
+    stx SpChrBank6Reg
+    ; The boss's palace also has tiles in sprite banks 1 to 3 (Gooma's legs and mace, Carock's beam).
+    ; Bank 0 stays: it holds Link, and in Mario mode it is not ours to change.
+    dex
+    dex
+    dex
+    stx SpChrBank3Reg
+    dex
+    stx SpChrBank2Reg
+    dex
+    stx SpChrBank1Reg
     ; An MMC5 quirk: a background bank has to be written after the sprite banks.
     lda CurrentCHRBank
     asl
@@ -186,3 +199,35 @@ LoadDamage:
 ProjectileDamage:
     ora #$80
     jmp $e30d
+
+; Rebonack can't be downstabbed. The sword bounces off, as it does on a shield: the code at $e654 plays the
+; clink and bounces Link. Link's state $80 is 9 during a downstab and $0b is 0 for a sword hit.
+; Mario mode has its own code at $e6f3, and the stomp is Mario's main attack, so it still works there.
+.ifndef ENABLE_Z2_MARIO
+.org $e6f3
+    jsr NoDownstabOnRebonack
+    nop
+.reloc
+NoDownstabOnRebonack:
+    lda $80
+    cmp #$09
+    bne @Normal
+    lda $0b
+    bne @Normal
+    tya
+    pha
+    jsr FindGauntletRow
+    cmp #GAUNTLET_REBONACK_ROW
+    bne @Other
+    pla                 ; Y
+    pla                 ; the return address, so $e654 returns from the hit routine as it does there
+    pla
+    jmp $e654
+@Other:
+    pla
+    tay
+@Normal:
+    lda $80             ; the instructions replaced by the hook
+    cmp #$08
+    rts
+.endif ; ENABLE_Z2_MARIO

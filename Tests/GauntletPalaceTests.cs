@@ -1,3 +1,5 @@
+using System.Reflection;
+using Desktop.Common;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
@@ -66,13 +68,14 @@ public class GauntletPalaceTests
         var rom = new ROM(vanilla, true);
         rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A);
 
-        foreach (int call in new[] { 0x23D79, 0x22EAB })
+        // The calls and the length of each routine: flying heads' spit, Helmethead's spit, Carock's beams.
+        foreach (var (call, length) in new[] { (0x23D79, 5), (0x23AED, 10), (0x22EAB, 14) })
         {
             Assert.AreEqual(0x20, rom.GetByte(call));
             int target = rom.GetShort(call + 2, call + 1);
             Assert.IsTrue(target is >= 0x8000 and < 0xC000);
             Assert.IsFalse(target is >= 0xBF60 and < 0xBFF0, "the routine overwrote taken bytes");
-            Assert.AreEqual(0x60, rom.GetByte(0x20010 + target - 0x8000 + (call == 0x23D79 ? 4 : 13)), "the routine ends with rts");
+            Assert.AreEqual(0x60, rom.GetByte(0x20010 + target - 0x8000 + length - 1), "the routine ends with rts");
         }
     }
 
@@ -115,6 +118,23 @@ public class GauntletPalaceTests
         }
         var carock = palaces[6].AllRooms.Single(r => GauntletPalaceGenerator.IsGauntletBossRoom(r) && r.Boss == Boss.CAROCK);
         Assert.IsFalse(carock.GetEffectiveRequirements(mario).AreSatisfiedBy(new HashSet<RequirementType>(Enum.GetValues<RequirementType>().Where(t => t != RequirementType.REFLECT)), RequirementTarget.EXIT), "Carock needs Reflect");
+
+        // Mario mode replaces the code at $E6F3 and reuses the bytes after it, so the downstab hook must stay out of its way.
+        var vanilla = VanillaRomTestInputs.ReadBaseRom();
+        var rom = new ROM(vanilla, true);
+        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), null!, null) { ROMData = rom };
+        var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, null)!;
+        engine.Module().Code("""
+            .export SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank
+            SwapPRG = $C000
+            SwapToSavedPRG = $C000
+            CheckToOverwriteChrBank = $C000
+            """, "GauntletImports.s");
+        rom.AddGauntlet(engine, palaces[6], mario);
+        var result = await rom.ApplyAsm(engine);
+        Assert.IsTrue(result.success, string.Join("\n", result.messages));
+        int hook = 0x1C010 + 0xE6F3 - 0xC000;
+        Assert.AreEqual(mario ? vanilla[hook] : 0x20, result.romdata[hook]); // 0x20 is jsr
     }
 
     [TestMethod]

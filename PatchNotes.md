@@ -8,7 +8,8 @@
   when you kill the knight in front of it, or the boss.
 - Tooltips of disabled checkboxes now show, so you can read what the option needs.
 - Add the Gauntlet Great Palace style: all six bosses in a row, then Thunderbird and Dark Link.
-  The six bosses are faster, hit harder and have the most health the bar can show. Normal
+  The six bosses are faster, hit harder and have the most health the bar can show.
+  Rebonack can't be downstabbed, except by Mario's stomp in Mario mode. Normal
   palaces keep the vanilla bosses.
 
 ## Custom Rooms
