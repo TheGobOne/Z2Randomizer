@@ -12,6 +12,8 @@
 - Add a dragon head above the entrance of Palace 6, so you can tell it from Palace 3 at the door.
 - Fixed an issue where the seed code could match for different ROMs. It now also depends on the
   palace rooms and the randomizer version, so seeds show a different code than before.
+- Fixed a bug from the original game where part of a window near the top of the screen could show
+  the wrong colors after Link turned around or was knocked back.
 
 ## Custom Rooms
 

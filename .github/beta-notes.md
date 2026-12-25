@@ -16,6 +16,7 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 - Custom room pool files are .yaml files in a RoomPools folder. A Pool File drop-down on the Palaces tab picks one, and the Create custom rooms button opens a page where you click rooms to build a pool file.
 - Tooltips of disabled checkboxes now show, so you can read what the option needs.
 - Fixed a crash on start when there is no settings file.
+- Fixed a bug from the original game where part of a window near the top of the screen could show the wrong colors.
 
 ## Please test
 
