@@ -48,31 +48,45 @@ public class RoomPool
 
     private void BuildPool(List<Room> rooms, PalaceRooms palaceRooms, int palaceNumber, RandomizerProperties props)
     {
+        var palaceBossRoom = palaceRooms.BundledRooms.VanillaBossRoom(palaceNumber);
+        var guardianLayouts = new HashSet<string>();
         // Incompatible entries cannot enter the pool or remove their override targets.
         rooms.RemoveAll(room => !palaceRooms.GetPrimaryRoom(room).InPoolForPalace(palaceNumber));
         // Remove the targets of all selected overrides before filtering out disabled rooms.
         var overriddenNames = rooms.Select(room => room.Overrides).OfType<string>().ToHashSet(StringComparer.Ordinal);
         rooms.RemoveAll(room => !room.Enabled || UsesOverriddenRoom(room));
-        // Returns copies, so the shared room list stays untouched for later seeds and palaces.
-        Room WithGuardian(Room room) =>
-            GuardianDoors.ConvertToGuardianRoom(room, palaceNumber, props.ItemGuardian, props.BossGuardian) ?? room;
         for (int i = 0; i < rooms.Count; i++) { rooms[i] = WithGuardian(rooms[i]); }
-        if (props.ItemGuardian && (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview)) { RemoveDuplicateGuardianItemRooms(rooms); }
         GatherLinkedRooms(rooms, palaceRooms);
         SplitRooms(rooms);
         FinalizePool(palaceRooms.BundledRooms, palaceNumber, GetBlockedRoomPredicate(palaceNumber, props), UsesOverriddenRoom);
-        // A pool without boss rooms falls back to the palace's own boss room, which is added after the conversion above.
+        // The fallback boss rooms are added after the conversion above.
         if (BossRooms.Count == 1 && ReferenceEquals(BossRooms[0], VanillaBossRoom)) { BossRooms[0] = WithGuardian(VanillaBossRoom); }
+        if (DefaultDownBossRoom != null) { DefaultDownBossRoom = WithGuardian(DefaultDownBossRoom); }
+        // Some palace styles draw the layout first and take any room that fits it. Without plain rooms to take,
+        // they draw a new layout until a guardian room fits.
+        if (props.ItemGuardian) { KeepOnlyGuardianRooms(ItemRooms, props.PalaceItemRoomCounts[palaceNumber - 1]); }
+        if (props.BossGuardian) { KeepOnlyGuardianRooms(BossRooms, 1); }
+
+        // Returns copies, so the shared room list stays untouched for later seeds and palaces.
+        Room WithGuardian(Room room)
+        {
+            var guardian = GuardianDoors.ConvertToGuardianRoom(room, palaceNumber, props.ItemGuardian, props.BossGuardian, palaceBossRoom);
+            // Item rooms that differed only in their enemies are the same room once the knight is their only enemy.
+            bool isDuplicate = guardian is { HasItem: true } && (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview)
+                && !guardianLayouts.Add(GuardianDoors.ItemRoomLayout(guardian));
+            return guardian == null || isDuplicate ? room : guardian;
+        }
 
         bool UsesOverriddenRoom(Room room) => overriddenNames.Contains(room.Name) ||
             (room.LinkedRoomName is { } name && overriddenNames.Contains(name));
     }
 
-    /// Item rooms that differed only in their enemies are the same room once the knight is their only enemy.
-    private static void RemoveDuplicateGuardianItemRooms(List<Room> rooms)
+    /// Does nothing when the pool has too few guardian rooms to fill the palace.
+    private void KeepOnlyGuardianRooms(List<Room> rooms, int needed)
     {
-        var seen = new HashSet<string>();
-        rooms.RemoveAll(room => room.HasItem && GuardianDoors.IsGuardianRoom(room) && !seen.Add(GuardianDoors.ItemRoomLayout(room)));
+        if (rooms.Count(GuardianDoors.IsGuardianRoom) < Math.Max(needed, 1)) { return; }
+        var plain = rooms.Where(room => !GuardianDoors.IsGuardianRoom(room)).ToHashSet();
+        RemoveRooms(plain.Contains);
     }
 
     static List<Room> GatherRoomsFromSpec(PalaceRooms sourceRooms, PalaceRooms roomsForPalace, RoomPoolSpec roomPoolSpec, int palaceNumber, PalaceStyle palaceStyle)

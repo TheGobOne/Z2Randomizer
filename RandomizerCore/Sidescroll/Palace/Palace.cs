@@ -563,10 +563,11 @@ public class Palace(int number, bool palaceItemsAreShufflable)
             }
             foreach (Room? neighbor in room.GetNeighborsOutgoing())
             {
-                if (neighbor == bossRoom && GuardianDoors.IsGuardianRoom(bossRoom) && bossRoom.Left is { } left && reached.Add(left))
+                if (neighbor == bossRoom && GuardianDoors.IsGuardianRoom(bossRoom)
+                    && (bossRoom.Left ?? bossRoom.Up ?? bossRoom.Down) is { } back && reached.Add(back))
                 {
                     // Link can also leave a guardian room the way he came in. In Chaos that exit can lead somewhere new.
-                    roomsToCheck.Push(left);
+                    roomsToCheck.Push(back);
                 }
                 if (neighbor is null || neighbor == bossRoom)
                 {

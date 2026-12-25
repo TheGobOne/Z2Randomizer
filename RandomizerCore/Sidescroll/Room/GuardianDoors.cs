@@ -84,17 +84,17 @@ internal static class GuardianDoors
     /// one exit, so Link always enters in front of the door, and exactly one key door that stands
     /// between that exit and what it protects (the item, or the end of the boss room).
     /// Item rooms also get a knight in front of the door as their only enemy.
+    /// A generic boss room gets the boss of <paramref name="palaceBossRoom"/>, the palace's own boss room.
     /// </summary>
-    internal static Room? ConvertToGuardianRoom(Room room, int palaceNumber, bool items, bool bosses)
+    internal static Room? ConvertToGuardianRoom(Room room, int palaceNumber, bool items, bool bosses, Room? palaceBossRoom = null)
     {
         bool item = items && room.HasItem && room.Boss == Boss.NONE;
-        bool boss = bosses && room.IsBossRoom && room.Boss is >= Boss.HORSEHEAD and <= Boss.BARBA;
+        var bossSource = room.TargetPalaceNumber == null ? palaceBossRoom : room;
+        bool boss = bosses && room.IsBossRoom && bossSource?.Boss is >= Boss.HORSEHEAD and <= Boss.BARBA;
         if (!(item || boss) || IsGuardianRoom(room) || room.MirrorSideView != null || room.LinkedRoomName != null
             || room.SideView.Length == 0 || room.Enemies == null
             // Link could come in behind the door.
-            || !room.IsDeadEnd || !(room.HasLeftExit || room.HasRightExit) || room.IsDropZone || room.IsEntrance
-            // A generic boss room gets its enemies later, from the palace's own boss.
-            || (boss && room.TargetPalaceNumber == null))
+            || !room.IsDeadEnd || room.IsDropZone || room.IsEntrance)
         {
             return null;
         }
@@ -106,13 +106,18 @@ internal static class GuardianDoors
         // The door's page must exist (bit set), hold no collectable, and not be page 0, which a boss uses to record its defeat.
         if (!room.GetItemBit(door.Page) || door.Page == 0 || sv.Commands.Any(cmd => cmd.HasExtra() && cmd.Page == door.Page)) { return null; }
 
-        bool exitLeft = room.HasLeftExit;
+        // Link comes in at the side exit or, in a boss room, by the elevator.
+        int? entryX = room.HasLeftExit ? 0 : room.HasRightExit ? int.MaxValue : boss ? sv.Find(cmd => cmd.IsElevator())?.AbsX : null;
+        if (entryX == null) { return null; }
+        bool exitLeft = entryX < door.AbsX;
         bool InFront(int x) => exitLeft ? x < door.AbsX : x > door.AbsX;
         var converted = new Room(room);
         if (boss)
         {
             converted.Tags.Add(BossTag);
-            var enemies = new EnemiesEditable(room.Enemies).Enemies.Where(enemy => enemy.IdByte == BossEnemyId(room.Boss)).ToList();
+            converted.Boss = bossSource!.Boss;
+            converted.Enemies = bossSource.Enemies!.ToArray();
+            var enemies = new EnemiesEditable(converted.Enemies).Enemies.Where(enemy => enemy.IdByte == BossEnemyId(converted.Boss)).ToList();
             if (enemies.Count != 1 || enemies[0].Page == door.Page || enemies[0].Page == 0 || !InFront(enemies[0].X)) { return null; }
         }
         else

@@ -22,7 +22,8 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 ## Please test
 
 - On the Palaces tab, set Room Pool to Custom, then pick Gob's Rooms.yaml under Pool File.
-- Turn on Item Guardian and Boss Guardian, use the Reconstructed, Loopy or Chaos palace style, and play a few palaces. The red door should stay shut until the Guardian or boss is dead, and no key should open it.
+- Turn on Item Guardian and Boss Guardian, and play a few palaces in different palace styles. The red door should stay shut until the Guardian or boss is dead, and no key should open it.
+- Beat a boss in a Tower palace with Boss Guardian on. You reach that boss by elevator, and this kind of guardian room is new.
 - Try to pass a red door as Fairy.
 - Set Fire Spell to 50/50 Random/Dash and generate a few seeds.
 - Tell us about any crash and any seed you cannot finish.
@@ -30,7 +31,7 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 ## Things to know
 
 - Flag strings from other versions do not load in this beta, and flag strings from this beta do not load in other versions.
-- The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. Sequential, Random Walk, Vanilla-Weighted and Mirror get only some guardian rooms. Tower palaces never get a boss guardian.
+- The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle.
 - Thunder still kills a Guardian, and that opens the door.
 - There is no guardian room in the Great Palace.
 
