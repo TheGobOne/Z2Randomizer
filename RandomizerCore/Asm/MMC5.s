@@ -860,6 +860,12 @@ GanonLaughingTeeHee:
 .org $9AFD
     jsr LoadAreaBGMetatile
 
+; The loop that clears the attribute buffer before a new pair of columns skips the first byte.
+; If Link turns around while a pair is loading, its leftover bits end up in the top two rows
+; of the next pair, for example as a window with the wrong colors.
+.org $9A16
+    bpl $9A12   ; was bne
+
 ; This code HAS to be in $a000 or higher since we switch out the $8000 bank
 .segment "PRG0Upper" :mem $a000 :off $02010 :size $2000
  

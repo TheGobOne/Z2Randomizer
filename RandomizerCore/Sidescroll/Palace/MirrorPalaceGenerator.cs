@@ -82,8 +82,11 @@ public class MirrorPalaceGenerator : RandomWalkCoordinatePalaceGenerator
     protected override IEnumerable<RoomExitType> GetItemRoomShapes(RoomPool roomPool, Palace palace)
     {
         Debug.Assert(palace.BossRoom != null);
+        var itemRoomShapes = roomPool.GetItemRoomShapes();
+        // Guardian item rooms are always side dead ends, so most boss room shapes have no match.
+        if (roomPool.ItemRooms.All(GuardianDoors.IsGuardianRoom)) { return itemRoomShapes; }
         var bossRoomShape = palace.BossRoom.CategorizeExits();
-        return new RoomExitType[]{ bossRoomShape.Mirror(), bossRoomShape }.Intersect(roomPool.GetItemRoomShapes());
+        return new RoomExitType[]{ bossRoomShape.Mirror(), bossRoomShape }.Intersect(itemRoomShapes);
     }
 
     protected override int GetBossMinDistance(RandomizerProperties props, int palaceNumber)

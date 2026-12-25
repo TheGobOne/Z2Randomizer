@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using CrossPlatformUI.Presets;
+using Desktop.Common;
 using Z2Randomizer.RandomizerCore;
 using ConfigurationJson = global::CrossPlatformUI.SerializationContext;
 
@@ -35,6 +36,15 @@ internal static class VanillaRomTestInputs
         var data = File.ReadAllBytes(path);
         ROM.ValidateVanillaRom(ref data);
         return data;
+    }
+
+    /// <summary>Generates a full seed with the bundled rooms, or with <paramref name="roomJson"/>.</summary>
+    internal static async Task<(Hyrule Hyrule, byte[] Rom)> Generate(RandomizerConfiguration config, string? roomJson = null)
+    {
+        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), TestRoomFiles.LoadBundledWithBaseRom(roomJson), null!);
+        var result = await hyrule.Randomize(ReadBaseRom(), config, _ => Task.CompletedTask, CancellationToken.None);
+        Assert.IsTrue(result.success, $"seed {config.Seed}");
+        return (hyrule, result.romdata!);
     }
 
     internal static ROM PrepareRom(RandomizerProperties props, byte[] vanilla)

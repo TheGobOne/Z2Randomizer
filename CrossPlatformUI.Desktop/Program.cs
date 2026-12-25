@@ -38,7 +38,7 @@ public static class Program
                     return Task.CompletedTask;
                 });
                 // App.ServiceContainer.AddSingleton<IPersistenceService>(x => new LocalFilePersistenceService());
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && App.IsOfficialRelease)
                 {
                     var version = Assembly.GetEntryAssembly()!.GetName().Version!;
                     var versionString = $"{version.Major}.{version.Minor}.{version.Build}";

@@ -91,7 +91,7 @@
                         </MenuItem.Header>
                         <MenuItem Header="{Binding AppVersion}" IsEnabled="false">
                         </MenuItem>
-                        <MenuItem Header="Check For Updates" IsVisible="{Binding IsDesktop}" Command="{Binding CheckForUpdates}" >
+                        <MenuItem Header="Check For Updates" IsVisible="{Binding CanCheckForUpdates}" Command="{Binding CheckForUpdates}" >
                             <MenuItem.Icon>
                                 <PathIcon Theme="{StaticResource ToolbarIconTheme}" Data="{StaticResource IconUpdate}" Width="24" Height="24" />
                             </MenuItem.Icon>

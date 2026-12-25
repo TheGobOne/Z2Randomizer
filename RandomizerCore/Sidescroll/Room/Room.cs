@@ -405,6 +405,24 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
         SideView = edit.Finalize();
     }
 
+    /// <summary>
+    /// Hangs a dragon head statue in the notch under the left end of the entrance's ceiling,
+    /// so palace 6 can be told apart from palace 3 at the door (they share a look).
+    /// </summary>
+    /// <remarks>
+    /// Skipped when the entrance has no 1-wide end brick at (10, 0) or already has something at (10, 1),
+    /// e.g. custom entrances.
+    /// </remarks>
+    public void AddDragonHeadStatue()
+    {
+        const int x = 10;
+        var edit = new SideviewEditable<PalaceObject>(SideView);
+        if (edit.Find(o => o.Id == PalaceObject.BRICK_1_ROW && o.AbsX == x && o.Y == 0 && o.Width == 1) == null) { return; }
+        if (edit.Find(o => o.Y < 13 && o.Intersects(x, x, 1, 1)) != null) { return; }
+        edit.Add(new SideviewMapCommand<PalaceObject>(x, 1, PalaceObject.DRAGON_HEAD_MIRRORED));
+        SideView = edit.Finalize();
+    }
+
     public bool HasTag(string tag) => Tags != null && Tags.Contains(tag);
 
     public int Keys(IReadOnlyCollection<RequirementType> requireables, bool bossesDropKeys, Direction? enterFrom = null)
@@ -441,6 +459,16 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
                           GetItemBit(cmd.Page));
 
         return doors;
+    }
+
+    /// Clears the item bits of the locked doors, the same way the game remembers an opened door.
+    internal void OpenLockedDoors()
+    {
+        SideviewEditable<PalaceObject> sv = new(SideView);
+        foreach (var door in sv.Commands.Where(cmd => cmd.IsLockedDoor()))
+        {
+            SetItemBit(door.Page, false);
+        }
     }
 
     internal bool IsMiniBossCompatibleWithPalace(int palaceNumber) => Boss switch
@@ -730,7 +758,8 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
             switch (direction)
             {
                 case Direction.NORTH:
-                    if (FitsWithUp(otherRoom) == 1 && ElevatorScreen > -1 && otherRoom.ElevatorScreen > -1)
+                    // FitsWithUp also accepts a room that drops into this one, but only an elevator leads up.
+                    if (HasUpExit && FitsWithUp(otherRoom) == 1)
                     {
                         Up = otherRoom;
                         return true;

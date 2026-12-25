@@ -19,8 +19,6 @@ internal static class GuardianDoors
     /// <summary>Blue Iron Knuckle in palaces 1 to 6, Blue Fokka in the Great Palace.</summary>
     internal const byte GuardianEnemyId = 0x1A;
 
-    internal const int MapsPerGroup = 64;
-
     /// <summary>The table id for "the room's boss is the guardian" (BOSS_ID in GuardianDoor.s). It matches no enemy.</summary>
     internal const byte BossRowId = 0x3F;
 
@@ -67,13 +65,12 @@ internal static class GuardianDoors
     }
 
     /// <summary>
-    /// The table GuardianDoor.s reads: one byte per map for each palace group (1/2/5, 3/4/6, Great Palace).
-    /// 0 = ordinary room, otherwise the guardian's enemy id (BossRowId for a boss, GateRowId and up for a gate).
-    /// Returns null when no placed room is a guardian room.
+    /// The rows GuardianDoor.s searches, one per placed guardian room: its palace group and map,
+    /// and the guardian's enemy id (BossRowId for a boss, GateRowId and up for a gate).
     /// </summary>
-    internal static byte[]? BuildTable(IEnumerable<Room> placedRooms)
+    internal static List<(byte Key, byte Id)> PlacedGuardians(IEnumerable<Room> placedRooms)
     {
-        byte[]? table = null;
+        List<(byte Key, byte Id)> rows = [];
         int gates = 0;
         foreach (Room room in placedRooms.Where(room => room.Enabled && IsGuardianRoom(room)))
         {
@@ -83,18 +80,11 @@ internal static class GuardianDoors
             {
                 throw new ImpossibleException($"Guardian room {room.Name} has {guardians} guardians, not 1.");
             }
-            int group = room.PalaceGroup switch
-            {
-                PalaceGrouping.Palace125 => 0,
-                PalaceGrouping.Palace346 => 1,
-                PalaceGrouping.PalaceGp => 2,
-                _ => throw new ImpossibleException($"Guardian room {room.Name} has no palace group."),
-            };
-            table ??= new byte[3 * MapsPerGroup];
-            table[group * MapsPerGroup + room.Map] = gate ? (byte)(GateRowId + 3 * ++gates)
-                : room.HasTag(BossTag) ? BossRowId : GuardianEnemyId;
+            var group = room.PalaceGroup ?? throw new ImpossibleException($"Guardian room {room.Name} has no palace group.");
+            rows.Add(((byte)((int)group << 6 | room.Map), gate ? (byte)(GateRowId + 3 * ++gates) : room.HasTag(BossTag) ? BossRowId : GuardianEnemyId));
         }
-        return table;
+        rows.Sort();
+        return rows;
     }
 
     /// <summary>
@@ -106,23 +96,17 @@ internal static class GuardianDoors
     /// It needs an arena there (see <see cref="HasArena"/>). Link must come in from the left: from the right, the item
     /// would be on page 0, where Carock and Barba record their defeat. Barba also needs his lava pits, so only the rooms
     /// made for him have him (BundledRooms/BossItemRooms.yaml).
+    /// A generic boss room also gets the boss of <paramref name="palaceBossRoom"/>, the palace's own boss room.
     /// </summary>
     internal static Room? ConvertToGuardianRoom(Room room, Room palaceBossRoom, bool items, bool bosses)
     {
         bool item = items && room.HasItem && !room.IsBossRoom && palaceBossRoom.Boss is >= Boss.HORSEHEAD and < Boss.BARBA;
-        bool boss = bosses && room.IsBossRoom && room.Boss is >= Boss.HORSEHEAD and <= Boss.BARBA;
+        var bossSource = item || room.TargetPalaceNumber == null ? palaceBossRoom : room;
+        bool boss = bosses && room.IsBossRoom && bossSource.Boss is >= Boss.HORSEHEAD and <= Boss.BARBA;
         if (!(item || boss) || IsGuardianRoom(room) || room.MirrorSideView != null || room.LinkedRoomName != null
-            || room.IsStub || room.SideView.Length == 0 || room.Enemies == null
-            // Link could fall in, or start, behind the door.
-            || room.IsDropZone || room.IsEntrance
-            // A generic boss room gets its enemies later, from the palace's own boss.
-            || (boss && room.TargetPalaceNumber == null))
-        {
-            return null;
-        }
-        bool exitLeft = room.HasLeftExit;
-        if ((exitLeft ? 1 : 0) + (room.HasRightExit ? 1 : 0) + (room.HasUpExit ? 1 : 0) + (room.HasDownExit ? 1 : 0) != 1
-            || !(exitLeft || room.HasRightExit))
+            || room.SideView.Length == 0 || room.Enemies == null
+            // Link could come in behind the door.
+            || !room.IsDeadEnd || room.IsDropZone || room.IsEntrance)
         {
             return null;
         }
@@ -134,21 +118,27 @@ internal static class GuardianDoors
         // The door's page must exist (bit set), hold no collectable, and not be page 0, which a boss uses to record its defeat.
         if (!room.GetItemBit(door.Page) || door.Page == 0 || sv.Commands.Any(cmd => cmd.HasExtra() && cmd.Page == door.Page)) { return null; }
 
+        // Link comes in at the side exit or, in a boss room, by the elevator.
+        int? entryX = room.HasLeftExit ? 0 : room.HasRightExit ? int.MaxValue : boss ? sv.Find(cmd => cmd.IsElevator())?.AbsX : null;
+        if (entryX == null) { return null; }
+        bool exitLeft = entryX < door.AbsX;
         bool InFront(int x) => exitLeft ? x < door.AbsX : x > door.AbsX;
         var converted = new Room(room);
         if (boss)
         {
-            var enemies = new EnemiesEditable(room.Enemies).Enemies.Where(enemy => enemy.IdByte == BossEnemyId(room.Boss)).ToList();
+            converted.Boss = bossSource.Boss;
+            converted.Enemies = bossSource.Enemies!.ToArray();
+            var enemies = new EnemiesEditable(converted.Enemies).Enemies.Where(enemy => enemy.IdByte == BossEnemyId(converted.Boss)).ToList();
             if (enemies.Count != 1 || enemies[0].Page == door.Page || enemies[0].Page == 0 || !InFront(enemies[0].X)) { return null; }
         }
         else
         {
             var items_ = sv.Commands.Where(cmd => cmd.IsItem()).ToList();
-            if (items_.Count == 0 || items_.Any(cmd => InFront(cmd.AbsX) || cmd.Page == door.Page)) { return null; }
-            var guardian = new EnemiesEditable(palaceBossRoom.Enemies!).Enemies.First(enemy => enemy.IdByte == BossEnemyId(palaceBossRoom.Boss));
+            if (items_.Count == 0 || items_.Any(cmd => InFront(cmd.AbsX))) { return null; }
+            var guardian = new EnemiesEditable(bossSource.Enemies!).Enemies.First(enemy => enemy.IdByte == BossEnemyId(bossSource.Boss));
             // The boss's own requirements are added later (see Palaces.cs). They cannot be combined with the room's.
             if (!exitLeft || door.Page <= guardian.Page || !HasArena(sv, guardian.Page) || !room.LinkRequirements.IsEmpty()) { return null; }
-            converted.Boss = palaceBossRoom.Boss;
+            converted.Boss = bossSource.Boss;
             converted.Enemies = [3, .. guardian.Bytes];
             // Bosses use these two bits. A cleared bit means the boss is already dead.
             converted.SetItemBit(0, true);

@@ -533,6 +533,8 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
 
     [JsonIgnore]
     public bool IsDesktop { get; } = !OperatingSystem.IsBrowser();
+    [JsonIgnore]
+    public bool CanCheckForUpdates { get; } = App.CheckUpdateService != null;
 
     [JsonIgnore]
     public MainViewModel Main { get; }

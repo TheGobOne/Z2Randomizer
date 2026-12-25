@@ -143,7 +143,7 @@ public class Palaces
                         var vanillaEnemies = roomPool.VanillaBossRoom.Enemies ?? throw new UserFacingException("Missing boss enemy data", $"{PalaceName(currentPalace)} needs original enemy data for its generic boss room.");
                         bossRoom.Enemies = vanillaEnemies.ToArray();
                     }
-                    palace.IsValid = palaceGenerator.AddKeysForKeyLogic(props, palace, true, r);
+                    palace.IsValid = palaceGenerator.AddKeysForKeyLogic(props, palace, true, r) && CanGetGloveWithoutGlove(props, palace);
                 }
                 Diag.Retry("palace.generate", attempts, $"event=end palace={currentPalace} valid={palace.IsValid} rooms={palace.AllRooms.Count}");
                 unfilledRoomShape = palace.UnfilledRoomShape ?? unfilledRoomShape;
@@ -162,6 +162,10 @@ public class Palaces
             if (props.UsePalaceItemRoomCountIndicator && currentPalace != 7)
             {
                 palace.Entrance!.AdjustEntrance(props.PalaceItemRoomCounts[palace.Number - 1], r);
+            }
+            if (currentPalace == 6)
+            {
+                palace.Entrance!.AddDragonHeadStatue();
             }
 
             if (palace.PalaceGroup == PalaceGrouping.Palace125)
@@ -275,7 +279,13 @@ public class Palaces
         bool ShouldRollForGP() => conf.GpLength != PalaceLengthOption.FULL || !props.PalaceStyles[6].UsesVanillaRoomPool();
         // Helper functions that makes sure that Vanilla palace lengths are
         // within the range that `Shorten()` can deliver.
-        int LowerLimit(int i) => props.PalaceStyles[i].UsesVanillaRoomPool() ? VANILLA_MIN_PALACE_LENGTHS[i] : 8;
+        int LowerLimit(int i) => props.PalaceStyles[i] switch
+        {
+            PalaceStyle style when style.UsesVanillaRoomPool() => VANILLA_MIN_PALACE_LENGTHS[i],
+            // No smaller Mirror layout fits two item rooms when the boss room is a dead end.
+            PalaceStyle.MIRROR => 10,
+            _ => 8,
+        };
         int UpperLimit(int i, int limit = 63) => props.PalaceStyles[i].UsesVanillaRoomPool() ? VANILLA_LENGTHS[i] : limit;
 
         // when shortening, remove proportionally more rooms from longer palaces
@@ -434,7 +444,7 @@ public class Palaces
             Diag.Trace("palace.validation", "failed check=can-get-glove");
             return false;
         }
-        if (!CanGetRaft(props, raftIsRequired, palaces[1], palaces[2]))
+        if (!CanGetRaft(props, raftIsRequired, palaces))
         {
             Diag.Trace("palace.validation", $"failed check=can-get-raft raftRequired={raftIsRequired}");
             return false;
@@ -475,6 +485,27 @@ public class Palaces
         return false;
     }
 
+    /// <summary>
+    /// With fixed palace items, palace 2 must give up its Glove to a player who does not have one yet.
+    /// Generation places small keys as if the player had every item, so a key or a locked door can end up
+    /// behind the Glove. The item shuffle then gets no item from the palace, whatever it shuffles, and never finishes.
+    /// </summary>
+    internal static bool CanGetGloveWithoutGlove(RandomizerProperties props, Palace palace)
+    {
+        if (palace.Number != 2 || props.ShufflePalaceItems || props.StartGlove)
+        {
+            return true;
+        }
+        return CanGetVanillaItem(props, palace, [.. RequirementTypeExtensions.ALL.Where(requirement => requirement != RequirementType.GLOVE)]);
+    }
+
+    /// <summary>Unlike <see cref="Palace.CanReachAnItemRoom"/>, this checks the palace's own item room and its small keys.</summary>
+    private static bool CanGetVanillaItem(RandomizerProperties props, Palace palace, HashSet<RequirementType> requireables)
+    {
+        palace.SetCollectables(palace.GetVanillaCollectables(palace.ItemRooms.Count));
+        return palace.GetGettableItems(props, requireables, false).Contains(palace.ItemRooms[0].Collectable!.Value);
+    }
+
     private static bool CanGetGlove(RandomizerProperties props, IEnumerable<Palace> palaces)
     {
         HashSet<RequirementType> requireables = [.. RequirementTypeExtensions.UpToXContainers(props.StartMagicContainers)];
@@ -509,11 +540,11 @@ public class Palaces
     }
 
 
-    private static bool CanGetRaft(RandomizerProperties props, bool raftIsRequired, Palace palace2, Palace palace3)
+    internal static bool CanGetRaft(RandomizerProperties props, bool raftIsRequired, List<Palace> palaces)
     {
-        //if the flagset has vanilla connections and vanilla palace items, you have to be able to get the raft
+        //if the flagset has vanilla connections and the raft is in a palace, you have to be able to get the raft
         //or it will send the logic into an uinrecoverable nosedive since the palaces can't re-generate
-        if (!props.ShufflePalaceItems && raftIsRequired)
+        if (raftIsRequired && !props.StartRaft && !props.MixOverworldPalaceItems)
         {
             HashSet<RequirementType> requireables;
             //If shuffle overworld items is on, we assume you can get all the items / spells
@@ -541,14 +572,24 @@ public class Palaces
                     .. RequirementTypeExtensions.UpToXContainers(6)
                 ];
             }
+            if (props.ShufflePalaceItems)
+            {
+                //The first palace item has to come from a palace on the west that does not need the glove
+                if (props.StartGlove) { requireables.Add(RequirementType.GLOVE); }
+                else { requireables.Remove(RequirementType.GLOVE); }
+                return palaces.Take(props.PalacesCanSwapContinent ? 6 : 3)
+                    .Any(palace => palace.GetGettableItems(props, requireables, false).Count > 0);
+            }
+            Palace palace2 = palaces[1], palace3 = palaces[2];
             //If we can clear P2 with this stuff, we can also get the glove
-            if (palace2.CanClearAllRooms(requireables, Collectable.GLOVE, props.MarioMode))
+            if (palace2.CanClearAllRooms(requireables, Collectable.GLOVE, props.MarioMode)
+                && (props.StartGlove || CanGetVanillaItem(props, palace2, requireables)))
             {
                 requireables.Add(RequirementType.GLOVE);
             }
             //If we can't clear 3 with all the items available on west/DM, we can never raft out, and so we're stuck forever
             //so start over
-            if (!palace3.CanClearAllRooms(requireables, Collectable.RAFT, props.MarioMode))
+            if (!palace3.CanClearAllRooms(requireables, Collectable.RAFT, props.MarioMode) || !CanGetVanillaItem(props, palace3, requireables))
             {
                 return false;
             }

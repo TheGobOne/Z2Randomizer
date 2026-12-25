@@ -33,9 +33,14 @@ public sealed partial class App : Application // , IDisposable
         var versionString = version?.ToString(version.Revision > 0 ? 4 : 3);
 
 #pragma warning disable CS0162 // Unreachable code detected
-        if (versionString == Z2Randomizer.GitInfo.Tag && !Z2Randomizer.GitInfo.IsDirty)
+        IsOfficialRelease = versionString == Z2Randomizer.GitInfo.Tag && !Z2Randomizer.GitInfo.IsDirty;
+        if (IsOfficialRelease)
         {
             Version = $"v{versionString}";
+        }
+        else if (!Z2Randomizer.GitInfo.IsDirty && Z2Randomizer.GitInfo.Tag != "")
+        {
+            Version = $"[{Z2Randomizer.GitInfo.Tag}]";
         }
         else if (!Z2Randomizer.GitInfo.IsDirty)
         {
@@ -60,6 +65,8 @@ public sealed partial class App : Application // , IDisposable
 
     public static string Version = "";
     public static string Title = "";
+    // Only official releases look for updates, other builds would offer the official installer.
+    public static bool IsOfficialRelease { get; private set; }
     public const string SETTINGS_FILENAME = "Settings_v5_1.json";
 
     public static TopLevel? TopLevel { get; private set; }

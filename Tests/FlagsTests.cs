@@ -432,6 +432,20 @@ public class FlagsTests
     }
 
     [TestMethod]
+    public void FiftyFiftyFireOptionPairsFireOrReplacesItWithDash()
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags()) { FireOption = FireOption.PAIR_OR_DASH };
+        config = new RandomizerConfiguration(config.SerializeFlags());
+        Assert.AreEqual(FireOption.PAIR_OR_DASH, config.FireOption);
+
+        var seeds = Enumerable.Range(0, 400).Select(seed => config.Export(new Z2Randomizer.RandomizerCore.Primitives.Random(seed))).ToList();
+
+        Assert.IsTrue(seeds.All(props => props.ReplaceFireWithDash == (props.LinkedFireSpell == null)));
+        int dash = seeds.Count(props => props.ReplaceFireWithDash);
+        Assert.IsTrue(dash is > 160 and < 240, $"{dash} of 400 seeds have Dash");
+    }
+
+    [TestMethod]
     public void DiffTreatsNullAsDistinctFromValue()
     {
         RandomizerConfiguration config = new()

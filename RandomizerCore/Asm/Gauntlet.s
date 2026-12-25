@@ -8,7 +8,7 @@
 ; GAUNTLET_CAROCK_ROW and GAUNTLET_REBONACK_ROW, and DARK_LINK_MAP when Dark Link fights before Thunderbird.
 ; It appends three lists. Row 1 is the first gauntlet boss room, row 0 is any other room:
 ; GauntletMaps: the room's map number (starts at row 1)
-; GauntletSpriteBanks: the boss palace's sprite bank 4, the first of the boss's two 1 KB banks (starts at row 1)
+; GauntletSpriteBanks: the boss palace's sprite bank 6 (starts at row 1). The boss is in the two 1 KB banks before it
 ; GauntletEnemyTables: high byte of the room's enemy tables (starts at row 0)
 
 .include "z2r.inc"
@@ -137,22 +137,16 @@ LoadRoomEnemyTables:
 LoadGauntletSpriteBanks:
     jsr FindGauntletRow
     beq @Normal
-    ldx GauntletSpriteBanks - 1,y
-    stx SpChrBank4Reg
-    inx
-    stx SpChrBank5Reg
-    inx
-    stx SpChrBank6Reg
-    ; The boss's palace also has tiles in sprite banks 1 to 3 (Gooma's legs and mace, Carock's beam).
+    ; Load banks 6 to 1. The boss is in 4 and 5, and 1 to 3 have tiles too (Gooma's legs and mace, Carock's beam).
     ; Bank 0 stays: it holds Link, and in Mario mode it is not ours to change.
+    ldx GauntletSpriteBanks - 1,y
+    ldy #5
+@Next:
+    txa
+    sta SpChrBank1Reg,y
     dex
-    dex
-    dex
-    stx SpChrBank3Reg
-    dex
-    stx SpChrBank2Reg
-    dex
-    stx SpChrBank1Reg
+    dey
+    bpl @Next
     ; An MMC5 quirk: a background bank has to be written after the sprite banks.
     lda CurrentCHRBank
     asl

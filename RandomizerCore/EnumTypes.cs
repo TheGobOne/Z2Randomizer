@@ -239,7 +239,9 @@ public enum FireOption
     [Description("Replace With Dash")]
     REPLACE_WITH_DASH,
     [Description("Random")]
-    RANDOM
+    RANDOM,
+    [Description("50/50 Random/Dash")]
+    PAIR_OR_DASH
 }
 
 public static class FireOptionExtensions
@@ -252,6 +254,7 @@ public static class FireOptionExtensions
             FireOption.PAIR_WITH_RANDOM => false,
             FireOption.REPLACE_WITH_DASH => true,
             FireOption.RANDOM => true,
+            FireOption.PAIR_OR_DASH => true,
             _ => throw new NotImplementedException(),
         };
     }

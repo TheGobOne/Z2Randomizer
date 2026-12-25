@@ -924,8 +924,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private bool shareSeedAcrossDifficulty = false;
 
     // Only palaces 1 to 6 change, and Vanilla and Vanilla Shuffle palaces use their own rooms.
-    private bool guardiansIncluded() =>
-        normalPalaceStyle is not (PalaceStyle.VANILLA or PalaceStyle.SHUFFLED);
+    private bool guardiansIncluded() => !normalPalaceStyle.UsesVanillaRoomPool();
 
     [Reactive]
     [ConditionallyIncludeInFlags]
@@ -1181,6 +1180,10 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                         properties.ReplaceFireWithDash = true;
                         break;
                 }
+                break;
+            case FireOption.PAIR_OR_DASH:
+                properties.ReplaceFireWithDash = r.Next(2) == 0;
+                properties.LinkedFireSpell = properties.ReplaceFireWithDash ? null : RollLinkedFireSpell();
                 break;
             default:
                 throw new Exception("Illegal Fire option");
@@ -1837,10 +1840,12 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         // We have to cap the number of item rooms for some styles.
         // Vanilla, because it doesn't make sense to change any rooms,
         // and Vanilla Shuffled, because it crashes with more than two.
+        // Short Mirror palaces have no layout with more than three.
         return palaceStyles.Select(style => style switch
         {
             PalaceStyle.VANILLA => 1,
             PalaceStyle.SHUFFLED => 2,
+            PalaceStyle.MIRROR => 3,
             _ => int.MaxValue,
         }).ToArray();
     }

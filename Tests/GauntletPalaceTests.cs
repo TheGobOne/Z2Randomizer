@@ -57,7 +57,7 @@ public class GauntletPalaceTests
             room.Map = (byte)i;
             room.GeneratedEnemies = new GeneratedEnemyData(room.Enemies!);
         }
-        var gateRow = GuardianDoors.BuildTable(palace.AllRooms)!.Where(id => id != 0).ToArray();
+        var gateRow = GuardianDoors.PlacedGuardians(palace.AllRooms).Select(row => row.Id).ToArray();
         CollectionAssert.AreEqual(new byte[] { GuardianDoors.GateRowId + 3, GuardianDoors.GateRowId + 6 }, gateRow);
         // A gate opens when the first 3 or 6 of these rooms are cleared.
         CollectionAssert.AreEqual(

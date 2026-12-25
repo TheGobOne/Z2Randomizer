@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -61,6 +62,9 @@ public class Hyrule
     private const int NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT = 10;
 
     private const int TERRAIN_GENERATION_ATTEMPT_LIMIT = 50000;
+    // Most seeds that work need at most three palace sets and one overworld round (up to 1000 item shuffles).
+    private const int PALACE_SET_ATTEMPT_LIMIT = 10;
+    private const int OVERWORLD_ROUND_LIMIT = 2;
 
     private static readonly Logger logger = LogManager.GetCurrentClassLogger();
 
@@ -185,6 +189,15 @@ public class Hyrule
     }
     public async Task<RandomizerResult> Randomize(byte[] vanillaRomData, RandomizerConfiguration config, Func<string, Task> progress, CancellationToken ct)
     {
+        for (int restarts = 0; ; restarts++)
+        {
+            if (await TryRandomize(vanillaRomData, config, progress, restarts, ct) is { } result) { return result; }
+        }
+    }
+
+    /// <returns>Null if the rolled palaces seem unable to hold the items the player needs, so the seed has to start over.</returns>
+    private async Task<RandomizerResult?> TryRandomize(byte[] vanillaRomData, RandomizerConfiguration config, Func<string, Task> progress, int restarts, CancellationToken ct)
+    {
         try
         {
             Hash = "";
@@ -192,7 +205,7 @@ public class Hyrule
             Z2MarioModeEnabled = config.MarioMode;
 
             SeedHash = MD5Hash.ComputeHashInt(Encoding.UTF8.GetBytes(config.Seed!));
-            r = new Random(SeedHash);
+            r = new Random(SeedHash + restarts);
             bool shareSeedAcrossDifficulty = config.ShareSeedAcrossDifficulty;
             Random? difficultyRng = shareSeedAcrossDifficulty ? CreateDifficultyRng(config.Seed) : null;
 
@@ -271,6 +284,10 @@ public class Hyrule
                     {
                         throw Palaces.CustomPoolFailure("Could not generate palaces with the current settings with the custom room pool.", props);
                     }
+                    if (!usesCustomPool && palaceAttempts >= PALACE_SET_ATTEMPT_LIMIT)
+                    {
+                        return null;
+                    }
                     continue;
                 }
 
@@ -331,12 +348,16 @@ public class Hyrule
             diagnostics.Stage("overworld");
 #endif
             firstProcessOverworldTimestamp = DateTime.Now;
-            await ProcessOverworld(progress, ct);
+            bool everythingReachable = await ProcessOverworld(progress, ct);
 
             if (ct.IsCancellationRequested)
             {
                 Diag.Trace("seed", "event=cancelled");
                 return new RandomizerResult(false);
+            }
+            if (!everythingReachable)
+            {
+                return null;
             }
             UpdateProgress(progress, ProgressEnum.SHUFFLING_ENEMIES);
 
@@ -400,11 +421,12 @@ public class Hyrule
 #if Z2R_DIAGNOSTICS
             diagnostics.Stage("difficulty");
 #endif
-            byte[]? sharedRngState = null;
+            byte[]? sharedHash = null;
             if (shareSeedAcrossDifficulty)
             {
-                sharedRngState = new byte[32];
+                byte[] sharedRngState = new byte[32];
                 r.NextBytes(sharedRngState);
+                sharedHash = CalculateHash(sharedSeedFlags, SeedHash, CalculateRomHash(), sharedRngState);
 
                 config.ApplyDifficultyOnlySettings(props, difficultyRng!);
                 ReplaceDifficultyStartingItemsInWorld(difficultyRng!);
@@ -417,7 +439,7 @@ public class Hyrule
             randomizedStats.Write(ROMData);
 
             // ideally this should be calculated later, but custom music changes asm patches
-            byte[] randoRomHash = MD5Hash.ComputeHash(ROMData.rawdata);
+            byte[] randoRomHash = CalculateRomHash();
 
             // ROM changes after this will vary with customize tab options
             //Allows casting magic without requeueing a spell
@@ -533,10 +555,8 @@ public class Hyrule
             }
 
             byte[] z2Hash;
-            if (shareSeedAcrossDifficulty)
+            if (sharedHash != null)
             {
-                byte[] sharedHash = CalculateHash(sharedSeedFlags, SeedHash, randoRomHash, sharedRngState!);
-
                 byte[] difficultyRngState = new byte[32];
                 difficultyRng!.NextBytes(difficultyRngState);
                 byte[] finalHash = CalculateHash(Flags, SeedHash, randoRomHash, difficultyRngState);
@@ -645,12 +665,21 @@ public class Hyrule
         ];
     }
 
+    private byte[] CalculateRomHash()
+    {
+        // The assembler adds the palace rooms and patches to the ROM later. The version includes the commit, so it covers the patches.
+        var rooms = palaces.SelectMany(palace => palace.AllRooms).Where(room => room.Enabled)
+            .SelectMany(room => room.SideView.Concat(room.GeneratedEnemies!.Bytes));
+        string version = typeof(Hyrule).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        return MD5Hash.ComputeHash([.. ROMData.rawdata, .. rooms, .. Encoding.UTF8.GetBytes(version)]);
+    }
+
     private static byte[] CalculateHash(string flags, int seedHash, byte[] romHash, byte[] rngState)
     {
         return MD5Hash.ComputeHash(Encoding.UTF8.GetBytes(
             flags +
             seedHash +
-            romHash +
+            Util.ByteArrayToHexString(romHash) +
             Util.ByteArrayToHexString(rngState)
         ));
     }
@@ -1406,7 +1435,8 @@ public class Hyrule
     public IReadOnlySet<RequirementType> GetRequireables(RandomizerProperties props)
         => reachability.GetRequireables(props, GettableItems);
 
-    private async Task ProcessOverworld(Func<string, Task> progress, CancellationToken ct)
+    /// <returns>Whether every item and required location can be reached.</returns>
+    private async Task<bool> ProcessOverworld(Func<string, Task> progress, CancellationToken ct)
     {
         UpdateProgress(progress, ProgressEnum.PROCESSING_OVERWORLD);
         if (props.RandomizeSmallItems)
@@ -1419,7 +1449,9 @@ public class Hyrule
             //shuffleSmallItems(4, true);
             //shuffleSmallItems(4, false);
         }
-        do //while (!EverythingReachable()) ;
+        bool everythingReachable;
+        int rounds = 0;
+        do
         {
             totalReachabilityOverworldAttempts++;
             Diag.Retry("overworld.retry", totalReachabilityOverworldAttempts, "event=begin loop=outer");
@@ -1710,7 +1742,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested) 
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.GENERATING_WEST_HYRULE);
                 nonContinentGenerationAttempts++;
@@ -1739,7 +1771,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested)
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.GENERATING_DEATH_MOUNTAIN);
                 timestamp = DateTime.Now;
@@ -1764,7 +1796,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested)
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.GENERATING_EAST_HYRULE);
                 timestamp = DateTime.Now;
@@ -1789,7 +1821,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested)
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.GENERATING_MAZE_ISLAND);
                 timestamp = DateTime.Now;
@@ -1815,7 +1847,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested)
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.SHUFFLING_ITEMS_AND_SPELLS);
 
@@ -1844,7 +1876,9 @@ public class Hyrule
                     break;
                 }
             } while (nonContinentGenerationAttempts < NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT);
-        } while (!IsEverythingReachable());
+            everythingReachable = IsEverythingReachable();
+        } while (!everythingReachable && ++rounds < OVERWORLD_ROUND_LIMIT);
+        return everythingReachable;
     }
 
     private async void UpdateProgress(Func<string, Task> progress, ProgressEnum v)
@@ -2253,6 +2287,7 @@ public class Hyrule
                 rom.Put(ROM.ChrRomOffset + 0x11b40, Util.ReadBinaryResource("Z2Randomizer.RandomizerCore.Asm.Graphics.whirlwind.chr"));
             }
         }
+        rom.AddMirroredDragonHead(a); // after sprite packs, which can change the dragon head
 
         if (props.ShuffleLifeRefill)
         {
@@ -3826,15 +3861,15 @@ FlagHudUpdate:
         rom.DontCountExpDuringTalking(engine);
         rom.FixElevatorPositionInFallRooms(engine);
         rom.AllowForChangingDoorYPosition(engine);
-        var guardianRoomTable = GuardianDoors.BuildTable(palaces.SelectMany(palace => palace.AllRooms));
+        var guardians = GuardianDoors.PlacedGuardians(palaces.SelectMany(palace => palace.AllRooms));
         // Fairy must never pass a guardian door. Without the option it still passes the other locked doors.
-        if (props.LockedDoorsBlockFairy || guardianRoomTable != null)
+        if (props.LockedDoorsBlockFairy || guardians.Count > 0)
         {
             rom.BlockFairyThroughLockedDoors(engine, guardianDoorsOnly: !props.LockedDoorsBlockFairy);
         }
-        if (guardianRoomTable != null)
+        if (guardians.Count > 0)
         {
-            rom.AddGuardianDoors(engine, guardianRoomTable);
+            rom.AddGuardianDoors(engine, guardians);
         }
         rom.AllowForChangingElevatorYPosition(engine);
         rom.InstantText(engine);
@@ -3844,6 +3879,7 @@ FlagHudUpdate:
         rom.FixItemPickup(engine, props.FastItemPickup);
         rom.CollisionFixes(engine);
         rom.FixSideviewTransitions(engine);
+        rom.PreventLinkFeet(engine);
         if (!randomizeMusic) // custom music already optimizes the overworld similarly
         {
             rom.OptimizeOverworldByteDecode(engine);

@@ -1317,31 +1317,27 @@ CheckController1ForUpAMagic:
 
     public void BlockFairyThroughLockedDoors(Assembler asm, bool guardianDoorsOnly)
     {
-        asm.Module().Code((guardianDoorsOnly ? "GUARDIAN_DOORS_ONLY = 1\n" : "") + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.LockedDoorsBlockFairy.s"), "locked_doors_block_fairy.s");
+        var a = asm.Module();
+        if (guardianDoorsOnly) { a.Assign("GUARDIAN_DOORS_ONLY", 1); }
+        a.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.LockedDoorsBlockFairy.s"), "locked_doors_block_fairy.s");
     }
 
-    public void AddGuardianDoors(Assembler asm, byte[] roomTable)
+    public void AddGuardianDoors(Assembler asm, IReadOnlyCollection<(byte Key, byte Id)> rows)
     {
-        // The rom gets only the guardian rooms: their table index and their guardian.
-        var rows = roomTable.Select((id, index) => (Id: id, Index: (byte)index)).Where(entry => entry.Id != 0).ToList();
-        static string Bytes(IEnumerable<byte> values) => string.Join(",", values.Select(value => "$" + value.ToString("X2")));
-        string Lists(string bank) => $"""
-
-            .segment "{bank}"
-            .reloc
-            GuardianRoomKeys{bank}:
-                .byte {Bytes(rows.Select(entry => entry.Index))}
-            .reloc
-            GuardianRoomIds{bank}:
-                .byte {Bytes(rows.Select(entry => entry.Id))}
-
-            """;
-        asm.Module().Code(
-            $"GUARDIAN_ROOM_COUNT = {rows.Count}\n" +
-            (rows.Any(entry => entry.Id >= GuardianDoors.GateRowId) ? "GAUNTLET_GATES = 1\n" : "") +
-            Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.GuardianDoor.s") +
-            Lists("PRG4") + Lists("PRG5"),
-            "guardian_door.s");
+        var a = asm.Module();
+        a.Assign("GUARDIAN_ROOM_COUNT", rows.Count);
+        if (rows.Any(row => row.Id >= GuardianDoors.GateRowId)) { a.Assign("GAUNTLET_GATES", 1); }
+        a.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.GuardianDoor.s"), "guardian_door.s");
+        foreach (string bank in new[] { "PRG4", "PRG5" })
+        {
+            a.Segment(bank);
+            a.Reloc();
+            a.Label("GuardianRoomKeys" + bank);
+            a.Byt(rows.Select(row => row.Key).ToArray());
+            a.Reloc();
+            a.Label("GuardianRoomIds" + bank);
+            a.Byt([0xFF, .. rows.Select(row => row.Id)]); // $ff: keys open this door
+        }
     }
 
     public void AllowForChangingDoorYPosition(Assembler a)
@@ -1354,7 +1350,7 @@ KeyDoorYPosition = $075e ; just a piece of unused ram afaict
 .segment "PRG4"
 .org $813D
 .word KeyDoorCustomPositionPRG4
-.word KeyDoorCustomPositionPRG4 ; its in the item table twice for reasons i don't know
+; $813F is a duplicate door entry. AddMirroredDragonHead uses it.
 
 .segment "PRG4", "PRG7"
 .reloc
@@ -1405,6 +1401,36 @@ LoadDoorYPosition:
     sta $30
     rts
 """, "change_door_position.s");
+    }
+
+    /// <summary>
+    /// Adds PalaceObject.DRAGON_HEAD_MIRRORED: the dragon head facing left, with nothing drawn below it.
+    /// Its tiles only exist in palace 6's graphics.
+    /// </summary>
+    public void AddMirroredDragonHead(Assembler a)
+    {
+        const int palace6BgTiles = ChrRomOffset + 0x19000;
+        byte[] MirroredTiles(int tile) => [.. GetBytes(palace6BgTiles + tile * 16, 32).Select(Util.ReverseByte)];
+        // The dragon head is tiles $34-$37: top left, bottom left, top right, bottom right.
+        // $C0-$C3 are free here: no palace background uses them, and sprites get them from item_sprites.chr.
+        Put(palace6BgTiles + 0xC0 * 16, MirroredTiles(0x36));
+        Put(palace6BgTiles + 0xC2 * 16, MirroredTiles(0x34));
+
+        a.Module().Code("""
+.segment "PRG4"
+.org $813F ; object $06, a second locked door that no palace 1-6 room uses
+.word DrawMirroredDragonHead
+
+.org $8341 ; metatile $41, unused
+.byte $C0,$C1,$C2,$C3
+
+.reloc
+DrawMirroredDragonHead:
+    jsr $C944 ; point ($0E),y at the object's position in the level map
+    lda #$41
+    sta ($0E),y
+    rts
+""", "mirrored_dragon_head.s");
     }
 
     public void AllowForChangingElevatorYPosition(Assembler a)
@@ -2320,6 +2346,45 @@ SelectHorizontalExitSlot:
 """, "FixSideviewTransitions.s");
     }
 
+    /// <summary>
+    /// Stops Link from skipping a passthrough tile by turning around at the screen edge (Link Feet).
+    /// Fairy can still do it (Fairy Feet).
+    /// </summary>
+    public void PreventLinkFeet(Assembler asm)
+    {
+        asm.Module().Code(/* lang=s */"""
+; After a passthrough area, the overworld code at $cce7/$cd01 picks the side of the tile
+; to put Link on from the direction he faces, not from the side he left through.
+; If he turns around on the one frame between going offscreen and the exit check,
+; he comes out on the far side. Make Link face the side he left through instead.
+
+.include "z2r.inc"
+
+.segment "PRG7"
+
+; Every horizontal exit gets here, with FairyState not cleared yet.
+.org $e179
+    jsr FaceExitSide     ; was: lda #$00, sta FairyState
+    nop
+
+.reloc
+FaceExitSide:
+    lda FairyState
+    bne @ClearFairy      ; leave Fairy Feet alone
+    lda LinkOffscreenBits
+    and #$04             ; set for a left exit, same check as $e173
+    lsr
+    lsr                  ; also clears carry
+    adc #$01             ; 1=right, 2=left
+    sta LinkFacingDirection
+@ClearFairy:
+    lda #$00
+    sta FairyState
+    rts
+
+""", "prevent_link_feet.s");
+    }
+
     public void BuffCarrock(Assembler a)
     {
         a.Module().Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.BuffCarock.s"), "buff_carock.s");
@@ -2556,7 +2621,7 @@ SelectHorizontalExitSlot:
                 .byte {Bytes(rooms.Select(room => (int)room.Map))}
             .reloc
             GauntletSpriteBanks:
-                .byte {Bytes(rooms.Select(room => SpriteBank(room.Boss)))}
+                .byte {Bytes(rooms.Select(room => SpriteBank(room.Boss) + 2))}
             .reloc
             GauntletEnemyTables:
                 .byte {Bytes([0x94, .. rooms.Select(room => EnemyTables(room.Boss))])}

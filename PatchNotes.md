@@ -7,6 +7,8 @@
   behind a palace boss, becomes a red door that no key opens and Fairy cannot pass. It opens
   when you kill the boss. In item rooms that is the palace's own boss, and palaces only use
   item rooms where that boss has space to fight.
+- Add a 50/50 Random/Dash choice to Fire Spell: Pair With Random or Replace With Dash, with an
+  equal chance of each. Flag strings from earlier builds no longer work.
 - Tooltips of disabled checkboxes now show, so you can read what the option needs.
 - Add the Gauntlet Great Palace style: two hubs with three harder bosses each, blue doors that open when the bosses are dead, then Dark Link and Thunderbird as the last fight.
   The six bosses are faster, hit harder and have the most health the bar can show.
@@ -16,6 +18,16 @@
   Carock fires Harder Carock's straight and weaving beams, three per attack and always at the fast speed. His beams do 50% more damage.
   Thunderbird is always aggressive and spits fire up to twice as fast as in his aggressive phase, and moves 50% faster. He takes half damage and has overhealth, except with one-hit kills.
   The statue in each hub always drops the red jar. The hub elevator starts level with the upper floor.
+- Add a dragon head above the entrance of Palace 6, so you can tell it from Palace 3 at the door.
+- Fixed an issue where the seed code could match for different ROMs. It now also depends on the
+  palace rooms and the randomizer version, so seeds show a different code than before.
+- Fixed a bug from the original game where part of a window near the top of the screen could show
+  the wrong colors after Link turned around or was knocked back.
+- Fixed a Guardian jumping to Link when Link touched the red door from the right.
+- Fixed seeds that never finished with short Mirror palaces and more than one item room. Mirror
+  palaces now have at least 10 rooms and at most 3 item rooms.
+- Link Feet no longer works: turning around at the screen edge as Link now puts you back on the side
+  of the encounter tile that you left through. Fairy Feet still works.
 
 ## Custom Rooms
 

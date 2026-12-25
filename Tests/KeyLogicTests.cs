@@ -445,6 +445,116 @@ public class KeyLogicTests
         Assert.IsTrue(palace.SolveKeyLogic([], false, 1, false, null));
     }
 
+    /// The palace needs one small key for its door, and each requirement gates the way to the key or to the first item room.
+    private static Palace MakeItemPalace(int number, bool shuffled, RequirementType? keyNeeds = null, RequirementType? itemNeeds = null)
+    {
+        static Requirements Needs(RequirementType? requirement) => requirement is { } needed ? new([needed]) : Requirements.NONE;
+        var entrance = MakeRoom("E", isEntrance: true);
+        var blocks = MakeRoom("Blocks");
+        blocks.LinkRequirements = Needs(keyNeeds);
+        var item = MakeRoom("Item");
+        item.LinkRequirements = Needs(itemNeeds);
+        var bag = MakeRoom("Bag");
+        item.Collectable = bag.Collectable = Collectable.LARGE_BAG;
+        entrance.Left = blocks;
+        blocks.Left = MakeRoom("Key", keys: 1);
+        entrance.Right = item;
+        entrance.Up = bag;
+        entrance.Down = MakeRoom("Door", lockedDoors: 1);
+        var palace = new Palace(number, shuffled) { Entrance = entrance };
+        palace.AllRooms.AddRange([entrance, blocks, blocks.Left, item, bag, entrance.Down]);
+        palace.ItemRooms.AddRange([item, bag]);
+        // Generation solves the keys as if the player had every item.
+        Assert.IsTrue(palace.SolveKeyLogic(RequirementTypeExtensions.ALL, true, 0, false, null));
+        return palace;
+    }
+
+    private static RandomizerProperties MakeItemProps(bool shuffled, bool startGlove = false, bool startRaft = false) => new()
+    {
+        KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE,
+        BossItem = false,
+        ShufflePalaceItems = shuffled,
+        MixOverworldPalaceItems = false,
+        ShuffleOverworldItems = false,
+        SwapUpAndDownStab = false,
+        PalacesCanSwapContinent = false,
+        MarioMode = false,
+        StartGlove = startGlove,
+        StartRaft = startRaft,
+    };
+
+    [TestMethod]
+    [DataRow(null, null, false, false, true)]
+    [DataRow(RequirementType.GLOVE, null, false, false, false, DisplayName = "Small key behind the Glove")]
+    [DataRow(null, RequirementType.GLOVE, false, false, false, DisplayName = "Glove behind itself")]
+    [DataRow(RequirementType.GLOVE, RequirementType.GLOVE, true, false, true, DisplayName = "Shuffled items can move the Glove")]
+    [DataRow(RequirementType.GLOVE, RequirementType.GLOVE, false, true, true, DisplayName = "Player starts with the Glove")]
+    public void Palace2MustGiveUpItsGloveWithoutTheGlove(
+        RequirementType? keyNeeds, RequirementType? itemNeeds, bool shuffled, bool startGlove, bool expected)
+    {
+        var palace = MakeItemPalace(2, shuffled, keyNeeds, itemNeeds);
+
+        Assert.AreEqual(expected, Palaces.CanGetGloveWithoutGlove(MakeItemProps(shuffled, startGlove), palace));
+    }
+
+    /// Palace 4 is out of reach without the Raft, and so is Upstab.
+    [TestMethod]
+    [DataRow(false, null, RequirementType.GLOVE, false, true, DisplayName = "Palace 2 gives the Glove for palace 3")]
+    [DataRow(false, RequirementType.GLOVE, RequirementType.GLOVE, false, false, DisplayName = "Neither palace opens")]
+    [DataRow(false, RequirementType.GLOVE, RequirementType.GLOVE, true, true, DisplayName = "Player starts with the Glove")]
+    [DataRow(true, null, RequirementType.GLOVE, false, true, DisplayName = "Shuffled, one palace opens")]
+    [DataRow(true, RequirementType.GLOVE, RequirementType.GLOVE, false, false, DisplayName = "Shuffled, every western palace needs the Glove")]
+    [DataRow(true, RequirementType.GLOVE, RequirementType.GLOVE, true, true, DisplayName = "Shuffled, player starts with the Glove")]
+    [DataRow(true, RequirementType.UPSTAB, RequirementType.GLOVE, false, false, DisplayName = "Shuffled, a key needs an eastern item")]
+    public void RequiredRaftCannotDependOnUnavailableKeys(
+        bool shuffled, RequirementType? palace2KeyNeeds, RequirementType? palace3KeyNeeds, bool startGlove, bool expected)
+    {
+        List<Palace> palaces =
+        [
+            MakeItemPalace(1, shuffled, RequirementType.GLOVE),
+            MakeItemPalace(2, shuffled, palace2KeyNeeds),
+            MakeItemPalace(3, shuffled, palace3KeyNeeds),
+            MakeItemPalace(4, shuffled),
+        ];
+
+        Assert.AreEqual(expected, Palaces.CanGetRaft(MakeItemProps(shuffled, startGlove), true, palaces));
+        Assert.IsTrue(Palaces.CanGetRaft(MakeItemProps(shuffled, startGlove, startRaft: true), true, palaces));
+    }
+
+    //  E--Glove--Blocks--Door--Gem
+    //               |
+    //              Key
+    //
+    // Blocks needs the Glove. The key for Door needs Upstab.
+    [TestMethod]
+    public void DoorsOutOfReachDoNotHideItemsButNeedAKeyOnceReached()
+    {
+        var entrance = MakeRoom("E", isEntrance: true);
+        var glove = MakeRoom("Glove");
+        glove.Collectable = Collectable.GLOVE;
+        var blocks = MakeRoom("Blocks");
+        blocks.LinkRequirements = new([RequirementType.GLOVE]);
+        var key = MakeRoom("Key", keys: 1);
+        key.LinkRequirements = new([], [], [new ComplexRequirement(RequirementTarget.KEY, [RequirementType.UPSTAB], [])]);
+        var door = MakeRoom("Door", lockedDoors: 1);
+        var gem = MakeRoom("Gem");
+        gem.Collectable = Collectable.LARGE_BAG;
+        entrance.Right = glove;
+        glove.Right = blocks;
+        blocks.Down = key;
+        blocks.Right = door;
+        door.Right = gem;
+        var palace = MakePalace(entrance, glove, blocks, key, door, gem);
+        palace.ItemRooms.AddRange([glove, gem]);
+        var props = MakeItemProps(shuffled: false);
+
+        Assert.IsFalse(palace.SolveKeyLogic([], true, 0, false, null));
+        Assert.IsTrue(palace.SolveKeyLogic(RequirementTypeExtensions.ALL, true, 0, false, null));
+        CollectionAssert.AreEqual(new[] { Collectable.GLOVE }, palace.GetGettableItems(props, [], false));
+        CollectionAssert.AreEqual(new[] { Collectable.GLOVE, Collectable.LARGE_BAG },
+            palace.GetGettableItems(props, [RequirementType.UPSTAB], false));
+    }
+
     [TestMethod]
     public void FullInventoryCannotSatisfyOutOfLogic()
     {

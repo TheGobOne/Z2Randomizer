@@ -2,7 +2,6 @@ using CrossPlatformUI.Presets;
 using Desktop.Common;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Enemy;
-using Z2Randomizer.RandomizerCore.Flags;
 using Z2Randomizer.RandomizerCore.Sidescroll;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
@@ -12,8 +11,7 @@ namespace Z2Randomizer.Tests;
 [TestClass]
 public class GuardianOptionTests
 {
-    private static PalaceRooms LoadRooms() =>
-        new(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(VanillaRomTestInputs.ReadBaseRom()));
+    private static PalaceRooms LoadRooms() => TestRoomFiles.LoadBundledWithBaseRom();
 
     private static readonly Boss[] PalaceBosses = [Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK, Boss.CAROCK, Boss.GOOMA, Boss.BARBA];
 
@@ -45,17 +43,6 @@ public class GuardianOptionTests
         var props = roundTrip.Export(new Random(42));
         Assert.AreEqual(expected, props.ItemGuardian);
         Assert.AreEqual(expected, props.BossGuardian);
-    }
-
-    [TestMethod]
-    public void FlagStringsFromBeforeTheOptionsStillLoad()
-    {
-        // Such a string can end right before the two options, which are read last.
-        var reader = new FlagReader("A");
-        reader.Take(6);
-        Assert.IsFalse(reader.ReadBool());
-        Assert.IsFalse(reader.ReadBool());
-        Assert.Throws<IndexOutOfRangeException>(() => reader.ReadBool());
     }
 
     [TestMethod]
@@ -145,8 +132,10 @@ public class GuardianOptionTests
             var errors = RoomValidator.Validate([new(guardian, room.Name)], rooms.RoomsInInputOrder.Where(other => other != room))
                 .Where(d => d.Severity == RoomDiagnosticSeverity.Error);
             Assert.AreEqual("", string.Join("\n", errors), room.Name);
+            Assert.IsTrue(room.IsDeadEnd && (room.HasLeftExit || room.HasRightExit || room.IsBossRoom), room.Name);
+            Assert.AreEqual(1, room.LockedDoors(), room.Name);
         }
-        Assert.AreEqual(18, converted);
+        Assert.AreEqual(22, converted);
     }
 
     [TestMethod]
@@ -157,11 +146,13 @@ public class GuardianOptionTests
         var boss = rooms.GetRoomByName("Vanilla Horsehead Room")!;
         Assert.IsNull(Convert(rooms, new Room(item) { IsDropZone = true }, 1, true, true));
         Assert.IsNull(Convert(rooms, new Room(item) { IsEntrance = true }, 1, true, true));
-        // A generic boss room takes another room's enemies after the pool is built.
-        Assert.IsNull(Convert(rooms, new Room(boss) { TargetPalaceNumber = null }, 1, true, true));
+        // An up or down exit without an elevator does not say where Link comes in.
+        var downExit = new Room(boss);
+        downExit.SetConnections([0xFC, 0, 0xFC, 0xFC]);
+        Assert.IsNull(Convert(rooms, downExit, 1, true, true));
     }
 
-    private static RandomizerProperties PoolProps(bool noDuplicateNames = false, bool noDuplicateLayouts = false) => new()
+    internal static RandomizerProperties PoolProps(bool noDuplicateNames = false, bool noDuplicateLayouts = false) => new()
     {
         PalaceStyles = Enumerable.Repeat(PalaceStyle.RECONSTRUCTED, 7).ToArray(),
         RemoveItems = [],
@@ -174,6 +165,7 @@ public class GuardianOptionTests
         LockedDoorsBlockFairy = true,
         ItemGuardian = true,
         BossGuardian = true,
+        PalaceItemRoomCounts = [1, 1, 1, 1, 1, 1, 0],
         NoDuplicateRooms = noDuplicateNames,
         NoDuplicateRoomsBySideview = noDuplicateLayouts,
     };
@@ -198,12 +190,24 @@ public class GuardianOptionTests
     }
 
     [TestMethod]
+    public void PlainItemRoomsStayWhenBossRoomsCannotFillThePalace()
+    {
+        var props = PoolProps(noDuplicateLayouts: true);
+        props.PalaceItemRoomCounts[5] = 4; // only three item rooms fit Barba
+        var pool = new RoomPool(LoadRooms(), 6, props, RoomPoolSpecDeserializer.FromString("groups_include: [VANILLA]")!);
+        Assert.AreEqual(3, pool.ItemRooms.Count(GuardianDoors.IsGuardianRoom));
+        Assert.IsTrue(pool.ItemRooms.Count > 3);
+    }
+
+    [TestMethod]
     public void TheFallbackBossRoomGetsItsGuardianToo()
     {
         var spec = RoomPoolSpecDeserializer.FromString("groups_include: [V5_0]")!; // has no boss rooms
         for (int palace = 1; palace <= 6; palace++)
         {
-            Assert.IsTrue(GuardianDoors.IsGuardianRoom(new RoomPool(LoadRooms(), palace, PoolProps(), spec).BossRooms.Single()), $"palace {palace}");
+            var pool = new RoomPool(LoadRooms(), palace, PoolProps(), spec);
+            Assert.IsTrue(GuardianDoors.IsGuardianRoom(pool.BossRooms.Single()), $"palace {palace}");
+            Assert.IsTrue(GuardianDoors.IsGuardianRoom(pool.DefaultDownBossRoom), $"palace {palace}, Tower");
         }
     }
 
@@ -213,32 +217,26 @@ public class GuardianOptionTests
         int converted = 0;
         var rooms = LoadRooms();
         foreach (var room in rooms.RoomsInInputOrder.Where(room => room.IsBossRoom))
+        for (int palace = 1; palace <= 6; palace++)
         {
-            if (Convert(rooms, room, 1, false, true) is not { } guardian) { continue; }
+            var palaceBossRoom = rooms.VanillaBossRoom(palace);
+            if (!room.InPoolForPalace(palace)
+                || Convert(rooms, room, palace, false, true) is not { } guardian) { continue; }
             converted++;
             Assert.IsTrue(guardian.HasTag(GuardianDoors.BossTag) && GuardianDoors.IsGuardianRoom(guardian), room.Name);
-            CollectionAssert.AreEqual(room.Enemies, guardian.Enemies, room.Name);
-            var door = new SideviewEditable<PalaceObject>(guardian.SideView).Commands.Single(cmd => cmd.IsLockedDoor());
-            var boss = new EnemiesEditable(guardian.Enemies!).Enemies.Single(enemy => room.Boss.IsBossEnemy(enemy.IdByte));
+            // A generic boss room gets the palace's own boss.
+            var source = room.TargetPalaceNumber == null ? palaceBossRoom : room;
+            Assert.AreEqual(source.Boss, guardian.Boss, room.Name);
+            CollectionAssert.AreEqual(source.Enemies, guardian.Enemies, room.Name);
+            var sv = new SideviewEditable<PalaceObject>(guardian.SideView);
+            var door = sv.Commands.Single(cmd => cmd.IsLockedDoor());
+            var boss = new EnemiesEditable(guardian.Enemies!).Enemies.Single(enemy => source.Boss.IsBossEnemy(enemy.IdByte));
+            if (!guardian.HasLeftExit) { Assert.IsTrue(sv.Find(cmd => cmd.IsElevator())!.AbsX < boss.X, $"{room.Name}: Link must come in before the boss"); }
             Assert.IsTrue(boss.X < door.AbsX, room.Name);
             Assert.AreNotEqual(0, door.Page, $"{room.Name}: page 0 holds the boss defeat bit");
             Assert.AreNotEqual(boss.Page, door.Page, room.Name);
         }
-        Assert.AreEqual(9, converted);
-    }
-
-    [TestMethod]
-    public void OnlyDeadEndsWithOneKeyDoorConvert()
-    {
-        var rooms = LoadRooms();
-        foreach (var room in rooms.RoomsInInputOrder.Where(room => room.HasItem || room.IsBossRoom))
-        {
-            if (Convert(rooms, room, 1, true, true) == null) { continue; }
-            int exits = new[] { room.HasLeftExit, room.HasRightExit, room.HasUpExit, room.HasDownExit }.Count(exit => exit);
-            Assert.AreEqual(1, exits, room.Name);
-            Assert.IsTrue(room.HasLeftExit || room.HasRightExit, room.Name);
-            Assert.AreEqual(1, room.LockedDoors(), room.Name);
-        }
+        Assert.AreEqual(21, converted); // 9 with a side exit, 2 with an elevator, and 2 generic ones in palaces 1 to 5
     }
 
     [TestMethod]
@@ -247,22 +245,12 @@ public class GuardianOptionTests
         var rooms = LoadRooms();
         var itemRoom = Convert(rooms, rooms.GetRoomByName("itemRooms M11")!, 4, true, false)!;
         var bossRoom = Convert(rooms, rooms.GetRoomByName("Vanilla Horsehead Room")!, 1, false, true)!;
-        Room Placed(Room room, int palace, byte map)
-        {
-            var placed = new Room(room) { Enabled = true, FinalPalaceNumber = palace, Map = map };
-            placed.GeneratedEnemies = new GeneratedEnemyData(placed.Enemies!);
-            return placed;
-        }
+        CollectionAssert.AreEqual(new (byte, byte)[] { (3, GuardianDoors.BossRowId), (64 + 7, GuardianDoors.BossRowId) },
+            GuardianDoors.PlacedGuardians([GuardianDoorTests.Placed(itemRoom, 4, 7), GuardianDoorTests.Placed(bossRoom, 1, 3)]));
 
-        var table = GuardianDoors.BuildTable([Placed(itemRoom, 4, 7), Placed(bossRoom, 1, 3)])!;
-
-        Assert.AreEqual(GuardianDoors.BossRowId, table[64 + 7]);
-        Assert.AreEqual(GuardianDoors.BossRowId, table[3]);
-        Assert.AreEqual(2, table.Count(row => row != 0));
-
-        var noBoss = Placed(bossRoom, 1, 3);
+        var noBoss = GuardianDoorTests.Placed(bossRoom, 1, 3);
         noBoss.GeneratedEnemies = new GeneratedEnemyData([0x03, 0x0F, 0x0B]);
-        Assert.Throws<ImpossibleException>(() => GuardianDoors.BuildTable([noBoss]));
+        Assert.Throws<ImpossibleException>(() => GuardianDoors.PlacedGuardians([noBoss]));
     }
 
     [TestMethod]
@@ -273,26 +261,20 @@ public class GuardianOptionTests
     [DataRow(true, true, true)]
     public async Task GeneratedPalacesUseGuardianRoomsWhereTheOptionsAsk(bool fairy, bool items, bool bosses)
     {
-        var vanilla = VanillaRomTestInputs.ReadBaseRom();
         int Bank7(int address) => 0x1C010 + address - 0xC000;
         for (int seed = 1; seed <= 3; seed++)
         {
-            var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug),
-                new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(vanilla)), null!);
             var config = Config(fairy, items, bosses);
             config.Seed = seed.ToString();
-
-            var result = await hyrule.Randomize(vanilla, config, _ => Task.CompletedTask, CancellationToken.None);
-
-            Assert.IsTrue(result.success, $"seed {seed}");
+            var (hyrule, rom) = await VanillaRomTestInputs.Generate(config);
             var placed = hyrule.palaces.Where(palace => palace.Number < 7).SelectMany(palace => palace.AllRooms).ToList();
             var itemRooms = placed.Where(room => room.HasItem).ToList();
             var bossRooms = placed.Where(room => room.IsBossRoom).ToList();
             Assert.AreEqual(6, bossRooms.Count);
-            Assert.AreEqual(items, itemRooms.All(GuardianDoors.IsGuardianRoom), $"item rooms, seed {seed}");
-            Assert.AreEqual(bosses, bossRooms.All(GuardianDoors.IsGuardianRoom), $"boss rooms, seed {seed}");
-            Assert.AreEqual(items, itemRooms.Any(GuardianDoors.IsGuardianRoom), $"item rooms, seed {seed}");
-            Assert.AreEqual(bosses, bossRooms.Any(GuardianDoors.IsGuardianRoom), $"boss rooms, seed {seed}");
+            Assert.AreNotEqual(0, itemRooms.Count);
+            Assert.AreEqual(items ? itemRooms.Count : 0, itemRooms.Count(GuardianDoors.IsGuardianRoom), $"item rooms, seed {seed}");
+            Assert.AreEqual(bosses ? 6 : 0, bossRooms.Count(GuardianDoors.IsGuardianRoom), $"boss rooms, seed {seed}");
+            Assert.AreEqual(bosses ? 6 : 0, bossRooms.Count(room => room.HasTag(GuardianDoors.BossTag)), $"seed {seed}");
             foreach (var palace in hyrule.palaces.Where(palace => items && palace.Number < 7))
             {
                 Assert.IsTrue(palace.ItemRooms.All(room => room.Boss == PalaceBosses[palace.Number - 1]), $"palace {palace.Number}, seed {seed}");
@@ -300,19 +282,18 @@ public class GuardianOptionTests
             }
             // Helmethead and Gooma share an enemy id. With a second Helmethead room, the rom tells them apart by palace.
             bool twoHelmetheads = hyrule.palaces[1].ItemRooms.Any(room => room.Boss == Boss.HELMETHEAD);
-            int helmetCheck = 0x10010 + (result.romdata![0x13AD4] | result.romdata[0x13AD5] << 8) - 0x8000;
-            Assert.AreEqual(twoHelmetheads ? 0x6C : 0x61, result.romdata[helmetCheck + 3], $"seed {seed}"); // eor PalaceNumber or MapNumber
-            if (bosses) { Assert.IsTrue(bossRooms.All(room => room.HasTag(GuardianDoors.BossTag)), $"seed {seed}"); }
+            int helmetCheck = 0x10010 + (rom[0x13AD4] | rom[0x13AD5] << 8) - 0x8000;
+            Assert.AreEqual(twoHelmetheads ? 0x6C : 0x61, rom[helmetCheck + 3], $"seed {seed}"); // eor PalaceNumber or MapNumber
             // The boss hook replaces the call at $DE15 only when a table was added.
-            int callTarget = result.romdata![Bank7(0xDE16)] | result.romdata[Bank7(0xDE17)] << 8;
+            int callTarget = rom[Bank7(0xDE16)] | rom[Bank7(0xDE17)] << 8;
             Assert.AreEqual(items || bosses, callTarget != 0xDE20, $"seed {seed}");
             // The hook that makes locked doors solid to Fairy. Without the option it tests for a guardian door first.
-            bool solid = result.romdata[Bank7(0xDE63)] == 0x4C; // jmp
+            bool solid = rom[Bank7(0xDE63)] == 0x4C; // jmp
             Assert.AreEqual(fairy || items || bosses, solid, $"seed {seed}");
             if (solid)
             {
-                int cadence = Bank7(result.romdata[Bank7(0xDE64)] | result.romdata[Bank7(0xDE65)] << 8);
-                Assert.AreEqual(!fairy, result.romdata[cadence + 6] == 0x2C, $"seed {seed}"); // bit GuardianId
+                int cadence = Bank7(rom[Bank7(0xDE64)] | rom[Bank7(0xDE65)] << 8);
+                Assert.AreEqual(!fairy, rom[cadence + 6] == 0x2C, $"seed {seed}"); // bit GuardianId
             }
         }
     }
@@ -324,9 +305,6 @@ public class GuardianOptionTests
     [DataRow(FluteWarpMode.CLEARED_PALACES)]
     public async Task GuardianDoorsFitIntoTheFullestRom(FluteWarpMode flute)
     {
-        var vanilla = VanillaRomTestInputs.ReadBaseRom();
-        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug),
-            new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(vanilla)), null!);
         var config = Config(false, true, true); // blocking Fairy only at guardian doors takes the most space
         config.MarioMode = true;
         config.RandomizeMusic = true;
@@ -334,9 +312,8 @@ public class GuardianOptionTests
         config.FluteWarpMode = flute;
         config.Seed = "7";
 
-        var result = await hyrule.Randomize(vanilla, config, _ => Task.CompletedTask, CancellationToken.None);
+        var (hyrule, _) = await VanillaRomTestInputs.Generate(config);
 
-        Assert.IsTrue(result.success, flute.ToString());
         Assert.IsTrue(hyrule.palaces.SelectMany(palace => palace.AllRooms).Any(GuardianDoors.IsGuardianRoom));
     }
 
@@ -351,18 +328,14 @@ public class GuardianOptionTests
     [DataRow(PalaceStyle.CHAOS)]
     public async Task EveryPalaceCanHaveTwoBossItemRooms(PalaceStyle style)
     {
-        var vanilla = VanillaRomTestInputs.ReadBaseRom();
-        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug),
-            new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(vanilla)), null!);
         var config = Config(true, true, true, style);
         config.PalaceItemRoomCount = PalaceItemRoomCount.TWO;
         config.NoDuplicateRoomsByEnemies = true;
         config.NoDuplicateRoomsByLayout = true;
         config.Seed = "1";
 
-        var result = await hyrule.Randomize(vanilla, config, _ => Task.CompletedTask, CancellationToken.None);
+        var (hyrule, _) = await VanillaRomTestInputs.Generate(config);
 
-        Assert.IsTrue(result.success, style.ToString());
         foreach (var palace in hyrule.palaces.Where(palace => palace.Number < 7))
         {
             Assert.AreEqual(2, palace.ItemRooms.Count, $"palace {palace.Number}");
@@ -372,31 +345,24 @@ public class GuardianOptionTests
     }
 
     [TestMethod]
-    [DataRow(PalaceStyle.SEQUENTIAL, true)]
-    [DataRow(PalaceStyle.RANDOM_WALK, true)]
-    [DataRow(PalaceStyle.VANILLA_WEIGHTED, true)]
-    [DataRow(PalaceStyle.TOWER, false)] // Tower only takes boss rooms with a down exit
-    [DataRow(PalaceStyle.MIRROR, true)]
-    [DataRow(PalaceStyle.CHAOS, true)]
-    public async Task OtherPalaceStylesGenerateWithBothOptions(PalaceStyle style, bool hasBossGuardians)
+    [DataRow(PalaceStyle.SEQUENTIAL)]
+    [DataRow(PalaceStyle.RANDOM_WALK)]
+    [DataRow(PalaceStyle.VANILLA_WEIGHTED)]
+    [DataRow(PalaceStyle.TOWER)]
+    [DataRow(PalaceStyle.MIRROR)]
+    [DataRow(PalaceStyle.RECONSTRUCTED_LOOPY)]
+    [DataRow(PalaceStyle.CHAOS)]
+    public async Task EveryItemAndBossRoomIsAGuardianRoomInTheOtherPalaceStyles(PalaceStyle style)
     {
-        var vanilla = VanillaRomTestInputs.ReadBaseRom();
-        int itemGuardians = 0, bossGuardians = 0;
-        for (int seed = 1; seed <= 3; seed++)
+        foreach (var (seed, items, bosses) in new[] { (1, true, true), (2, true, true), (3, true, false), (4, false, true) })
         {
-            var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug),
-                new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(vanilla)), null!);
-            var config = Config(true, true, true, style);
+            var config = Config(true, items, bosses, style);
+            config.BossRoomsExitType = seed % 2 == 0 ? BossRoomsExitType.PALACE : BossRoomsExitType.OVERWORLD;
             config.Seed = seed.ToString();
-
-            var result = await hyrule.Randomize(vanilla, config, _ => Task.CompletedTask, CancellationToken.None);
-
-            Assert.IsTrue(result.success, $"{style}, seed {seed}");
-            var guardianRooms = hyrule.palaces.SelectMany(palace => palace.AllRooms).Where(GuardianDoors.IsGuardianRoom).ToList();
-            itemGuardians += guardianRooms.Count(room => room.HasItem);
-            bossGuardians += guardianRooms.Count(room => room.IsBossRoom);
+            var (hyrule, _) = await VanillaRomTestInputs.Generate(config);
+            var plain = hyrule.palaces.Where(palace => palace.Number < 7).SelectMany(palace => palace.AllRooms)
+                .Where(room => (items && room.HasItem || bosses && room.IsBossRoom) && !GuardianDoors.IsGuardianRoom(room));
+            Assert.AreEqual("", string.Join(", ", plain.Select(room => room.Name)), $"seed {seed}");
         }
-        Assert.IsTrue(itemGuardians > 0, $"{style} never used a guardian item room");
-        Assert.AreEqual(hasBossGuardians, bossGuardians > 0, $"{style} boss rooms");
     }
 }
