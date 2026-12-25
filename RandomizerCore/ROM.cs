@@ -2496,9 +2496,12 @@ SelectHorizontalExitSlot:
         a.Assign("HELMETHEAD_ITEM_GUARDIAN", palaces[1].ItemRooms.Any(room => room.Boss == Boss.HELMETHEAD) ? 1 : 0);
         SetBossHpBarDivisors(a, randomizedStats);
         a.Assign("RANDOM_BOSS_ITEM", props.BossItem ? 1 : 0);
-        a.Assign("AGGRESSIVE_TBIRD", props.AggressiveTbird ? 1 : 0);
+        bool gauntlet = props.PalaceStyles[6] == PalaceStyle.GAUNTLET;
+        // The Gauntlet's Thunderbird is always aggressive and spits twice as fast: every 8 frames, not every 16.
+        a.Assign("AGGRESSIVE_TBIRD", props.AggressiveTbird || gauntlet ? 1 : 0);
+        a.Assign("THUNDERBIRD_SPIT_MASK", gauntlet ? 0x07 : 0x0F);
         a.Assign("DARKEN_TBIRD_ROOM", props.DarkenThunderbird ? 1 : 0);
-        a.Assign("GAUNTLET", props.PalaceStyles[6] == PalaceStyle.GAUNTLET ? 1 : 0);
+        a.Assign("GAUNTLET", gauntlet ? 1 : 0);
         a.Assign("HORIZONTAL_BOSS_BARS_GP", props.HorizontalBossBarsGP ? 1 : 0);
         a.Code(Util.ReadResource($"Z2Randomizer.RandomizerCore.Asm.Bosses.s"), "Bosses.s");
     }
@@ -2640,9 +2643,10 @@ SelectHorizontalExitSlot:
         Edit(0x13AED, [0xA5, 0x12, 0x29, 0x7F],
             [.. PlaceRoutine([0xA5, 0x12, 0x38, 0xE9, 0x2B, 0xB0, 0xFC, 0xC9, 0xD5, 0x60]), 0xEA]);
 
-        // Carock shoots at $E8 of his attack timer. He shoots again at $E0.
+        // Carock shoots at $E8 of his attack timer. He shoots again at $E0 and at $D8. Below $D0 he leaves.
+        // cmp #$E8 / beq fire / cmp #$E0 / beq fire / cmp #$D8 / bne done / fire: lda #2 / jmp $AED3 / done: rts
         Edit(0x12EAB, [0xC9, 0xE8, 0xD0, 0x05, 0xA9, 0x02, 0x20, 0xD3, 0xAE],
-            [.. PlaceRoutine([0xC9, 0xE8, 0xF0, 0x04, 0xC9, 0xE0, 0xD0, 0x05, 0xA9, 0x02, 0x4C, 0xD3, 0xAE, 0x60]),
+            [.. PlaceRoutine([0xC9, 0xE8, 0xF0, 0x08, 0xC9, 0xE0, 0xF0, 0x04, 0xC9, 0xD8, 0xD0, 0x05, 0xA9, 0x02, 0x4C, 0xD3, 0xAE, 0x60]),
                0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA]);
 
         // Harder Carock makes a beam fast half the time: "and #1 / beq". The Gauntlet's beams are always fast, so

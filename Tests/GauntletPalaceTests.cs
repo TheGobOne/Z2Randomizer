@@ -111,7 +111,7 @@ public class GauntletPalaceTests
 
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]
-    public async Task GauntletBeamsAreAlwaysFast()
+    public async Task GauntletCarockShootsThreeFastBeams()
     {
         var vanilla = VanillaRomTestInputs.ReadBaseRom();
         vanilla[0x13AD3] = 0x20;
@@ -131,6 +131,11 @@ public class GauntletPalaceTests
         Assert.AreEqual(1, Count(harder, check));
         Assert.AreEqual(0, Count(copy, check));
         Assert.AreEqual(1, Count(copy, fast));
+        // He fires at timers $E8, $E0 and $D8: three beams per attack.
+        int fire = rom.GetShort(0x22EAB + 2, 0x22EAB + 1) - 0x8000 + 0x20010;
+        CollectionAssert.AreEqual(
+            new byte[] { 0xC9, 0xE8, 0xF0, 0x08, 0xC9, 0xE0, 0xF0, 0x04, 0xC9, 0xD8, 0xD0, 0x05, 0xA9, 0x02, 0x4C, 0xD3, 0xAE, 0x60 },
+            rom.GetBytes(fire, 18));
         CollectionAssert.AreEqual(vanilla[0x10010..0x14010], rom.GetBytes(0x10010, 0x4000));
     }
 
@@ -149,7 +154,7 @@ public class GauntletPalaceTests
         rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, await HarderCarockFor(rom));
 
         // The calls and the length of each routine: flying heads' spit, Helmethead's spit, Carock's beams.
-        foreach (var (call, length) in new[] { (0x23D79, 5), (0x23AED, 10), (0x22EAB, 14) })
+        foreach (var (call, length) in new[] { (0x23D79, 5), (0x23AED, 10), (0x22EAB, 18) })
         {
             Assert.AreEqual(0x20, rom.GetByte(call));
             int target = rom.GetShort(call + 2, call + 1);

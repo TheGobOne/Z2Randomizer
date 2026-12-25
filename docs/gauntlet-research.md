@@ -95,7 +95,7 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 | Gooma | Move 2x | `0x130BA`: `08 F8 08` to `10 F0 10` | 858 to 1711 px |
 | Gooma | Mace 2x | `0x1352E` `2F` to `18`, `0x13562` `0F` to `08`, `0x1355E` `20` to `10`, `0x13631` and `0x136AD` `4A` to `EA` | 61 to 117 mace steps |
 | Rebonack, unhorsed | Swords 2x | `0x11DF9` `18` to `0C`, `0x11DD0` `3F` to `1F` | 54 to 100 swords |
-| Carock | Harder Carock, beams 2x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` and six `EA`; `BuffCarock.s` in the copy, with its 50/50 fast beam branch `F0 10` replaced by `EA EA` | Two beams per 49 frames instead of one, all at speed `$30`. Harder Carock: wave shots, random high or low, teleports to the side away from Link |
+| Carock | Harder Carock, beams 3x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` (shots at timer `$E8`, `$E0` and `$D8`) and six `EA`; `BuffCarock.s` in the copy, with its 50/50 fast beam branch `F0 10` replaced by `EA EA` | Three beams per 49 frames instead of one, 8 frames apart, all at speed `$30`. Harder Carock: wave shots, random high or low, teleports to the side away from Link |
 | Barba | Rise, sink and fire 2x | 18 small edits, listed below | Cycle of 361 frames to about 183 |
 | Hub statue | Always the red jar | `$A536` in bank 5: `BD 1B 05` to `A9 00 EA` | Vanilla drops a jar or a Red Fokka by RNG bit 7. Bank 5 holds only the one Great Palace in this ROM |
 
@@ -214,11 +214,14 @@ double-damage table only covers Horsehead and Helmethead's spit. Barba's firebal
 
 - "2x faster" for Rebonack and Carock means they shoot twice as often. The alternative is shots that fly twice as
   fast. In 32 simulated tests of Carock's doubled beam, it skipped Link's shield 6 times when he walked into it.
-- Carock fires two beams each time he appears. The alternative is a cycle that is twice as fast, which also halves
+- Carock fires three beams each time he appears. The alternative is a cycle that is twice as fast, which also halves
   the time he can be hit.
 - Barba's fireballs come twice as often at vanilla speed. Doubling their speed overflows; 1.25x to 1.4x is possible.
 - Gauntlet boss health is always 2x vanilla, even when the boss health option is on.
-- Thunderbird and Dark Link keep the seed's normal behavior and health.
+- Dark Link keeps the seed's normal behavior and health. Thunderbird is always aggressive (as with the Aggressive
+  Thunderbird option) and spits twice as fast: his spit mask in bank 5 at `$A3FA` is `$07`, not `$0F`, so he tries
+  every 8 frames, not every 16. He skips a try when all the shot slots are in use. In the same 224 frames in Mesen, with
+  Link mid-screen, he spat 18 times in 27 tries. The aggressive option gave 14 and his normal first phase gave 7.
 
 ## Work needed
 
@@ -304,7 +307,8 @@ The two sections below are about the older layout, a straight line of rooms. The
   forced by the script. The Thunderbird room (map 2, Dark Link is map 1) shows Thunderbird with his own sprites.
 - Carock fires 33 beams in 2,400 frames at vanilla speed and 66 in the gauntlet, with and without Hard Bosses (which
   adds `BuffCarock.s`). Those counts predate the gauntlet's own Harder Carock. With it, 83 of 83 shots flew at speed
-  `$30`, in pairs 8 frames apart, and 39 of them weaved over 18 pixels, with and without Hard Bosses. Gooma moves 1.97x as far and throws the mace 1.9x as often. Barba moves 2.25x as far and
+  `$30`, in pairs 8 frames apart, and 39 of them weaved over 18 pixels, with and without Hard Bosses. With a third
+  shot, 105 of 105 were fast, in threes 8 frames apart, and 57 weaved. Gooma moves 1.97x as far and throws the mace 1.9x as often. Barba moves 2.25x as far and
   shoots 1.9x as many fireballs. Helmethead shoots 3x as often and the flying heads about 2.1x. Helmethead's speed is
   2x but he covers only 1.4x the ground, because the walk-length edit is shared with Horsehead.
 - Downstabs sent into the hit routine do no damage to Rebonack in either form, and normal stabs still do. Downstabs still

@@ -211,9 +211,10 @@ CheckIfHorseheadReboshark:
 .segment "PRG5"
 CheckThunderbirdHP := $a400
 CheckThunderbirdFrame := $a407
+; THUNDERBIRD_SPIT_MASK is $0f: he spits when the frame counter & mask is 0, every 16 frames. The Gauntlet sets $07.
 .if AGGRESSIVE_TBIRD
 .org $a3fa
-    lda #$0f
+    lda #THUNDERBIRD_SPIT_MASK
     bpl CheckThunderbirdFrame
 FREE_UNTIL CheckThunderbirdFrame
 .endif
