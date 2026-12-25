@@ -261,6 +261,7 @@ public class Hyrule
                 palaceAttempts++;
                 Diag.Retry("palace.retry", palaceAttempts, $"event=begin count={palaces.Count}");
                 freeBanks = new(ROM.FreeRomBanks);
+                if (props.PalaceStyles[6] == PalaceStyle.GAUNTLET) { freeBanks.ExceptWith(ROM.GauntletRomBanks); }
                 var palaceGenerator = new Palaces();
                 palaces = await palaceGenerator.CreatePalaces(r, props, palaceRooms, roomPool, raftIsRequired, ct);
 
@@ -518,6 +519,11 @@ public class Hyrule
             diagnostics.Stage("finalize");
 #endif
             UpdateRom();
+            if (props.PalaceStyles[6] == PalaceStyle.GAUNTLET)
+            {
+                byte helmetheadMap = palaces[6].AllRooms.First(room => GauntletPalaceGenerator.IsGauntletBossRoom(room) && room.Boss == Boss.HELMETHEAD).Map;
+                ROMData.BuildGauntletBossBank(randomizedStats, props.AttackEffectiveness == AttackEffectiveness.OHKO, helmetheadMap);
+            }
 
             byte[] z2Hash;
             if (shareSeedAcrossDifficulty)
@@ -3832,6 +3838,10 @@ FlagHudUpdate:
         }
         rom.FixBigBubbleSplit(engine, randomizedStats);
         rom.ApplyBossPatches(engine, props, randomizedStats, palaces);
+        if (props.PalaceStyles[6] == PalaceStyle.GAUNTLET)
+        {
+            rom.AddGauntlet(engine, palaces[6]);
+        }
         StatTracking(props, engine);
         AddCredits(engine, props);
 

@@ -5,6 +5,10 @@
 .include "z2r.inc"
 .import SwapCHR
 .import IncKeysForCurrentPalace
+.export CheckToOverwriteChrBank
+.if GAUNTLET
+    .import IsGauntletRoom
+.endif
 
 ; Palace 1/2/5
 HORSEHEAD = $20
@@ -135,7 +139,12 @@ HelmetHeadGoomaFix:
 ; Patch the start of the sideview initialization to check if the enemy is loaded in the first screen
 ; This is after switching the CHR banks for the sideview
 .org $C638
+.if GAUNTLET
+    .import LoadGauntletSpriteBanks
+    jmp LoadGauntletSpriteBanks ; continues at CheckToOverwriteChrBank in other rooms
+.else
     jmp CheckToOverwriteChrBank
+.endif
 
 .reloc
 CheckToOverwriteChrBank:
@@ -386,6 +395,12 @@ FixedTbirdExplosionHandler:
     cmp #THUNDERBIRD
     bne @Explosion
 
+.if GAUNTLET
+    ; Carock and the flying heads are type $22 too.
+    jsr IsGauntletRoom
+    bcs @Explosion
+.endif
+
     ; let an in-progress tbird death sequence continue
     lda TbirdDeathFlag
     bmi @Explosion
@@ -421,7 +436,14 @@ DarkenThunderbirdRoomIfLoaded:
 
     lda Enemy5Type
     cmp #$22
+.if GAUNTLET
+    bne @Done
+    jsr IsGauntletRoom             ; Carock and the flying heads are type $22 too
+    bcs @Done
+    jmp DarkenThunderbirdRoom
+.else
     beq DarkenThunderbirdRoom
+.endif
 
     @Done:
         ; Re-run the instruction replaced by the hook.

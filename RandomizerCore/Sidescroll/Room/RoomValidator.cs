@@ -305,7 +305,7 @@ public static class RoomValidator
 
         private void CheckEnemyNames(Room room, RoomEnemyLayout layout)
         {
-            if (!room.IsBossRoom && room.Boss is Boss.CAROCK or Boss.GOOMA or Boss.DARK_LINK or Boss.PALACE_DEFAULT)
+            if (!room.IsBossRoom && !GauntletPalaceGenerator.IsGauntletBossRoom(room) && room.Boss is Boss.CAROCK or Boss.GOOMA or Boss.DARK_LINK or Boss.PALACE_DEFAULT)
             {
                 Error("InvalidEnemyShuffle", $"Room \"{room.Name}\" has {room.Boss} but IsBossRoom is not set.");
                 return;

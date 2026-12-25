@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Z2Randomizer.RandomizerCore.Enemy;
 using Z2Randomizer.RandomizerCore.Overworld;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
+using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Z2Randomizer.RandomizerCore.Sidescroll.Town;
 using static js65.AsmModule;
 
@@ -24,6 +25,8 @@ public class ROM
     public const int RomSize = ChrRomOffset + VanillaRom.ChrSize;
 
     public static readonly IReadOnlyList<int> FreeRomBanks = Enumerable.Range(0x10, 0xc).ToList();
+    /// <summary>The 8 KB banks that hold the Gauntlet's copy of bank 4. SwapPRG needs an even first bank.</summary>
+    public static readonly IReadOnlyList<int> GauntletRomBanks = [0x10, 0x11];
 
     private static readonly Logger logger = LogManager.GetCurrentClassLogger();
 
@@ -2462,8 +2465,179 @@ SelectHorizontalExitSlot:
         a.Assign("RANDOM_BOSS_ITEM", props.BossItem ? 1 : 0);
         a.Assign("AGGRESSIVE_TBIRD", props.AggressiveTbird ? 1 : 0);
         a.Assign("DARKEN_TBIRD_ROOM", props.DarkenThunderbird ? 1 : 0);
+        a.Assign("GAUNTLET", props.PalaceStyles[6] == PalaceStyle.GAUNTLET ? 1 : 0);
         a.Assign("HORIZONTAL_BOSS_BARS_GP", props.HorizontalBossBarsGP ? 1 : 0);
         a.Code(Util.ReadResource($"Z2Randomizer.RandomizerCore.Asm.Bosses.s"), "Bosses.s");
+    }
+
+    /// <summary>Lets the Great Palace run bosses from palaces 1 to 6. See <see cref="BuildGauntletBossBank"/>.</summary>
+    public void AddGauntlet(Assembler asm, Palace greatPalace)
+    {
+        var rooms = greatPalace.AllRooms.Where(GauntletPalaceGenerator.IsGauntletBossRoom).ToList();
+        static string Bytes(IEnumerable<int> values) => string.Join(",", values.Select(value => "$" + value.ToString("X2")));
+        // The first of the two sprite banks of the boss's own palace. A palace's sprite set is 2 * the byte
+        // in the table at $CD2A, and its first bank is 4 * set + 4. Horsehead borrows palace 2's, as in Bosses.s.
+        static int SpriteBank(Boss boss) => boss switch
+        {
+            Boss.HORSEHEAD or Boss.HELMETHEAD => 0x2C,
+            Boss.REBONACK or Boss.BARBA => 0x64,
+            Boss.CAROCK => 0x54,
+            Boss.GOOMA => 0x5C,
+            _ => throw new ImpossibleException($"{boss} is not in the Gauntlet."),
+        };
+        static int EnemyTables(Boss boss) => boss.GetPalaceGroup() == PalaceGrouping.Palace346 ? 0xA9 : 0x94;
+        asm.Module().Code($"""
+            GAUNTLET_PRG_BANK = {GauntletRomBanks[0] / 2}
+            GAUNTLET_ROOM_COUNT = {rooms.Count}
+            GAUNTLET_HORSEHEAD_ROW = {rooms.FindIndex(room => room.Boss == Boss.HORSEHEAD) + 1}
+            GAUNTLET_HELMETHEAD_ROW = {rooms.FindIndex(room => room.Boss == Boss.HELMETHEAD) + 1}
+
+            """ + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Gauntlet.s") + $"""
+
+            .reloc
+            GauntletMaps:
+                .byte {Bytes(rooms.Select(room => (int)room.Map))}
+            .reloc
+            GauntletSpriteBanks:
+                .byte {Bytes(rooms.Select(room => SpriteBank(room.Boss)))}
+            .reloc
+            GauntletEnemyTables:
+                .byte {Bytes([0x94, .. rooms.Select(room => EnemyTables(room.Boss))])}
+
+            """, "gauntlet.s");
+    }
+
+    /// <summary>
+    /// Copies bank 4 to <see cref="GauntletRomBanks"/> and makes the bosses harder in the copy only,
+    /// so palaces 1 to 6 keep their bosses. Call after everything else that writes to bank 4.
+    /// </summary>
+    /// <remarks>docs/gauntlet-research.md explains the edits.</remarks>
+    public void BuildGauntletBossBank(StatRandomizer stats, bool ohko, byte helmetheadMap)
+    {
+        const int bank4 = PrgRomOffs + 4 * 0x4000;
+        int copy = PrgRomOffs + GauntletRomBanks[0] * 0x2000 - bank4; // add to a bank 4 offset to get the copy
+        if (GetBytes(bank4 + copy, 0x4000).Any(b => b != 0)) { throw new ImpossibleException("The Gauntlet's ROM bank is already in use."); }
+        Put(bank4 + copy, GetBytes(bank4, 0x4000));
+
+        void Edit(int offset, byte[] expected, byte[] replacement)
+        {
+            byte[] current = GetBytes(offset + copy, expected.Length);
+            if (!current.SequenceEqual(expected))
+            {
+                throw new ImpossibleException($"Gauntlet edit at {offset:X} found {Convert.ToHexString(current)}, not {Convert.ToHexString(expected)}.");
+            }
+            Put(offset + copy, replacement);
+        }
+
+        // Floor and wall checks use the mapped bank's tile limits. These are the Great Palace's.
+        Edit(0x103E9, [0x4B, 0x85, 0xD1], [0x4C, 0x88, 0xC5]);
+
+        // Don't request boss music. Song $08 is the credits theme in the Great Palace, so the palace theme
+        // keeps playing, as it does for Thunderbird.
+        Edit(0x1322C, [0xA9, 0x08, 0x85, 0xEB], [0xEA, 0xEA, 0xEA, 0xEA]);
+        Edit(0x13EA5, [0xA9, 0x08, 0x85, 0xEB], [0xEA, 0xEA, 0xEA, 0xEA]);
+
+        // Horsehead. With only the speed doubled he steps twice as far, ends up out of reach and swings
+        // less often than before. These five edits together measured 2.2x the movement and 2.1x the swings.
+        Edit(0x13A64, [0x08, 0xF8, 0x08], [0x10, 0xF0, 0x10]); // walking speed
+        Edit(0x13C36, [0x0F], [0x07]);                         // frames per swing step
+        Edit(0x13BD0, [0x09, 0x10], [0x09, 0x08]);             // walk length
+        Edit(0x13BF0, [0x29, 0x07], [0x29, 0x03]);             // decide to swing
+        Edit(0x13C10, [0x29, 0x07], [0x29, 0x03]);             // decide to step back or forward
+        Edit(0x11DF9, [0x18], [0x0C]);                         // unhorsed Rebonack: throw swords 2x as often
+        Edit(0x11DD0, [0x3F], [0x1F]);
+
+        // Helmethead walks with Horsehead's table above. His spit comes twice as often.
+        Edit(0x13AF0, [0x7F], [0x3F]);
+        // Helmethead and Gooma are both enemy $21. A routine tells them apart by the room's map number.
+        int mapCall = 0x13AD3 + copy;
+        if (GetByte(mapCall) != 0x20) { throw new ImpossibleException("The Gauntlet found no call to the Helmethead check."); }
+        int mapCheck = GetShort(mapCall + 2, mapCall + 1) - 0x8000 + bank4 + copy;
+        if (GetByte(mapCheck) != 0xA9 || !GetBytes(mapCheck + 2, 4).SequenceEqual<byte>([0x4D, 0x61, 0x05, 0x60]))
+        {
+            throw new ImpossibleException("The Gauntlet found an unexpected Helmethead check.");
+        }
+        Put(mapCheck + 1, helmetheadMap);
+        // Other patches use the free bytes of bank 4 in order, so the two routines below go wherever the copy still has some.
+        (int Start, int End)[] freeRanges =
+        [
+            (0x83DC, 0x8470), (0x84F0, 0x8500), (0x8508, 0x850C), (0x870E, 0x871B), (0x8817, 0x88A0), (0x8EC3, 0x9400),
+            (0x9EE0, 0xA000), (0xA3FB, 0xA440), (0xA539, 0xA640), (0xA765, 0xA900), (0xBEFD, 0xBF00), (0xBF60, 0xC000),
+        ];
+        byte[] PlaceRoutine(byte[] code)
+        {
+            foreach (var (start, end) in freeRanges.Reverse())
+            {
+                for (int address = end - code.Length; address >= start; address--)
+                {
+                    int offset = address - 0x8000 + bank4;
+                    if (GetBytes(offset + copy, code.Length).All(b => b == 0xFF))
+                    {
+                        Put(offset + copy, code);
+                        return [0x20, (byte)address, (byte)(address >> 8)]; // jsr address
+                    }
+                }
+            }
+            throw new ImpossibleException("The Gauntlet found no unused bytes in the boss bank.");
+        }
+
+        // The flying heads spit every 64 frames, not every 128.
+        Edit(0x13D79, [0xBD, 0x01, 0x04], PlaceRoutine([0xBD, 0x01, 0x04, 0x0A, 0x60])); // lda $0401,x / asl a / rts
+
+        // Carock shoots at $E8 of his attack timer. He shoots again at $E0.
+        Edit(0x12EAB, [0xC9, 0xE8, 0xD0, 0x05, 0xA9, 0x02, 0x20, 0xD3, 0xAE],
+            [.. PlaceRoutine([0xC9, 0xE8, 0xF0, 0x04, 0xC9, 0xE0, 0xD0, 0x05, 0xA9, 0x02, 0x4C, 0xD3, 0xAE, 0x60]),
+               0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA]);
+
+        // Gooma walks twice as fast and throws his mace twice as often.
+        Edit(0x130BA, [0x08, 0xF8, 0x08], [0x10, 0xF0, 0x10]);
+        Edit(0x1352E, [0x2F], [0x18]);
+        Edit(0x13562, [0x0F], [0x08]);
+        Edit(0x1355E, [0x20], [0x10]);
+        Edit(0x13631, [0x4A], [0xEA]);
+        Edit(0x136AD, [0x4A], [0xEA]);
+
+        // Barba moves up and down twice as fast, so each phase lasts half as long and he shoots every frame it allows.
+        Edit(0x1316A, [0xD6, 0x2A, 0xD6, 0x2A, 0xD6, 0x2A], [0xE9, 0x06, 0x95, 0x2A, 0xEA, 0xEA]); // rise 6, not 3
+        Edit(0x131DE, [0xF6, 0x2A, 0xF6, 0x2A], [0x69, 0x04, 0x95, 0x2A]);                         // sink 4, not 2
+        Edit(0x13172, [0xA0], [0x50]);
+        Edit(0x131E9, [0x60], [0x30]);
+        Edit(0x13181, [0xD0, 0x0D], [0xEA, 0xEA]);
+        Edit(0x13189, [0x20], [0x10]);
+        foreach (int offset in new[] { 0x13194, 0x13196, 0x1319D, 0x132C2, 0x132C4, 0x132CA, 0x13337, 0x13339, 0x1333F })
+        {
+            Edit(offset, [0x30], [0x18]);
+        }
+        Edit(0x131A3, [0x90, 0x29], [0xEA, 0xEA]);
+        Edit(0x132CB, [0x4A], [0xEA]);
+        Edit(0x13340, [0x4A], [0xEA]);
+
+        // One-hit-KO mode picks boss health so that Rebonack still falls off his horse first.
+        if (ohko) { return; }
+
+        // The boss bar shows up to twice the vanilla health. The table index is the one in RomMap.bossHpAddresses.
+        SetHealth(0, 2 * 32);                                       // Horsehead
+        SetHealth(1, 2 * 48);                                       // Helmethead
+        SetHealth(2, stats.AvoidRebonackHorseKillBug(2 * 72));      // Rebonack
+        SetHealth(3, 2 * 48);                                       // unhorsed Rebonack
+        SetHealth(4, 2 * 16);                                       // Carock
+        SetHealth(5, 255);                                          // Gooma, 2 * 144 does not fit in a byte
+        SetHealth(6, 255);                                          // Barba, 2 * 192 does not fit either
+
+        void SetHealth(int bossIndex, byte health)
+        {
+            Put(RomMap.bossHpAddresses[bossIndex] + copy, health);
+            // Bosses.s: $9c4a is lda Bank4BossHpDivisorLo,y. The low byte is the part left over by the whole divisor.
+            int divisorLow = GetShort(0x11C5C, 0x11C5B) - 0x8000 + bank4 + bossIndex;
+            int divisor = VanillaBossHealth(bossIndex) / 8;
+            Put(divisorLow + copy, (byte)(health % divisor * (256 / divisor)));
+        }
+
+        static int VanillaBossHealth(int bossIndex) => bossIndex switch
+        {
+            0 => 32, 1 => 48, 2 => 72, 3 => 48, 4 => 16, 5 => 144, 6 => 192,
+            _ => throw new ArgumentOutOfRangeException(nameof(bossIndex)),
+        };
     }
 
     public void AdjustGpProjectileDamage()

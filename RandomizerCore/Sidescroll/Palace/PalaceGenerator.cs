@@ -98,6 +98,7 @@ public abstract class PalaceGenerator
             case PalaceStyle.RANDOM_WALK: // not implemented
             case PalaceStyle.VANILLA_WEIGHTED: // based on Random Walk
             case PalaceStyle.MIRROR: // based on Random Walk
+            case PalaceStyle.GAUNTLET: // the boss rooms share a layout
                 return;
         }
         if (!AllowDuplicatePrevention(props, palace.Number)) { return; }

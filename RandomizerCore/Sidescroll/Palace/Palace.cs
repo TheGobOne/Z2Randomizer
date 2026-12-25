@@ -1199,7 +1199,12 @@ public class Palace(int number, bool palaceItemsAreShufflable)
         {
             foreach (Room room in primaryRooms)
             {
-                if (room.UsesComplexEnemyShuffle(props.ShufflePalaceEnemies))
+                if (GauntletPalaceGenerator.IsGauntletBossRoom(room))
+                {
+                    // The Great Palace shuffler would read these boss IDs as Great Palace enemies.
+                    room.GeneratedEnemies = new GeneratedEnemyData(room.Enemies!);
+                }
+                else if (room.UsesComplexEnemyShuffle(props.ShufflePalaceEnemies))
                 {
                     room.GeneratedEnemies = ShuffleEnemyLayout(room);
                 }
@@ -1228,7 +1233,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
             foreach (Room room in primaryRooms)
             {
                 var layout = room.GeneratedEnemies!;
-                bool canReroll = layout.UsesComplexShuffle || props.ShufflePalaceEnemies;
+                bool canReroll = (layout.UsesComplexShuffle || props.ShufflePalaceEnemies) && !GauntletPalaceGenerator.IsGauntletBossRoom(room);
                 if (!canReroll) { continue; }
 
                 for (int attempts = 0; layout.Bytes.Length > 1; attempts++)

@@ -1,0 +1,188 @@
+; Gauntlet Great Palace: rooms with a boss from palaces 1 to 6.
+;
+; Those bosses live in bank 4, and the Great Palace uses bank 5. ROM.BuildGauntletBossBank
+; puts a harder copy of bank 4 in GAUNTLET_PRG_BANK. While a gauntlet boss room spawns and
+; runs its enemies, that copy is mapped. All other code still sees bank 5.
+;
+; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW and GAUNTLET_HELMETHEAD_ROW,
+; and appends three lists. Row 1 is the first gauntlet boss room, row 0 is any other room:
+; GauntletMaps: the room's map number (starts at row 1)
+; GauntletSpriteBanks: the first of the boss's two 1 KB sprite banks (starts at row 1)
+; GauntletEnemyTables: high byte of the room's enemy tables (starts at row 0)
+
+.include "z2r.inc"
+.import SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank
+.export LoadGauntletSpriteBanks
+.export IsGauntletRoom
+
+SpawnEnemy := $d625
+RunEnemies := $d5a7
+LifeDamageTable := $e2ae
+ENEMY_TABLES = $6d00
+ENEMY_TABLES_SIZE = $2a1
+
+.segment "PRG7"
+
+; Y = the room's row, with Z set for row 0. Keeps X.
+.reloc
+FindGauntletRow:
+    ldy #0
+    lda WorldNumber
+    cmp #5
+    bne @Done
+    ldy #GAUNTLET_ROOM_COUNT
+@Find:
+    lda GauntletMaps - 1,y
+    cmp MapNumber
+    beq @Done
+    dey
+    bne @Find
+@Done:
+    tya
+    rts
+
+; Carry set in a gauntlet boss room. Keeps A, X and Y.
+; Bosses.s uses this where enemy type $22 means Thunderbird, because Carock and the flying heads are $22 too.
+.reloc
+IsGauntletRoom:
+    pha
+    tya
+    pha
+    jsr FindGauntletRow
+    cmp #1
+    pla
+    tay
+    pla
+    rts
+
+; Keeps X.
+.reloc
+SwapToEnemyPRG:
+    jsr FindGauntletRow
+    beq @Normal
+    lda #GAUNTLET_PRG_BANK
+    jmp SwapPRG
+@Normal:
+    jmp SwapToSavedPRG
+
+; Run the enemies. The caller maps bank 0 afterwards.
+.org $d504
+    jsr RunEnemiesFromTheirBank
+.reloc
+RunEnemiesFromTheirBank:
+    jsr SwapToEnemyPRG
+    jmp RunEnemies
+
+; Spawn the enemies on the first screen while the room is drawn. Their init code runs here.
+.org $d132
+    jsr SpawnEnemyFromItsBank
+.reloc
+SpawnEnemyFromItsBank:
+    jsr SwapToEnemyPRG
+    jsr SpawnEnemy
+    jmp SwapToSavedPRG
+
+; Vanilla loads the enemy tables once, when Link enters the palace. Load them for each room.
+.org $c53a
+    jsr LoadRoomEnemyTables
+.reloc
+LoadRoomEnemyTables:
+    lda WorldNumber
+    cmp #5
+    bne @Done
+    jsr SwapToEnemyPRG
+    jsr FindGauntletRow
+    lda GauntletEnemyTables,y
+    sta zp_01
+    lda #>ENEMY_TABLES
+    sta zp_03
+    ldy #0
+    sty zp_00
+    sty zp_02
+    ldx #>ENEMY_TABLES_SIZE
+@Page:
+    lda (zp_00),y
+    sta (zp_02),y
+    iny
+    bne @Page
+    inc zp_01
+    inc zp_03
+    dex
+    bne @Page
+@Rest:
+    lda (zp_00),y
+    sta (zp_02),y
+    iny
+    cpy #<ENEMY_TABLES_SIZE
+    bne @Rest
+    jsr SwapToSavedPRG
+@Done:
+    lda $075a           ; the instruction replaced by the hook
+    rts
+
+; Bosses.s jumps here right after the room's sprite banks are set.
+.reloc
+LoadGauntletSpriteBanks:
+    jsr FindGauntletRow
+    beq @Normal
+    ldx GauntletSpriteBanks - 1,y
+    stx SpChrBank4Reg
+    inx
+    stx SpChrBank5Reg
+    ; An MMC5 quirk: a background bank has to be written after the sprite banks.
+    lda CurrentCHRBank
+    asl
+    asl
+    adc #4              ; carry is clear
+    sta BgChrBank0Reg
+@Normal:
+    jmp CheckToOverwriteChrBank
+
+; Vanilla picks the dying boss's sparks by palace, not by bank. In the wrong bank this jump
+; lands in the middle of unrelated code and can freeze the game.
+SparksPRG4 := $9a46
+SparksPRG5 := $9764
+.org $dd2e
+    jmp SparksInGreatPalace
+.reloc
+SparksInGreatPalace:
+    jsr FindGauntletRow
+    bne @Gauntlet
+    jmp SparksPRG5
+@Gauntlet:
+    jmp SparksPRG4
+
+; Horsehead does double damage. In Helmethead's room, so do projectiles (his spit and the flying heads').
+.org $e326
+    jsr LoadDamage
+.reloc
+LoadDamage:
+    lda LifeDamageTable,y
+    pha
+    jsr FindGauntletRow
+    cmp #GAUNTLET_HORSEHEAD_ROW
+    beq @Double
+    cmp #GAUNTLET_HELMETHEAD_ROW
+    bne @Normal
+    lda $0c             ; bit 7 is set for a projectile, see ProjectileDamage
+    bpl @Normal
+@Double:
+    pla
+    asl
+    bcc @Done
+    lda #$ff
+@Done:
+    rts
+@Normal:
+    pla
+    rts
+
+; The damage routine at $e30d is shared by contact and projectile hits. It keeps the damage class in $0c
+; until LoadDamage runs, and shifts it left three times to find the table row, which drops bit 7.
+; So a projectile can mark itself there.
+.org $e461
+    jsr ProjectileDamage
+.reloc
+ProjectileDamage:
+    ora #$80
+    jmp $e30d

@@ -94,6 +94,7 @@ public class Palaces
                 PalaceStyle.RECONSTRUCTED => new ReconstructedPalaceGenerator(ct),
                 PalaceStyle.RECONSTRUCTED_LOOPY => new ReconstructedLoopyPalaceGenerator(ct),
                 PalaceStyle.CHAOS => new ChaosPalaceGenerator(),
+                PalaceStyle.GAUNTLET => new GauntletPalaceGenerator(palaceRooms.BundledRooms),
                 _ => throw new Exception("Unrecognized palace style while generating palaces")
             };
 
@@ -204,6 +205,15 @@ public class Palaces
                 palaces[6].TbirdRoom?.SetEffectiveRequirements(
                     palaces[6].TbirdRoom!.GetEffectiveRequirements(true).WithHardRequirement(RequirementType.HAMMER), true);
             }
+        }
+
+        // The Gauntlet's Carock and Gooma need what palace 4's and 5's bosses need.
+        foreach (Room room in palaces[6].AllRooms.Where(GauntletPalaceGenerator.IsGauntletBossRoom))
+        {
+            Room? source = room.Boss switch { Boss.CAROCK => palaces[3].BossRoom, Boss.GOOMA => palaces[4].BossRoom, _ => null };
+            if (source == null) { continue; }
+            room.SetEffectiveRequirements(source.GetEffectiveRequirements(false), false);
+            room.SetEffectiveRequirements(source.GetEffectiveRequirements(true), true);
         }
 
         foreach (Room room in palaces.SelectMany(i => i.ItemRooms).Where(i => i.Collectable == null))

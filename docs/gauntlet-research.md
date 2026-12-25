@@ -1,0 +1,254 @@
+# Gauntlet Great Palace: research note
+
+Goal: a Great Palace style with Horsehead, Helmethead, Rebonack, Carock, Gooma and Barba, all harder,
+followed by Thunderbird and Dark Link. The harder bosses must appear only in the gauntlet.
+
+Result: it works in the Great Palace. Mapping a private bank copy, only in gauntlet boss rooms, solves both the
+cross-bank problem and the gauntlet-only rule.
+
+Status: all six bosses are built and were fought in Mesen. "Simulated" means the vanilla ROM's own code was run in a 6502 simulator (py65) with the boss and Link held at a
+fixed distance.
+
+## Design
+
+1. When the ROM is built, copy bank 4 into a free 16 KB bank. Bank 4 holds all six bosses. Copy it after the normal
+   patches are applied, so the copy includes the fixes in `Bosses.s`.
+2. Edit the bosses in the copy only. Palaces 1 to 6 keep using the original bank 4.
+3. In gauntlet boss rooms, map the copy while enemies run. Enemy code runs from two places: the enemy loop
+   (`$D504 jsr $D5A7`) and the room-drawing code that spawns enemies (`$D132 jsr $D625`), which runs their init code.
+   Leave `CurrentPrgBank` (`$0769`) alone, because other code reads it to find the palace's own bank.
+4. When any Great Palace room loads, copy its enemy tables to RAM. Vanilla copies `$2A1` bytes from `$9400`
+   (palaces 1, 2, 5 and the Great Palace) or `$A900` (palaces 3, 4, 6) to `$6D00` once per palace entry.
+   Loading the boss's own table lets Horsehead and Rebonack both stay enemy `$20`.
+5. Bank 7 code that asks "is this the Great Palace?" and then jumps into the palace bank needs a hook. `$DD2E` was one:
+   the dying boss's sparks are at `$9764` in bank 5 and `$9A46` in bank 4. Without the hook, Rebonack's death froze the game.
+
+6. Song numbers mean different songs in the Great Palace. The bosses request `$08`, which is the boss theme in palaces 1
+   to 6 and the credits theme here. The copy skips the request (`0x1322C` and `0x13EA5`: `A9 08 85 EB` to four `EA`), so
+   the palace theme keeps playing, as it does for Thunderbird. The normal boss theme is not in the Great Palace's song
+   table, and all eight song slots are taken.
+
+Enemy IDs also clash outside the tables. `FixedTbirdExplosionHandler` and `DarkenThunderbirdRoomIfLoaded` in
+`Bosses.s` treat any enemy `$22` in the Great Palace as Thunderbird. Carock and the flying heads are also `$22`, so both
+return early when `IsGauntletRoom` (in `Gauntlet.s`) says the room is a gauntlet boss room.
+
+Thunderbird and Dark Link keep using bank 5, so they need no port.
+
+Constraints:
+
+- Always switch through `SwapPRG`. It updates the bank shadows that the audio interrupt restores from.
+- `SwapPRG` maps 8 KB banks 2N and 2N+1, so the copy needs an even-aligned pair such as `$10` and `$11`. Reserve it
+  before custom music takes from the pool of 12.
+- Do not patch an address that another `.s` file also patches. The winner is not always the later file.
+
+Evidence:
+
+- With bank 4 mapped and the world number set to 5 (Great Palace), all eight boss forms ran 700 frames with RAM
+  identical to their home palace (simulated, one setup per boss).
+- No boss form called a bank switch inside the enemy loop while attacking, taking damage, dying or dropping an item
+  (simulated, vanilla code).
+
+## Boss edits
+
+These bytes change in the private copy. ROM offsets are for the original bank 4, header included.
+
+| Boss | Request | Edit | Simulated result |
+|---|---|---|---|
+| Horsehead, Helmethead | Move 2x | `0x13A64`: `08 F8 08` to `10 F0 10` | 1023 to 2046 px, 357 to 713 px |
+| Horsehead | Swing 2x | `0x13C36`: `0F` to `07`, `0x13BD1`: `10` to `08`, `0x13BF1` and `0x13C11`: `07` to `03` | See below |
+| Helmethead | Spit 2x | `0x13AF0`: `7F` to `3F` | 16 to 32 spits |
+| Flying heads | Spit 2x | `0x13D79`: `BD 01 04` to `jsr HeadSpit` | A chance to spit every 64 frames instead of 128 |
+| Gooma | Move 2x | `0x130BA`: `08 F8 08` to `10 F0 10` | 858 to 1711 px |
+| Gooma | Mace 2x | `0x1352E` `2F` to `18`, `0x13562` `0F` to `08`, `0x1355E` `20` to `10`, `0x13631` and `0x136AD` `4A` to `EA` | 61 to 117 mace steps |
+| Rebonack, unhorsed | Swords 2x | `0x11DF9` `18` to `0C`, `0x11DD0` `3F` to `1F` | 54 to 100 swords |
+| Carock | Beams 2x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` and six `EA` | Two beams per 49 frames instead of one |
+| Barba | Rise, sink and fire 2x | 18 small edits, listed below | Cycle of 361 frames to about 183 |
+
+All edits except `HeadSpit` and `CarockFire` were applied together in one image. The flying-head, Carock and Barba
+cycle results were measured separately.
+
+Horsehead needs the three timer edits. In Mesen, with only the speed and `0x13C36` changed, he stepped out of his own
+reach and swung 0.74x as often. With all of them he moved 2.2x as far and swung 2.1x as often (5 runs of 4,000 frames).
+Helmethead uses the same walking code. His speed doubles (8 to 16) but he covers only 1.4x the distance
+(681 to 954 px in about 3,100 frames), because the shared walk-length edit makes each walk shorter.
+
+`HeadSpit` and `CarockFire` go into the copy's first run of unused (`$FF`) bytes, found by scanning the bank's
+free ranges (the `FREE "PRG4"` lines in `Init.s`) from the top. Fixed addresses (`$BF60`, `$BFE0`) failed with Hard
+Bosses plus Mario mode or guardian doors, because Harder Carock and the guardian code fill the end of the bank.
+
+```
+HeadSpit:                CarockFire:
+    lda $0401,x              cmp #$E8
+    asl a                    beq @Fire
+    rts                      cmp #$E0
+                             beq @Fire
+                             rts
+                         @Fire:
+                             lda #$02
+                             jmp $AED3
+```
+
+Barba edits: `0x1316A` `D6 2A D6 2A D6 2A` to `E9 06 95 2A EA EA`; `0x131DE` `F6 2A F6 2A` to `69 04 95 2A`;
+`0x13172` `A0` to `50`; `0x131E9` `60` to `30`; `0x13181` `D0 0D` to `EA EA`; `0x13189` `20` to `10`;
+`0x13194`, `0x13196`, `0x1319D`, `0x132C2`, `0x132C4`, `0x132CA`, `0x13337`, `0x13339`, `0x1333F` `30` to `18`;
+`0x131A3` `90 29` to `EA EA`; `0x132CB`, `0x13340` `4A` to `EA`.
+
+What the player will notice:
+
+- Rebonack throws swords only after he loses his horse. The mounted form has no projectile, so it does not change.
+- Gooma's mace is a melee swing. Its hitbox follows the sprite, so the two `4A` to `EA` drawing edits are required.
+- Barba stays up for half as long, so there is half the time to hit him on each surfacing.
+- Horsehead's swing, Gooma's mace and Rebonack's swords come out at 1.8x to 1.9x, because the waits between attacks
+  are partly random or on a separate timer.
+
+## Double damage
+
+Damage is looked up at `$E326` (ROM `0x1E336`, `B9 AE E2`). A hook there doubles the value and caps it at 255. A
+second hook at `$E461` (ROM `0x1E471`, `20 0D E3`) marks projectile hits, so spit can double without doubling
+Helmethead's body contact. The final value is doubled, so this also works with randomized damage tables.
+
+`Flags` and `Active` are two RAM bytes, not yet chosen. Set both on room load: `$80` for Horsehead (all contact),
+`$40` for Helmethead (projectiles only), `$00` for every other room.
+
+```
+DamageLookup:            ProjectileDamage:
+    lda $E2AE,y              pha
+    bit Active               lda Flags
+    bpl @Done                asl a
+    asl a                    sta Active
+    bcc @Done                pla
+    lda #$FF                 jsr $E30D
+@Done:                       php
+    rts                      lda Flags
+                             sta Active
+                             plp
+                             rts
+```
+
+Simulated at Life levels 1, 4 and 8: Horsehead 48/32/12 became 96/64/24, both kinds of spit doubled exactly, and
+Helmethead's body contact did not change. Horsehead's body and mace share one damage value, so both double.
+
+## Full health and overhealth
+
+The boss bar has 8 segments, and vanilla health fills it. The overhealth code recolors those same 8 segments, so
+double health is the most the bar can show.
+
+| Boss | Vanilla | Gauntlet | Overhealth segments |
+|---|---|---|---|
+| Horsehead | 32 | 64 | 8 |
+| Helmethead | 48 | 96 | 8 |
+| Rebonack, mounted | 72 | 144 | 8 |
+| Rebonack, unhorsed | 48 | 96 | 8 |
+| Carock | 16 | 32 | 8 |
+| Gooma | 144 | 255 (limit) | about 6 |
+| Barba | 192 | 255 (limit) | about 2 |
+
+Health is one byte, so 255 is the limit. Rebonack's value must also pass `FixRebonackHorseKillBug`.
+
+Measured in Mesen over about 3,100 frames, vanilla speeds against gauntlet speeds:
+
+| Boss | What | Vanilla | Gauntlet |
+|---|---|---|---|
+| Helmethead | His own shots | 23 | 47 |
+| Flying heads | Shots per head-frame | 7 in 998 | 35 in 2,331 (2.1x) |
+| Carock | Beams | 61 | 122 |
+| Gooma | Movement | 1,029 | 2,025 |
+| Gooma | Mace throws (2,400 frames) | 15 | 28 |
+| Barba | Movement | 567 | 1,278 |
+| Barba | Fireballs | 48 | 90 |
+
+Damage at Life 1: Horsehead contact 48 to 96. Helmethead's spit is 192 against 96 for the same class in Carock's room,
+and his body contact stays 48. Carock and Rebonack hits are 96. Gooma's hit is 224 and is not doubled, because the
+double-damage table only covers Horsehead and Helmethead's spit. Barba's fireball hits for 224 and is not doubled.
+
+## Choices this note makes
+
+- "2x faster" for Rebonack and Carock means they shoot twice as often. The alternative is shots that fly twice as
+  fast. In 32 simulated tests of Carock's doubled beam, it skipped Link's shield 6 times when he walked into it.
+- Carock fires two beams each time he appears. The alternative is a cycle that is twice as fast, which also halves
+  the time he can be hit.
+- Barba's fireballs come twice as often at vanilla speed. Doubling their speed overflows; 1.25x to 1.4x is possible.
+- Gauntlet boss health is always 2x vanilla, even when the boss health option is on.
+- Thunderbird and Dark Link keep the seed's normal behavior and health.
+
+## Work needed
+
+Assembly:
+
+- The bank switch, the per-room table load, the two damage hooks, `HeadSpit` and `CarockFire`.
+- Helmethead and Gooma share enemy `$21`. `Bosses.s` tells them apart with `MapNumber == HelmetRoom`, which is
+  palace 2's room. The copy needs the gauntlet's Helmethead room number.
+- Boss sprites. `OverwriteSpriteCHRBank` handles only Horsehead and Rebonack, and only in worlds 3 and 4.
+- Floor and wall checks use the mapped bank's tile limits. The copy needs the Great Palace values at `$83D9`:
+  `4B 85 D1` to `4C 88 C5`. Done.
+
+C#, small edits in about ten files plus one new generator:
+
+- `PalaceStyle.GAUNTLET`, added at the end of the enum so existing flag strings still parse. Exclude it from normal
+  palaces. `DefaultWeight(0)` keeps it out of Random.
+- A generator for a fixed chain: entrance, six boss rooms, Thunderbird, Dark Link, with a fixed palace length.
+- Six boss rooms built from Great Palace tiles. Barba needs openings at X `$18`, `$6B` and `$B8`. Rebonack's room
+  must leave enemy slot 3 free.
+- `Palace.RandomizeEnemies` must skip gauntlet rooms, or it would read boss IDs as Great Palace enemies.
+- `Room.IsMiniBossCompatibleWithPalace` rejects these bosses in palace 7, and throws for Carock and Gooma.
+- Carock needs the Reflect requirement. That rule is currently attached to palace 4 only.
+- The bank 4 copy step, the reserved bank pair, and tests.
+
+`PalaceRoomRomWriter` and `Palace.AssignMapNumbers` should need no changes. The rooms stay in the Great Palace group,
+and enemy bytes are written as they are.
+
+## Boss rooms
+
+Helmethead, Carock and Gooma use the Horsehead room's sideview (`0E600E08E100D00860016F02D10E`, shared through
+`duplicate_group: Gauntlet Horsehead`). Barba has its own sideview: the vanilla room up to the locked door, Great
+Palace curtains and three lava pits. None of the six rooms sets `is_boss_room`, because a palace may have only one.
+`Room.IsMiniBossCompatibleWithPalace` allows Gooma and Carock when the room's target palace is 7 and the palace is 7.
+`Palaces.cs` copies palace 4's boss requirements to the Carock room (Reflect) and palace 5's to the Gooma room.
+
+Sprite banks: Horsehead and Helmethead 0x2C, Rebonack and Barba 0x64, Carock 0x54, Gooma 0x5C. Helmethead and Gooma
+share enemy `$21`; `HelmetHeadGoomaFix` in `Bosses.s` tells them apart by map number. The copy reads the target out of
+the `jsr` in its own bank and patches the map number to the gauntlet's Helmethead room.
+
+## Checked in Mesen (Horsehead and Rebonack)
+
+- The route entrance, elevator, connector, Horsehead, Rebonack, Thunderbird. Thunderbird and Dark Link appear normally.
+- Both bosses die, drop a key or item, unlock the screen when it is picked up, and let Link leave to the right.
+- The copy was mapped in every enemy loop run in a gauntlet room. The next room gets the normal table back.
+- Music from the front door on: palace theme through both fights, silence when a boss dies, palace theme again after each key.
+- Damage per Horsehead hit at Life 1: 48 to 96. Health doubles, and the bar shows it as overhealth.
+- Rebonack throws 1.8x as many swords (111 to 200 throws in 4,000 frames).
+- The same fights with: boss item drops, harder bosses, horizontal Great Palace bars, random boss health, one-hit KO,
+  no Thunderbird, exit to palace, guardian doors, vanilla rooms, other palace styles, and three more seeds.
+
+## Checked in Mesen (all six bosses)
+
+- Spawn health: Horsehead `$40`, Helmethead `$60`, Rebonack `$90` mounted and `$60` on foot, Carock `$20`, Gooma and
+  Barba `$FF` (the cap). With one-hit KO the doubling is skipped on purpose: `$20`, `$30`, `$E3` and `$30`, `$10`,
+  `$90`, `$C0`.
+- Horsehead, Helmethead, Gooma and Barba die, drop the key and unlock the screen in the test script. Rebonack does so
+  in the older script. Carock takes damage only from a reflected beam, so his kill was tested with Reflect and his
+  health at 1. Carock's key was collected on the plain gauntlet, with guardian doors, with one-hit KO, and with Hard
+  Bosses plus guardian doors (a crouching test Link missed the key there, a standing one took it).
+- Barba's key lands on the edge of a brick platform. One run picked it up with a hover trick in the script. Link dies
+  if he falls into the lava.
+- Room changes seen: 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9. Barba to Thunderbird was seen with the screen unlock
+  forced by the script. The Thunderbird room (map 2, Dark Link is map 1) shows Thunderbird with his own sprites.
+- Carock fires 33 beams in 2,400 frames at vanilla speed and 66 in the gauntlet, with and without Hard Bosses (which
+  adds `BuffCarock.s`). Gooma moves 1.97x as far and throws the mace 1.9x as often. Barba moves 2.25x as far and
+  shoots 1.9x as many fireballs. Helmethead shoots 2x as often and the flying heads about 2.1x. Helmethead's speed is
+  2x but he covers only 1.4x the ground, because the walk-length edit is shared with Horsehead.
+- The flying heads die without freezing the game, so the `$22` guard in `FixedTbirdExplosionHandler` works.
+- Option sets that generated and booted: boss item drops, Hard Bosses, wide boss health, one-hit KO, no Thunderbird,
+  exit to palace, guardian doors, vanilla rooms, random palace styles, Mario mode, three more seeds, and two sets that
+  combine Mario or guardians with Hard Bosses (18 in all). All six bosses spawned at the planned health on the one-hit
+  KO, Mario, wide boss health, no-Thunderbird and both combined sets.
+- Mario mode: Horsehead (4 to 5) and Gooma (8 to 9) lead on to the next room. Helmethead and Carock die but the script
+  did not reach the next room.
+
+## Not yet known
+
+- Whether Rebonack, Helmethead and Carock can be beaten and left in Mario mode. The test script could not hit past
+  Rebonack's shield, and it did not reach the exit for the other two.
+- Whether Barba's key can be picked up without the hover trick, and the unlock-to-exit walk on his room without forcing
+  the unlock.
+- No single run fought all six bosses from the front door. Each fight started from a script jump into its room.

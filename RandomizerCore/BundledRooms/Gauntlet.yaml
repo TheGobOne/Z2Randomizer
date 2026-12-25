@@ -1,0 +1,67 @@
+# Rooms for the Gauntlet Great Palace style. GauntletPalaceGenerator finds them by name.
+# They have no group, so no other palace style can pick them.
+
+- name: Gauntlet Connector
+  author: TheGobOne
+  # Link rides the elevator down from the entrance and walks right.
+  enabled: true
+  target_palace_number: 7
+  sideview: "12600F08D20E0506B090F0500106B090D800"
+  enemies: "01"
+  connections: "0011"
+
+# The boss rooms copy the vanilla "Passthrough Rebo Room" with Great Palace tiles.
+- name: Gauntlet Horsehead
+  author: TheGobOne
+  duplicate_group: Gauntlet Horsehead
+  enabled: true
+  target_palace_number: 7
+  sideview: "0E600E08E100D00860016F02D10E"
+  enemies: "036C60"
+  connections: "1001"
+  boss: HORSEHEAD
+- name: Gauntlet Helmethead
+  author: TheGobOne
+  duplicate_group: Gauntlet Horsehead
+  enabled: true
+  target_palace_number: 7
+  sideview: "0E600E08E100D00860016F02D10E"
+  enemies: "037C61"
+  connections: "1001"
+  boss: HELMETHEAD
+- name: Gauntlet Rebonack
+  author: TheGobOne
+  duplicate_group: Gauntlet Horsehead
+  enabled: true
+  target_palace_number: 7
+  sideview: "0E600E08E100D00860016F02D10E"
+  enemies: "037A60"
+  connections: "1001"
+  boss: REBONACK
+- name: Gauntlet Carock
+  author: TheGobOne
+  duplicate_group: Gauntlet Horsehead
+  enabled: true
+  target_palace_number: 7
+  sideview: "0E600E08E100D00860016F02D10E"
+  enemies: "036B62"
+  connections: "1001"
+  boss: CAROCK
+- name: Gauntlet Gooma
+  author: TheGobOne
+  duplicate_group: Gauntlet Horsehead
+  enabled: true
+  target_palace_number: 7
+  sideview: "0E600E08E100D00860016F02D10E"
+  enemies: "036C61"
+  connections: "1001"
+  boss: GOOMA
+# Barba's room is the vanilla one up to its locked door, with Great Palace curtains. He rises out of the three lava pits.
+- name: Gauntlet Barba
+  author: TheGobOne
+  enabled: true
+  target_palace_number: 7
+  sideview: "1A600E08DD0CA220D10820AFF012A322F311A222F312A321D20E"
+  enemies: "037B61"
+  connections: "1001"
+  boss: BARBA

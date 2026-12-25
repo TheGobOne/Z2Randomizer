@@ -346,6 +346,9 @@ public enum PalaceStyle
     RANDOM_PER_PALACE,
     [Description("Random (Unique Per Palace)"), Metastyle]
     RANDOM_UNIQUE,
+    // Last, so existing flag strings still parse.
+    [Description("Gauntlet"), DefaultWeight(0)]
+    GAUNTLET,
 }
 
 public static class PalaceStyleExtensions
@@ -376,6 +379,7 @@ public static class PalaceStyleExtensions
         return style switch
         {
             PalaceStyle.RANDOM => false,
+            PalaceStyle.GAUNTLET => false,
             _ => true
         };
     }

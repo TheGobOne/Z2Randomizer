@@ -883,15 +883,13 @@ public class StatRandomizer
     /// RandomizeAttackEffectiveness.
     ///
     /// (In Vanilla Zelda 2, your sword damage is never this high.)
-    public void FixRebonackHorseKillBug()
+    public void FixRebonackHorseKillBug() => BossHpTable[2] = AvoidRebonackHorseKillBug(BossHpTable[2]);
+
+    /// <summary>Returns the lowest health from <paramref name="reboHp"/> up that does not trigger the bug.</summary>
+    internal byte AvoidRebonackHorseKillBug(byte reboHp)
     {
-        byte[] attackValues = AttackEffectivenessTable;
-        byte reboHp = BossHpTable[2];
-        while (attackValues.Any(v => v * 2 == reboHp || v == reboHp))
-        {
-            reboHp++;
-            BossHpTable[2] = reboHp;
-        }
+        while (AttackEffectivenessTable.Any(v => v * 2 == reboHp || v == reboHp)) { reboHp++; }
+        return reboHp;
     }
 
     public int GetSpellCost(Collectable spell, int level)
