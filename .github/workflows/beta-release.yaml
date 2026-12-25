@@ -1,0 +1,50 @@
+name: Gob Stuff beta release
+
+# Pushing a tag such as gob-stuff-beta-1 builds the Windows app and posts it as a pre-release.
+on:
+  push:
+    tags:
+      - 'gob-stuff-beta-*'
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout codebase
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: Build Desktop
+        run: dotnet publish -c Release -o CrossPlatformUI.Desktop/bin/publish CrossPlatformUI.Desktop/CrossPlatformUI.Desktop.csproj
+
+      - name: Zip
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd CrossPlatformUI.Desktop/bin/publish
+          Get-ChildItem -Recurse -Filter *.pdb | Remove-Item
+          # The marker file keeps the settings in a Settings folder beside the program,
+          # apart from the settings of a normal Z2R install.
+          New-Item portable_mode.txt -ItemType File | Out-Null
+          Compress-Archive -Path * -DestinationPath "../../../Z2Randomizer-$env:TAG-Windows.zip"
+
+      - name: Create pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create $env:TAG "Z2Randomizer-$env:TAG-Windows.zip" --prerelease --title $env:TAG --notes-file .github/beta-notes.md
