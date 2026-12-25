@@ -477,6 +477,7 @@ public static class RoomValidator
                 CheckPageOverflow(sv, ee);
                 CheckHeaders(room, sv);
                 CheckDoorsAndItems(room, sv, ee);
+                if (GuardianDoors.IsGuardianRoom(room)) { CheckGuardianDoor(room, sv, ee); }
                 if (room.IsBossRoom && room.TargetPalaceNumber == null)
                 {
                     // Generic final-boss rooms receive the boss of their destination palace.
@@ -494,7 +495,7 @@ public static class RoomValidator
                 }
                 CheckForFalseWalls(room, sv);
             }
-            if (greatPalace) { CheckDoorsKeyRequirement(room, sv); }
+            if (greatPalace && !GuardianDoors.IsGuardianRoom(room)) { CheckDoorsKeyRequirement(room, sv); }
             CheckEnemyPlacements(room, sv, ee);
 
             bool[,] solidGrid = sv.CreateSolidGrid();
@@ -756,6 +757,31 @@ public static class RoomValidator
                     Warning("MultipleItemsOnPage", $"Has multiple items on page {page + 1}: {string.Join(", ", itemsOnPage)}");
                 }
             }
+        }
+
+        private void CheckGuardianDoor<T, U>(Room room, SideviewEditable<T> sv, EnemiesEditable<U> ee) where T : struct, Enum where U : struct, Enum
+        {
+            var doors = sv.Commands.Where(cmd => cmd.IsLockedDoor()).ToList();
+            if (doors.Count != 1)
+            {
+                Error("GuardianDoorCount", $"A guardian room needs exactly one locked door, but has {doors.Count}.");
+                return;
+            }
+            int page = doors[0].Page;
+            if (!room.GetItemBit(page)) { Error("GuardianDoorItemBit", $"The item-presence bit of the door's page ({page + 1}) must be set, or the door never appears."); }
+            if (sv.Commands.Any(cmd => cmd.HasExtra() && cmd.Page == page))
+            {
+                Error("GuardianDoorSharesPage", "A collectable on the door's page would vanish when the guardian dies.");
+            }
+            int guardians = ee.Enemies.Count(enemy => enemy.IdByte == GuardianDoors.GuardianEnemyId);
+            if (guardians != 1) { Error("GuardianCount", $"A guardian room needs exactly one guardian (enemy 0x{GuardianDoors.GuardianEnemyId:X2}), but has {guardians}."); }
+            if (room.EnemyShuffle != null) { Error("GuardianEnemyShuffle", "A guardian room cannot use enemy_shuffle, because the guardian must stay."); }
+            var guardian = ee.Enemies.FirstOrDefault(enemy => enemy.IdByte == GuardianDoors.GuardianEnemyId);
+            if (guardian != null && GuardianDoors.CanCrossFromBehind(room, guardian.X, doors[0].AbsX))
+            {
+                Error("GuardianEntranceBehindDoor", "Link must always enter in front of the door. Add a requirement of OUT_OF_LOGIC to the route from the exit behind the door to the exit in front.");
+            }
+            if (sv.SpritePalette != 0) { Error("GuardianSpritePalette", "The red door needs sprite palette 0. Other sprite palettes color it teal, black or magenta."); }
         }
 
         private void CheckDoorsKeyRequirement<T>(Room room, SideviewEditable<T> sv) where T : struct, Enum

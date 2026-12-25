@@ -3812,6 +3812,11 @@ FlagHudUpdate:
         {
             rom.BlockFairyThroughLockedDoors(engine);
         }
+        if (GuardianDoors.BuildTable(palaces.SelectMany(palace => palace.AllRooms)) is { } guardianRoomTable)
+        {
+            if (!props.LockedDoorsBlockFairy) { throw new ImpossibleException("Guardian doors need Locked Doors Block Fairy."); }
+            rom.AddGuardianDoors(engine, guardianRoomTable);
+        }
         rom.AllowForChangingElevatorYPosition(engine);
         rom.InstantText(engine);
         KeysPerPalace(engine, props.KeyLogic.UsesKeysPerPalace());

@@ -1317,6 +1317,15 @@ CheckController1ForUpAMagic:
         asm.Module().Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.LockedDoorsBlockFairy.s"), "locked_doors_block_fairy.s");
     }
 
+    public void AddGuardianDoors(Assembler asm, byte[] roomTable)
+    {
+        string table = string.Join(",", roomTable.Select(row => "$" + row.ToString("X2")));
+        asm.Module().Code(
+            Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.GuardianDoor.s") +
+            "\n.segment \"PRG7\"\n.reloc\nGuardianRoomTable:\n.byte " + table + "\n",
+            "guardian_door.s");
+    }
+
     public void AllowForChangingDoorYPosition(Assembler a)
     {
         a.Module().Code("""

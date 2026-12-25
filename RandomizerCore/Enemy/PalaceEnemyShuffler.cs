@@ -186,6 +186,7 @@ public class PalaceEnemyShuffler
         for (int i = 0; i < ee.Enemies.Count; i++)
         {
             Enemy<T> enemy = ee.Enemies[i];
+            if (GuardianDoors.IsGuardian(room, enemy.IdByte)) { continue; }
 
             if (mixLargeAndSmallEnemies)
             {

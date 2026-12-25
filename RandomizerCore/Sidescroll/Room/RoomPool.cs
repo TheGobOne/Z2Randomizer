@@ -48,6 +48,9 @@ public class RoomPool
 
     private void BuildPool(List<Room> rooms, PalaceRooms palaceRooms, int palaceNumber, RandomizerProperties props)
     {
+        // Without the fairy block, the fairy could pass a guardian door that never opened.
+        // Custom pools reach this method too, so it applies to them as well.
+        if (!props.LockedDoorsBlockFairy) { rooms.RemoveAll(GuardianDoors.IsGuardianRoom); }
         // Incompatible entries cannot enter the pool or remove their override targets.
         rooms.RemoveAll(room => !palaceRooms.GetPrimaryRoom(room).InPoolForPalace(palaceNumber));
         // Remove the targets of all selected overrides before filtering out disabled rooms.
@@ -295,7 +298,10 @@ public class RoomPool
         {
             allowedBlockers.Remove(RequirementType.KEY);
         }
-        return room => !room.GetEffectiveRequirements(props.MarioMode).AreSatisfiedBy(allowedBlockers);
+        // A guardian room blocks the route from behind its door with OUT_OF_LOGIC, which no palace can satisfy.
+        HashSet<RequirementType> guardianBlockers = [.. allowedBlockers, RequirementType.OUT_OF_LOGIC];
+        return room => !room.GetEffectiveRequirements(props.MarioMode)
+            .AreSatisfiedBy(GuardianDoors.IsGuardianRoom(room) ? guardianBlockers : allowedBlockers);
     }
 
     private void FinalizePool(PalaceRooms roomsForDefaults, int palaceNumber, Predicate<Room> isBlocked, Predicate<Room> isOverridden)

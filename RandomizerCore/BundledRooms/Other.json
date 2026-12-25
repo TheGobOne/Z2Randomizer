@@ -540,5 +540,21 @@
     "enemies": "0321A2",
     "connections": "1001",
     "boss": "THUNDERBIRD"
+  },
+  {
+    "name": "Guardian Door Hall",
+    "author": "TheGobOne",
+    "tags": ["GuardianDoor", "NoMirror"],
+    "targetPalaceNumber": null,
+    "sideview": "24600E08D208430044004400D30E8105D708430044004400D50ED808430044004400D30E",
+    "enemies": "097A1A0F0B138600CB",
+    "connections": "1001",
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["OUT_OF_LOGIC"],
+        "routes": [{"from": ["EAST"], "to": ["WEST"]}]
+      }
+    ]
   }
 ]

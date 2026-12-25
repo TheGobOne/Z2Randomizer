@@ -432,6 +432,7 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
 
     public int LockedDoors()
     {
+        if (GuardianDoors.IsGuardianRoom(this)) { return 0; } // the guardian opens it, not a key
         var bytes = PrimaryRoom.SideView;
         if (bytes.Length == 0) { return 0; }
         SideviewEditable<PalaceObject> sv = new(bytes);
