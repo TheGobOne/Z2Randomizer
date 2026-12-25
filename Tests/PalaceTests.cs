@@ -46,6 +46,41 @@ public class PalaceTests
     }
 
     [TestMethod]
+    public void DropZoneWithoutAnUpExitIsNotConnectedUpwards()
+    {
+        var dropZone = new Room { IsDropZone = true };
+        var drop = new Room { HasDrop = true };
+        dropZone.SetConnections([0xFC, 0xFC, 0xFC, 0xFC]);
+        drop.SetConnections([0xFC, 0x00, 0xFC, 0xFC]);
+
+        dropZone.FitsWithUp(drop).Should().Be(1);
+        dropZone.ConnectRandomly(drop, new Random(0)).Should().BeFalse();
+        dropZone.Up.Should().BeNull();
+        drop.ConnectRandomly(dropZone, new Random(0)).Should().BeTrue();
+        drop.Down.Should().BeSameAs(dropZone);
+    }
+
+    /// These seeds used to loop forever.
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [Timeout(120000)]
+    [DataRow(PalaceStyle.VANILLA, PalaceItemRoomCount.ONE, false, "1", DisplayName = "Vanilla palace 4 starts with locked doors")]
+    [DataRow(PalaceStyle.RECONSTRUCTED, PalaceItemRoomCount.RANDOM_INCLUDE_ZERO, true, "4", DisplayName = "No item room in palaces 1 to 3")]
+    public async Task SeedFinishes(PalaceStyle style, PalaceItemRoomCount itemRooms, bool shuffleItems, string seed)
+    {
+        await VanillaRomTestInputs.Generate(new RandomizerConfiguration
+        {
+            NormalPalaceStyle = style,
+            GpStyle = PalaceStyle.RECONSTRUCTED,
+            RoomPoolOption = RoomPoolOption.V5_0,
+            PalaceItemRoomCount = itemRooms,
+            ShufflePalaceItems = shuffleItems,
+            ShufflePalaceEnemies = true,
+            Seed = seed,
+        });
+    }
+
+    [TestMethod]
     [DataRow(1)]
     [DataRow(2)]
     [DataRow(3)]
@@ -60,6 +95,7 @@ public class PalaceTests
         };
         var r = new Random(1);
         var props = config.Export(r);
+        using var rewrites = props.AllowRewrites();
         props.PalaceLengths = Palaces.RollPalaceLengths(config, props, new MockRandomMinRoll());
         props.PalaceItemRoomCounts = [itemRooms, itemRooms, itemRooms, itemRooms, itemRooms, itemRooms, 0];
         var pool = new RoomPool(TestRoomFiles.LoadBundledWithBaseRom(), 1, props, RoomPoolConfigs.Get(RoomPoolOption.V5_0));

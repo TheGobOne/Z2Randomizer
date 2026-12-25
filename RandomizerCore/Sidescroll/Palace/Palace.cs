@@ -251,8 +251,11 @@ public class Palace(int number, bool palaceItemsAreShufflable)
     /// palace becomes solvable or the stalled order cannot be repaired.
     /// </para>
     /// </summary>
+    /// <param name="allowUnreachableDoors">
+    /// Only check the doors the player can get to with these requireables.
+    /// </param>
     /// <returns>True if the palace is solvable (or was made solvable by adding keys).</returns>
-    public bool SolveKeyLogic(IReadOnlyCollection<RequirementType> initialRequireables, bool bossesDropKeys, int startingKeys, bool createKeys, Random? r)
+    public bool SolveKeyLogic(IReadOnlyCollection<RequirementType> initialRequireables, bool bossesDropKeys, int startingKeys, bool createKeys, Random? r, bool allowUnreachableDoors = false)
     {
         if (createKeys)
         {
@@ -346,7 +349,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                     anyAffordableDoor = true;
                 }
 
-                if (!anyAffordableDoor)
+                if (!anyAffordableDoor && !(allowUnreachableDoors && area.UnopenedDoorRooms.Count == 0))
                 {
                     return area;
                 }
@@ -1447,20 +1450,21 @@ public class Palace(int number, bool palaceItemsAreShufflable)
             return [];
         }
         HashSet<RequirementType> requireables = [.. initialRequireables];
+        bool checkKeys = props.RequiresSmallKeyValidation(Number);
         if (props.KeyLogic == KeyLogicOption.KEYS_PER_PALACE_SOLVABLE)
         {
-            if (props.RequiresSmallKeyValidation(Number))
+            if (checkKeys)
             {
                 if (!KeyLogicSolved)
                 {
                     throw new Exception("Key logic granted all requireables should have been solved at this point");
                 }
-                if (!SolveKeyLogic(initialRequireables, !props.BossItem, 0, false, null))
+                if (!CanOpenReachableDoors(requireables))
                 {
                     return [];
                 }
             }
-            // Palace is key-solvable; add KEY to requireables.
+            // Every reachable door can be opened; add KEY to requireables.
             // If BlockersAnywhere is off, P6 location has MAGIC_KEY in AccessRequirements.
             // GP is not covered by key logic. (Rooms with required locked doors are removed from the pool.)
             requireables.Add(RequirementType.KEY);
@@ -1505,7 +1509,9 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                     if (!gettableItems.Contains(roomCollectable))
                     {
                         gettableItems.Add(roomCollectable);
-                        if (roomCollectable.AsRequirement() is { } collectableReq)
+                        // An item found here can lead to more doors, so the keys have to be checked again.
+                        if (roomCollectable.AsRequirement() is { } collectableReq
+                            && (!checkKeys || CanOpenReachableDoors([.. requireables, collectableReq])))
                         {
                             requireables.Add(collectableReq);
                         }
@@ -1526,6 +1532,9 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                 + $"itemRooms=[{string.Join(",", ItemRooms.Select(room => $"{room.Map}:{room.Collectable}:{reachedItemRooms.Contains(room)}"))}]");
 #endif
         return gettableItemList;
+
+        bool CanOpenReachableDoors(HashSet<RequirementType> available) =>
+            SolveKeyLogic(available, !props.BossItem, 0, false, null, allowUnreachableDoors: true);
     }
 
     /// <summary>

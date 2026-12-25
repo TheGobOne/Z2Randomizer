@@ -62,6 +62,9 @@ public class Hyrule
     private const int NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT = 10;
 
     private const int TERRAIN_GENERATION_ATTEMPT_LIMIT = 50000;
+    // Most seeds that work need at most three palace sets and one overworld round (up to 1000 item shuffles).
+    private const int PALACE_SET_ATTEMPT_LIMIT = 10;
+    private const int OVERWORLD_ROUND_LIMIT = 2;
 
     private static readonly Logger logger = LogManager.GetCurrentClassLogger();
 
@@ -186,6 +189,15 @@ public class Hyrule
     }
     public async Task<RandomizerResult> Randomize(byte[] vanillaRomData, RandomizerConfiguration config, Func<string, Task> progress, CancellationToken ct)
     {
+        for (int restarts = 0; ; restarts++)
+        {
+            if (await TryRandomize(vanillaRomData, config, progress, restarts, ct) is { } result) { return result; }
+        }
+    }
+
+    /// <returns>Null if the rolled palaces seem unable to hold the items the player needs, so the seed has to start over.</returns>
+    private async Task<RandomizerResult?> TryRandomize(byte[] vanillaRomData, RandomizerConfiguration config, Func<string, Task> progress, int restarts, CancellationToken ct)
+    {
         try
         {
             Hash = "";
@@ -193,7 +205,7 @@ public class Hyrule
             Z2MarioModeEnabled = config.MarioMode;
 
             SeedHash = MD5Hash.ComputeHashInt(Encoding.UTF8.GetBytes(config.Seed!));
-            r = new Random(SeedHash);
+            r = new Random(SeedHash + restarts);
             bool shareSeedAcrossDifficulty = config.ShareSeedAcrossDifficulty;
             Random? difficultyRng = shareSeedAcrossDifficulty ? CreateDifficultyRng(config.Seed) : null;
 
@@ -271,6 +283,10 @@ public class Hyrule
                     {
                         throw Palaces.CustomPoolFailure("Could not generate palaces with the current settings with the custom room pool.", props);
                     }
+                    if (!usesCustomPool && palaceAttempts >= PALACE_SET_ATTEMPT_LIMIT)
+                    {
+                        return null;
+                    }
                     continue;
                 }
 
@@ -331,12 +347,16 @@ public class Hyrule
             diagnostics.Stage("overworld");
 #endif
             firstProcessOverworldTimestamp = DateTime.Now;
-            await ProcessOverworld(progress, ct);
+            bool everythingReachable = await ProcessOverworld(progress, ct);
 
             if (ct.IsCancellationRequested)
             {
                 Diag.Trace("seed", "event=cancelled");
                 return new RandomizerResult(false);
+            }
+            if (!everythingReachable)
+            {
+                return null;
             }
             UpdateProgress(progress, ProgressEnum.SHUFFLING_ENEMIES);
 
@@ -1397,7 +1417,8 @@ public class Hyrule
     public IReadOnlySet<RequirementType> GetRequireables(RandomizerProperties props)
         => reachability.GetRequireables(props, GettableItems);
 
-    private async Task ProcessOverworld(Func<string, Task> progress, CancellationToken ct)
+    /// <returns>Whether every item and required location can be reached.</returns>
+    private async Task<bool> ProcessOverworld(Func<string, Task> progress, CancellationToken ct)
     {
         UpdateProgress(progress, ProgressEnum.PROCESSING_OVERWORLD);
         if (props.RandomizeSmallItems)
@@ -1410,7 +1431,9 @@ public class Hyrule
             //shuffleSmallItems(4, true);
             //shuffleSmallItems(4, false);
         }
-        do //while (!EverythingReachable()) ;
+        bool everythingReachable;
+        int rounds = 0;
+        do
         {
             totalReachabilityOverworldAttempts++;
             Diag.Retry("overworld.retry", totalReachabilityOverworldAttempts, "event=begin loop=outer");
@@ -1701,7 +1724,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested) 
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.GENERATING_WEST_HYRULE);
                 nonContinentGenerationAttempts++;
@@ -1730,7 +1753,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested)
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.GENERATING_DEATH_MOUNTAIN);
                 timestamp = DateTime.Now;
@@ -1755,7 +1778,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested)
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.GENERATING_EAST_HYRULE);
                 timestamp = DateTime.Now;
@@ -1780,7 +1803,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested)
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.GENERATING_MAZE_ISLAND);
                 timestamp = DateTime.Now;
@@ -1806,7 +1829,7 @@ public class Hyrule
                 if (ct.IsCancellationRequested)
                 {
                     Diag.Trace("seed", "event=cancelled");
-                    return;
+                    return false;
                 }
                 UpdateProgress(progress, ProgressEnum.SHUFFLING_ITEMS_AND_SPELLS);
 
@@ -1835,7 +1858,9 @@ public class Hyrule
                     break;
                 }
             } while (nonContinentGenerationAttempts < NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT);
-        } while (!IsEverythingReachable());
+            everythingReachable = IsEverythingReachable();
+        } while (!everythingReachable && ++rounds < OVERWORLD_ROUND_LIMIT);
+        return everythingReachable;
     }
 
     private async void UpdateProgress(Func<string, Task> progress, ProgressEnum v)

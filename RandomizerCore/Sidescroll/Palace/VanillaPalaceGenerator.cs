@@ -107,6 +107,13 @@ public class VanillaPalaceGenerator() : PalaceGenerator
             throw new Exception("Vanilla palace (" + palaceNumber + ") was not all reachable. This should be impossible.");
         }
 
+        // Vanilla palace 4 starts behind two locked doors, for keys saved from earlier palaces.
+        // With keys per palace no key can come before those doors, because the entrance has no place for one.
+        if (palaceNumber == 4 && props.PalaceStyles[3] == PalaceStyle.VANILLA && props.RequiresSmallKeyValidation(4))
+        {
+            palace.Entrance.Down?.OpenLockedDoors();
+        }
+
         if (roomCount < Palaces.VANILLA_LENGTHS[palaceNumber - 1])
         {
             palace.Shorten(r, roomCount);
