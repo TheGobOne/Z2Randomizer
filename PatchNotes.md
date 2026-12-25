@@ -15,6 +15,8 @@
 - Fixed a bug from the original game where part of a window near the top of the screen could show
   the wrong colors after Link turned around or was knocked back.
 - Fixed a Guardian jumping to Link when Link touched the red door from the right.
+- Fixed seeds that never finished with short Mirror palaces and more than one item room. Mirror
+  palaces now have at least 10 rooms and at most 3 item rooms.
 
 ## Custom Rooms
 

@@ -1840,10 +1840,12 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         // We have to cap the number of item rooms for some styles.
         // Vanilla, because it doesn't make sense to change any rooms,
         // and Vanilla Shuffled, because it crashes with more than two.
+        // Short Mirror palaces have no layout with more than three.
         return palaceStyles.Select(style => style switch
         {
             PalaceStyle.VANILLA => 1,
             PalaceStyle.SHUFFLED => 2,
+            PalaceStyle.MIRROR => 3,
             _ => int.MaxValue,
         }).ToArray();
     }

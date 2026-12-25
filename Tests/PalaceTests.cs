@@ -1,7 +1,9 @@
+using CrossPlatformUI.Presets;
 using FluentAssertions;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
+using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
 
 namespace Z2Randomizer.Tests;
 
@@ -40,6 +42,49 @@ public class PalaceTests
                 BuildConfig(option), BuildProps(vanillaPool), new MockRandomMaxRoll());
 
             sizes.Should().Equal(max, $"{option} pool={vanillaPool}");
+        }
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public async Task ShortestMirrorPalaceFitsItsItemRooms(int itemRooms)
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            NormalPalaceStyle = PalaceStyle.MIRROR,
+            NormalPalaceLength = PalaceLengthOption.SHORT,
+            BossRoomsExitType = BossRoomsExitType.OVERWORLD,
+            RoomPoolOption = RoomPoolOption.V5_0,
+        };
+        var r = new Random(1);
+        var props = config.Export(r);
+        props.PalaceLengths = Palaces.RollPalaceLengths(config, props, new MockRandomMinRoll());
+        props.PalaceItemRoomCounts = [itemRooms, itemRooms, itemRooms, itemRooms, itemRooms, itemRooms, 0];
+        var pool = new RoomPool(TestRoomFiles.LoadBundledWithBaseRom(), 1, props, RoomPoolConfigs.Get(RoomPoolOption.V5_0));
+
+        for (int attempt = 0; attempt < 1000; attempt++)
+        {
+            var palace = await new MirrorPalaceGenerator().GeneratePalace(props, pool, r, props.PalaceLengths[0], 1, attempt);
+            if (palace.IsValid) { return; }
+        }
+        Assert.Fail($"No valid palace with {props.PalaceLengths[0]} rooms");
+    }
+
+    /// Without mixed items, extra item rooms are added until the palaces have six.
+    [TestMethod]
+    public void MirrorPalacesGetAtMostThreeItemRooms()
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            NormalPalaceStyle = PalaceStyle.MIRROR,
+            PalaceItemRoomCount = PalaceItemRoomCount.RANDOM_INCLUDE_ZERO,
+            MixOverworldAndPalaceItems = false,
+        };
+        for (int seed = 0; seed < 300; seed++)
+        {
+            config.Export(new Random(seed)).PalaceItemRoomCounts.Max().Should().BeLessThanOrEqualTo(3, $"seed {seed}");
         }
     }
 
