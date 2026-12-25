@@ -3,7 +3,7 @@ Gob Stuff beta 1 is a test build of Zelda II Randomizer with guardian doors and 
 ## Install
 
 1. Download `Z2Randomizer-gob-stuff-beta-1-Windows.zip` below and unzip it to a normal folder, not Program Files.
-2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-1]`.
+2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-1]`. If Windows SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
 
 The beta keeps its settings in a `Settings` folder beside the program, so it does not change your normal Z2R settings. It does not check for updates. To update, download the next beta.
 
@@ -27,7 +27,7 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 ## Things to know
 
 - Flag strings from other versions do not load in this beta, and flag strings from this beta do not load in other versions.
-- The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. Sequential, Random Walk, Vanilla-Weighted and Mirror get guardian rooms in only some palaces. Tower palaces never get a boss guardian.
+- The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. Sequential, Random Walk, Vanilla-Weighted and Mirror get only some guardian rooms. Tower palaces never get a boss guardian.
 - Thunder still kills a guardian knight, and that opens the door.
 - There is no guardian room in the Great Palace.
 
