@@ -14,6 +14,8 @@
   palace rooms and the randomizer version, so seeds show a different code than before.
 - Fixed a bug from the original game where part of a window near the top of the screen could show
   the wrong colors after Link turned around or was knocked back.
+- Link Feet no longer works: turning around at the screen edge as Link now puts you back on the side
+  of the encounter tile that you left through. Fairy Feet still works.
 
 ## Custom Rooms
 
