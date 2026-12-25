@@ -1085,7 +1085,8 @@ eastern towns.</value>
   • Replace with Dash: Replaces the fire spell with the dash spell, which doubles link&apos;s
     max speed and accelleration for the current room. If selected this might be required
     to clear some rooms, or to use jump + dash to cross the Saria moat.
-  • Random: One of these options at random.</value>
+  • Random: One of the three options above at random.
+  • 50/50 Random/Dash: Pair with Random or Replace with Dash, with an equal chance of each.</value>
 	</data>
 	<data name="JumpAlwaysOnToolTip" xml:space="preserve">
 <value>Link always jumps high, like he was affected by the Jump spell. The Jump spell will still

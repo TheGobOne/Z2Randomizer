@@ -1182,6 +1182,10 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                         break;
                 }
                 break;
+            case FireOption.PAIR_OR_DASH:
+                properties.ReplaceFireWithDash = r.Next(2) == 0;
+                properties.LinkedFireSpell = properties.ReplaceFireWithDash ? null : RollLinkedFireSpell();
+                break;
             default:
                 throw new Exception("Illegal Fire option");
         }

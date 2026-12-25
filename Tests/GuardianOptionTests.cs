@@ -2,7 +2,6 @@ using CrossPlatformUI.Presets;
 using Desktop.Common;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Enemy;
-using Z2Randomizer.RandomizerCore.Flags;
 using Z2Randomizer.RandomizerCore.Sidescroll;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
@@ -40,17 +39,6 @@ public class GuardianOptionTests
         var props = roundTrip.Export(new Random(42));
         Assert.AreEqual(expected, props.ItemGuardian);
         Assert.AreEqual(expected, props.BossGuardian);
-    }
-
-    [TestMethod]
-    public void FlagStringsFromBeforeTheOptionsStillLoad()
-    {
-        // Such a string can end right before the two options, which are read last.
-        var reader = new FlagReader("A");
-        reader.Take(6);
-        Assert.IsFalse(reader.ReadBool());
-        Assert.IsFalse(reader.ReadBool());
-        Assert.Throws<IndexOutOfRangeException>(() => reader.ReadBool());
     }
 
     [TestMethod]

@@ -6,6 +6,8 @@
 - Add Item Guardian and Boss Guardian options. The key door in front of a palace item, or
   behind a palace boss, becomes a red door that no key opens and Fairy cannot pass. It opens
   when you kill the knight in front of it, or the boss.
+- Add a 50/50 Random/Dash choice to Fire Spell: Pair With Random or Replace With Dash, with an
+  equal chance of each. Flag strings from earlier builds no longer work.
 - Tooltips of disabled checkboxes now show, so you can read what the option needs.
 - Add a dragon head above the entrance of Palace 6, so you can tell it from Palace 3 at the door.
 - Fixed an issue where the seed code could match for different ROMs. It now also depends on the

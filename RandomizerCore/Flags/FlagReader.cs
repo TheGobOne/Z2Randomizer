@@ -66,8 +66,6 @@ public class FlagReader
             bits.Add((decode & 0b000010) != 0);
             bits.Add((decode & 0b000001) != 0);
         }
-        // Flag strings from before the two guardian options, which are read last, can be two bits short.
-        bits.AddRange([false, false]);
     }
 
     /// <summary>
