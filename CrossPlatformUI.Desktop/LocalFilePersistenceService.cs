@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -10,7 +9,6 @@ using Newtonsoft.Json.Linq;
 
 namespace CrossPlatformUI.Desktop;
 
-[RequiresUnreferencedCode("Newtonsoft.Json uses reflection")]
 public class LocalFilePersistenceService : ISuspendSyncService // : ISuspensionDriver
 {
     public string? SettingsPath;
@@ -19,19 +17,19 @@ public class LocalFilePersistenceService : ISuspendSyncService // : ISuspensionD
     {
         if (OperatingSystem.IsWindows())
         {
-            
+
         }
         else if (OperatingSystem.IsMacOS())
         {
-            
+
         }
     }
-    
+
     private readonly JsonSerializerSettings serializerSettings = new()
     {
         TypeNameHandling = TypeNameHandling.All
     };
-    
+
     public object? LoadState()
     {
         var data = File.ReadAllText(App.SETTINGS_FILENAME);
@@ -65,9 +63,10 @@ public class LocalFilePersistenceService : ISuspendSyncService // : ISuspensionD
         try
         {
             File.Delete(App.SETTINGS_FILENAME);
-        } catch (IOException) {}
+        }
+        catch (IOException) { }
     }
-    
+
     public Task<IEnumerable<string>> ListLocalFiles(string path)
     {
         return Task.FromResult(Directory.GetFiles(path).AsEnumerable());

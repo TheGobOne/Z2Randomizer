@@ -3,7 +3,7 @@
 namespace CrossPlatformUI.Presets;
 
 /// <summary>
-/// Beginner and Default preset.
+/// Beginner preset.
 /// </summary>
 public static class BeginnerPreset
 {
@@ -47,8 +47,7 @@ Contains a medium-sized newly generated overworld and newly generated palaces.
         GpStyle = PalaceStyle.TOWER,
         NormalPalaceLength = PalaceLengthOption.MEDIUM,
         GpLength = PalaceLengthOption.SHORT,
-        Includev4_0Rooms = true,
-        Includev5_0Rooms = true,
+        RoomPoolOption = RoomPoolOption.V5_0_NO_EXPERT,
         RestartAtPalacesOnGameOver = true,
         Global5050JarDrop = true,
         ReduceDripperVariance = true,

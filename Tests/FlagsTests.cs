@@ -2,7 +2,7 @@
 using CrossPlatformUI.Presets;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Flags;
-using Random = Z2Randomizer.RandomizerCore.Random;
+using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
 
 namespace Z2Randomizer.Tests;
 
@@ -36,7 +36,7 @@ public class FlagsTests
     public void TestNullableBoolEncodeCycle()
     {
         bool? nullBool = null;
-        FlagBuilder flagBuilder= new FlagBuilder();
+        FlagBuilder flagBuilder = new FlagBuilder();
         flagBuilder.Append(nullBool);
         String flags = flagBuilder.ToString();
         FlagReader flagReader = new FlagReader(flags);
@@ -71,6 +71,31 @@ public class FlagsTests
     }
 
     [TestMethod]
+    public void ContainerBoundsUseThreeBitsForValuesOneThroughEight()
+    {
+        for (int value = 1; value <= 8; value++)
+        {
+            var builder = new FlagBuilder();
+            RandomizerConfiguration.SerializeInt(builder, "ContainerBound", value, 1, 8);
+            Assert.AreEqual(3, builder.BitCount());
+            Assert.AreEqual(value - 1, new FlagReader(builder.ToString()).ReadInt(8));
+
+            var config = new RandomizerConfiguration
+            {
+                StartingHeartContainersMin = value,
+                StartingHeartContainersMax = value,
+                StartingMagicContainersMin = value,
+                StartingMagicContainersMax = value,
+            };
+            var decoded = new RandomizerConfiguration(config.SerializeFlags());
+            Assert.AreEqual(value, decoded.StartingHeartContainersMin);
+            Assert.AreEqual(value, decoded.StartingHeartContainersMax);
+            Assert.AreEqual(value, decoded.StartingMagicContainersMin);
+            Assert.AreEqual(value, decoded.StartingMagicContainersMax);
+        }
+    }
+
+    [TestMethod]
     public void TestEnumEncodeCycle()
     {
         var index = RandomizerConfiguration.GetEnumIndex(StartingResourceLimit.NO_LIMIT);
@@ -89,49 +114,13 @@ public class FlagsTests
         Assert.AreEqual(StartingResourceLimit.FOUR, RandomizerConfiguration.DeserializeEnum<StartingResourceLimit>(flagReader, "Test3"));
     }
 
-    /* We no longer have any custom flag encodes
-    [TestMethod]
-    public void TestCustomEncodeCycle()
-    {
-        var climate = Climates.Chaos;
-        var serializer = RandomizerConfiguration.GetSerializer<ClimateFlagSerializer>();
-        FlagBuilder flagBuilder = new FlagBuilder();
-        flagBuilder.Append(serializer.Serialize(climate), serializer.GetLimit());
-        String flags = flagBuilder.ToString();
-        FlagReader flagReader = new FlagReader(flags);
-        Assert.AreEqual(climate, serializer.Deserialize(flagReader.ReadInt(serializer.GetLimit())));
-    }*/
-
-    /* Nullable int flags are no longer allowed (use Enums).
-    [TestMethod]
-    public void TestNullableIntEncodeCycle()
-    {
-        int? nullInt = null;
-        var limit = 8;
-        var minimum = 1;
-        FlagBuilder flagBuilder = new FlagBuilder();
-        flagBuilder.Append(nullInt, limit, minimum);
-        String flags = flagBuilder.ToString();
-        FlagReader flagReader = new FlagReader(flags);
-        Assert.AreEqual(nullInt, flagReader.ReadNullableInt(limit, minimum));
-
-        flagBuilder.Append((int?)8, limit, minimum);
-        flagBuilder.Append((int?)3,  limit, minimum);
-        flags = flagBuilder.ToString();
-        flagReader = new FlagReader(flags);
-        Assert.AreEqual(nullInt, flagReader.ReadNullableInt(limit, minimum));
-        Assert.AreEqual((int?)8, flagReader.ReadNullableInt(limit, minimum));
-        Assert.AreEqual((int?)3, flagReader.ReadNullableInt(limit, minimum));
-    }
-    */
-
     [TestMethod]
     public void TestBlankEncodeCycle()
     {
         RandomizerConfiguration config = new();
         RandomizerConfiguration config2 = new(config.SerializeFlags());
         var failures = new List<string>();
-        foreach(PropertyInfo property in typeof(RandomizerConfiguration).GetProperties())
+        foreach (PropertyInfo property in typeof(RandomizerConfiguration).GetProperties())
         {
             if (Attribute.IsDefined(property, typeof(IgnoreInFlagsAttribute)))
             {
@@ -152,6 +141,71 @@ public class FlagsTests
         RandomizerConfiguration config = StandardPreset.Preset;
         RandomizerConfiguration config2 = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags());
         Assert.AreEqual(config.SerializeFlags(), config2.SerializeFlags());
+    }
+
+    [TestMethod]
+    public void TownQuestLocationsAreMinorItems_IsIncludedWithQuestItems()
+    {
+        var config = new RandomizerConfiguration
+        {
+            ShuffleOverworldItems = true,
+            IncludeQuestItemsInShuffle = true,
+            TownQuestLocationsAreMinorItems = true,
+        };
+        Assert.IsTrue(config.townQuestLocationsAreMinorItemsIncluded());
+
+        string flags = config.SerializeFlags();
+        var config2 = new RandomizerConfiguration(flags);
+        Assert.IsTrue(config2.TownQuestLocationsAreMinorItems,
+            $"The option should survive a flag round trip: {flags}");
+        Assert.IsTrue(config2.IncludeQuestItemsInShuffle);
+    }
+
+    [TestMethod]
+    public void TownQuestLocationsAreMinorItems_IsIncludedWithSwordTechniques()
+    {
+        var config = new RandomizerConfiguration
+        {
+            ShuffleOverworldItems = true,
+            IncludeSwordTechsInShuffle = true,
+            TownQuestLocationsAreMinorItems = true,
+        };
+        Assert.IsTrue(config.townQuestLocationsAreMinorItemsIncluded());
+
+        var config2 = new RandomizerConfiguration(config.SerializeFlags());
+        Assert.IsTrue(config2.TownQuestLocationsAreMinorItems);
+        Assert.IsTrue(config2.IncludeSwordTechsInShuffle);
+    }
+
+    [TestMethod]
+    public void TownQuestLocationsAreMinorItems_IsExcludedWithoutQuestItemsOrStabs()
+    {
+        // The flag isn't written at all in this configuration, so it can't be turned on.
+        Assert.IsFalse(new RandomizerConfiguration().townQuestLocationsAreMinorItemsIncluded());
+
+        var config = new RandomizerConfiguration { TownQuestLocationsAreMinorItems = true };
+        var config2 = new RandomizerConfiguration(config.SerializeFlags());
+        Assert.IsFalse(config2.TownQuestLocationsAreMinorItems,
+            "An excluded flag must not turn the option on");
+
+        // The same flag string must mean different things depending on the condition, so adding
+        // the flag to a config that includes it has to change the string.
+        var withQuest = new RandomizerConfiguration
+        {
+            ShuffleOverworldItems = true,
+            IncludeQuestItemsInShuffle = true,
+            TownQuestLocationsAreMinorItems = true,
+        };
+        Assert.AreNotEqual(withQuest.SerializeFlags(), config2.SerializeFlags());
+
+        // And a config that includes the category but leaves the option off must not gain the bit.
+        var optionOff = new RandomizerConfiguration
+        {
+            ShuffleOverworldItems = true,
+            IncludeQuestItemsInShuffle = true,
+        };
+        Assert.AreEqual(optionOff.SerializeFlags(),
+            new RandomizerConfiguration(optionOff.SerializeFlags()).SerializeFlags());
     }
 
     [TestMethod]
@@ -183,7 +237,7 @@ public class FlagsTests
             AttackEffectiveness = AttackEffectiveness.OHKO,
             LifeEffectiveness = LifeEffectiveness.INVINCIBLE,
             ShuffleEnemyHP = EnemyLifeOption.WIDE,
-            ShuffleBossHP = EnemyLifeOption.MEDIUM_HIGH,
+            ShuffleBossHP = EnemyLifeOption.HIGH,
             EnemyXPDrops = XPEffectiveness.NONE
         };
 
@@ -208,11 +262,11 @@ public class FlagsTests
             AttackEffectiveness = AttackEffectiveness.OHKO,
             LifeEffectiveness = LifeEffectiveness.INVINCIBLE,
             ShuffleEnemyHP = EnemyLifeOption.WIDE,
-            ShuffleBossHP = EnemyLifeOption.MEDIUM_HIGH,
+            ShuffleBossHP = EnemyLifeOption.HIGH,
             EnemyXPDrops = XPEffectiveness.NONE
         };
 
-        RandomizerProperties properties = config.Export(new RandomizerCore.Random(1234), includeDifficulty: false);
+        RandomizerProperties properties = config.Export(new RandomizerCore.Primitives.Random(1234), includeDifficulty: false);
 
         Assert.IsFalse(properties.StartCandle);
         Assert.IsFalse(properties.StartCross);
@@ -334,7 +388,19 @@ public class FlagsTests
 
         Assert.AreEqual(originalFlags, config.SerializeFlags());
     }
-  
+
+    [TestMethod]
+    public void CustomRoomPoolFileDefaultsAndIsIgnoredByFlags()
+    {
+        RandomizerConfiguration config = new();
+        var originalFlags = config.SerializeFlags();
+
+        Assert.AreEqual("CustomRoomPool.yaml", config.CustomRoomPoolFile);
+        config.CustomRoomPoolFile = "Mine.yaml";
+
+        Assert.AreEqual(originalFlags, config.SerializeFlags());
+    }
+
     [TestMethod]
     public void DiffReturnsNothingForIdenticalConfigs()
     {
@@ -357,12 +423,26 @@ public class FlagsTests
 
         // StartWithGlove (defined before AttackLevelCap) must come first.
         Assert.AreEqual(2, diffs.Count);
-        Assert.AreEqual("StartWithGlove", diffs[0].Field);
+        Assert.AreEqual(ConfigFlag.StartWithGlove, diffs[0].Field);
         Assert.AreEqual(true, diffs[0].OldValue);
         Assert.AreEqual(false, diffs[0].NewValue);
-        Assert.AreEqual("AttackLevelCap", diffs[1].Field);
+        Assert.AreEqual(ConfigFlag.AttackLevelCap, diffs[1].Field);
         Assert.AreEqual(4, diffs[1].OldValue);
         Assert.AreEqual(8, diffs[1].NewValue);
+    }
+
+    [TestMethod]
+    public void FiftyFiftyFireOptionPairsFireOrReplacesItWithDash()
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags()) { FireOption = FireOption.PAIR_OR_DASH };
+        config = new RandomizerConfiguration(config.SerializeFlags());
+        Assert.AreEqual(FireOption.PAIR_OR_DASH, config.FireOption);
+
+        var seeds = Enumerable.Range(0, 400).Select(seed => config.Export(new Z2Randomizer.RandomizerCore.Primitives.Random(seed))).ToList();
+
+        Assert.IsTrue(seeds.All(props => props.ReplaceFireWithDash == (props.LinkedFireSpell == null)));
+        int dash = seeds.Count(props => props.ReplaceFireWithDash);
+        Assert.IsTrue(dash is > 160 and < 240, $"{dash} of 400 seeds have Dash");
     }
 
     [TestMethod]
@@ -377,7 +457,7 @@ public class FlagsTests
         var diffs = config.Diff(other);
 
         Assert.AreEqual(1, diffs.Count);
-        Assert.AreEqual("PalacesCanSwapContinents", diffs[0].Field);
+        Assert.AreEqual(ConfigFlag.PalacesCanSwapContinents, diffs[0].Field);
         Assert.IsNull(diffs[0].OldValue);
         Assert.AreEqual(false, diffs[0].NewValue);
     }

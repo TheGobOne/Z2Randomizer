@@ -7,6 +7,18 @@ using System.Threading.Tasks;
 
 namespace Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 
+using Z2Randomizer.RandomizerCore.Sidescroll.Room;
+
+/// <summary>Builds the palace graph by doing a random walk from the entrance.</summary>
+/// <remarks>
+/// Each step chooses a direction using <see cref="GetDirectionWeights"/> and
+/// connects neighboring coordinates with exits in both directions. The walk can
+/// revisit coordinates and create loops. It stops once the graph has the
+/// requested number of distinct coordinates.
+///
+/// The generator can turn some downward connections into one-way drops before
+/// the base class fills the graph with room definitions.
+/// </remarks>
 public class RandomWalkCoordinatePalaceGenerator : ShapeFirstCoordinatePalaceGenerator
 {
     private const float DROP_CHANCE = .06f;
@@ -29,7 +41,7 @@ public class RandomWalkCoordinatePalaceGenerator : ShapeFirstCoordinatePalaceGen
     {
         Dictionary<Coord, RoomExitType> walkGraph = [];
         List<Coord> openCoords = [];
-        Room entrance = new(roomPool.Entrances[r.Next(roomPool.Entrances.Count)])
+        Room entrance = new(roomPool.Entrances.SampleByPriority(r)!)
         {
             IsRoot = true,
             // PalaceGroup = palaceGroup
@@ -106,7 +118,7 @@ public class RandomWalkCoordinatePalaceGenerator : ShapeFirstCoordinatePalaceGen
             {
                 continue;
             }
-            double dropChance = DROP_CHANCE;
+            double dropChance = GetDropChance();
             //if we dropped into this room
             if (walkGraph.TryGetValue(new Coord(x, y + 1), out RoomExitType upRoomType) && upRoomType.ContainsDrop())
             {
@@ -164,6 +176,11 @@ public class RandomWalkCoordinatePalaceGenerator : ShapeFirstCoordinatePalaceGen
             || (currentCoord == Coord.Uninitialized && nextCoord == new Coord(0, 1) && !entrance.HasUpExit)
             || (currentCoord == Coord.Uninitialized && nextCoord == new Coord(0, -1) && !entrance.HasDownExit)
         );
+    }
+
+    protected virtual float GetDropChance()
+    {
+        return DROP_CHANCE;
     }
 
     protected override ItemRoomSelectionStrategy GetItemRoomSelectionStrategy()

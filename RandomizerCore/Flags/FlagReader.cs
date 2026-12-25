@@ -99,7 +99,8 @@ public class FlagReader
         var end = index + count;
         var bitRange = bits[index..end];
         int ret = 0;
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < count; i++)
+        {
             ret |= (bitRange[i] ? 1 : 0) << (count - i - 1);
         }
         index += count;
@@ -161,45 +162,5 @@ public class FlagReader
     public int ReadInt(int extent)
     {
         return Take(BitOperations.Log2((uint)(extent - 1)) + 1);
-    }
-
-    /// <summary>
-    /// Reads a nullable integer value using a fixed number of bits.
-    /// 
-    /// The number of bits read will be the minimum number of bits needed
-    /// to represent values in the range
-    /// <c>[0, extent - 1]</c>, where the value
-    /// <c>extent</c> is reserved as a sentinel representing <c>null</c>.
-    /// </summary>
-    /// <param name="extent">
-    /// The number of distinct non-null values that may be represented.
-    /// </param>
-    /// <returns>
-    /// The decoded integer value, or <c>null</c>.
-    /// </returns>
-    /// <remarks>
-    /// <example>
-    /// Examples:
-    /// <list type="bullet">
-    /// <item><description>
-    /// <c>extent = 3</c> → values 0–2 or null, uses 2 bits
-    /// </description></item>
-    /// <item><description>
-    /// <c>extent = 7</c> → values 0–6 or null, uses 3 bits
-    /// </description></item>
-    /// </list>
-    /// </example>
-    ///
-    /// The same <paramref name="extent"/> value
-    /// must be used during encoding to ensure correct decoding.
-    /// </remarks>
-    public int? ReadNullableInt(int extent)
-    {
-        int result = (byte)Take(BitOperations.Log2((uint)extent) + 1);
-        if (result == extent)
-        {
-            return null;
-        }
-        return result;
     }
 }

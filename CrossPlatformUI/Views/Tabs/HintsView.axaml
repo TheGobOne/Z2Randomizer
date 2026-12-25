@@ -1,80 +1,33 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:assists="clr-namespace:Material.Styles.Assists;assembly=Material.Styles"
-             xmlns:rc="clr-namespace:Z2Randomizer.RandomizerCore;assembly=RandomizerCore"
+             xmlns:v="clr-namespace:CrossPlatformUI.Views"
              xmlns:ui="clr-namespace:CrossPlatformUI"
              xmlns:vm="clr-namespace:CrossPlatformUI.ViewModels"
-             xmlns:vmt="clr-namespace:CrossPlatformUI.ViewModels.Tabs"
+             xmlns:z="clr-namespace:CrossPlatformUI.Controls"
              xmlns:lang="clr-namespace:Z2Randomizer.CrossPlatformUI.Lang"
-             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+             Design.Width="{x:Static ui:MainWindowSize.TabPreviewWidth}"
+             Design.Height="{x:Static ui:MainWindowSize.TabPreviewHeight}"
              x:Class="CrossPlatformUI.Views.Tabs.HintsView"
-             x:DataType="vmt:HintsViewModel">
-    <Grid ColumnDefinitions="*, *">
-        <StackPanel Grid.Column="0">
-            <HyperlinkButton
-                Margin="43 0"
-                HorizontalAlignment="Left"
-                Content="[Wiki: Hints]"
-                NavigateUri="https://github.com/Ellendar/Z2Randomizer/wiki/Hints"
-                FontSize="12"
-                Foreground="#4557c4"
-                Cursor="Hand"
-            />
+             x:DataType="vm:MainViewModel">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+        <v:FlexColumnsPanel Margin="4 16">
+            <StackPanel Margin="0">
+                <DockPanel Margin="0,0,0,-11" >
+                    <HyperlinkButton Classes="WikiLink" DockPanel.Dock="Right" Margin="8,12,18,0"
+                                     Content="[Wiki: Hints]"
+                                     NavigateUri="https://github.com/Ellendar/Z2Randomizer/wiki/Hints" />
+                    <TextBlock Text="In-Game Hints" Classes="SectionHeader" VerticalAlignment="Top" />
+                </DockPanel>
+                <z:Z2ComboBox Flag="HelpfulHints" />
+                <z:Z2CheckBox Flag="EnableSpellItemHints" />
+                <z:Z2CheckBox Flag="EnableTownNameHints" />
+            </StackPanel>
 
-			<ComboBox Theme="{StaticResource MaterialOutlineComboBox}"
-                      Padding="16 4 0 4"
-                      ItemsSource="{x:Static rc:Enums.HelpfulHintsOptionList}"
-                      SelectedItem="{Binding Main.Config.HelpfulHints, Converter={x:Static ui:Util.EnumConvert}}"
-                      assists:ComboBoxAssist.Label="Helpful Hints">
-				<ComboBox.ItemTemplate>
-					<DataTemplate>
-						<Grid ColumnDefinitions="Auto, *">
-							<TextBlock Grid.Column="0" Text="{Binding Description}"/>
-							<TextBlock Grid.Column="1" HorizontalAlignment="Right" Text="{Binding Info}"/>
-						</Grid>
-					</DataTemplate>
-				</ComboBox.ItemTemplate>
-				<ToolTip.Tip>
-					<TextBlock Text="{x:Static lang:Resources.HelpfulHintsToolTip}"/>
-				</ToolTip.Tip>
-			</ComboBox>
-            <CheckBox
-                IsThreeState="True"
-                IsChecked="{Binding Main.Config.EnableSpellItemHints}"
-                Content="Enable Spell Item Hints"
-            >
-                <ToolTip.Tip><TextBlock Text="{x:Static lang:Resources.EnableSpellItemHintsToolTip}"/></ToolTip.Tip>
-            </CheckBox>
-            <CheckBox
-                IsThreeState="True"
-                IsChecked="{Binding Main.Config.EnableTownNameHints}"
-                Content="Enable Town Name Hints"
-            >
-                <ToolTip.Tip><TextBlock Text="{x:Static lang:Resources.EnableTownNameHintsToolTip}"/></ToolTip.Tip>
-            </CheckBox>
-        </StackPanel>
-        <StackPanel Grid.Column="1">
-            <CheckBox IsChecked="{Binding Main.Config.GenerateSpoiler}"
-                      Background="{Binding HeaderBackgroundObservable^}"
-                      Content="Generate Spoiler">
-                <ToolTip.Tip><TextBlock Text="{x:Static lang:Resources.GenerateSpoilerToolTip}"/></ToolTip.Tip>
-            </CheckBox>
-            <CheckBox
-                Classes.DifficultyOnly="{Binding Main.Config.ShareSeedAcrossDifficulty}"
-                IsChecked="{Binding Main.Config.RevealWalkthroughWalls}"
-                Content="Reveal Walkthrough Walls"
-            >
-                <ToolTip.Tip><TextBlock Text="{x:Static lang:Resources.RevealWalkthroughWallsToolTip}"/></ToolTip.Tip>
-            </CheckBox>
-            <CheckBox
-                Classes.DifficultyOnly="{Binding Main.Config.ShareSeedAcrossDifficulty}"
-                IsChecked="{Binding Main.Config.RevealHiddenJars}"
-                Content="Reveal Hidden Jars"
-            >
-                <ToolTip.Tip><TextBlock Text="{x:Static lang:Resources.RevealHiddenJarsToolTip}"/></ToolTip.Tip>
-            </CheckBox>
-        </StackPanel>
-    </Grid>
+            <StackPanel Margin="0">
+                <TextBlock Text="Spoiler Files" Classes="SectionHeader" />
+                <z:Z2CheckBox Flag="GenerateSpoiler" />
+            </StackPanel>
+        </v:FlexColumnsPanel>
+    </ScrollViewer>
 </UserControl>

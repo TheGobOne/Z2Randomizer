@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
@@ -6,8 +6,10 @@ using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using NLog;
+using Z2Randomizer.RandomizerCore.Diagnostics;
 using Z2Randomizer.RandomizerCore.Flags;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
+using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 // ReSharper disable InconsistentNaming
 // ReSharper disable RedundantDefaultMemberInitializer
 
@@ -152,22 +154,26 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [Reactive]
     [Minimum(1)]
     [Maximum(8)]
-    private int? startingHeartContainersMin = 4;
+    [UiNumericPair(nameof(startingHeartContainersMax))]
+    private int startingHeartContainersMin = 4;
 
     [Reactive]
     [Minimum(1)]
     [Maximum(8)]
-    private int? startingHeartContainersMax = 4;
+    [UiNumericPair(nameof(startingHeartContainersMin))]
+    private int startingHeartContainersMax = 4;
 
     [Reactive]
     [Minimum(1)]
     [Maximum(8)]
-    private int? startingMagicContainersMin = 4;
+    [UiNumericPair(nameof(startingMagicContainersMax))]
+    private int startingMagicContainersMin = 4;
 
     [Reactive]
     [Minimum(1)]
     [Maximum(8)]
-    private int? startingMagicContainersMax = 4;
+    [UiNumericPair(nameof(startingMagicContainersMin))]
+    private int startingMagicContainersMax = 4;
 
     [Reactive]
     private MaxHeartsOption maxHeartContainers = MaxHeartsOption.EIGHT;
@@ -197,6 +203,9 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [Minimum(1)]
     [Maximum(8)]
     private int startingLifeLevel = 1;
+
+    [Reactive]
+    private StartingLocation startingLocation = StartingLocation.NORTH_PALACE;
 
     [Reactive]
     private IndeterminateOptionRate indeterminateOptionRate = IndeterminateOptionRate.HALF;
@@ -258,9 +267,11 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private ContinentConnectionType continentConnectionType = ContinentConnectionType.NORMAL;
 
     [Reactive]
+    [TooltipResource("OverworldSizeToolTip")]
     private OverworldSizeOption westSize = OverworldSizeOption.LARGE;
 
     [Reactive]
+    [TooltipResource("OverworldSizeToolTip")]
     private OverworldSizeOption eastSize = OverworldSizeOption.LARGE;
 
     [Reactive]
@@ -282,18 +293,22 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private Biome mazeBiome = Biome.VANILLA;
 
     [Reactive]
+    [TooltipResource("ClimateToolTip")]
     private ClimateEnum westClimate = ClimateEnum.VANILLA_WEIGHTED;
 
     [Reactive]
+    [TooltipResource("ClimateToolTip")]
     private ClimateEnum eastClimate = ClimateEnum.VANILLA_WEIGHTED;
 
     [Reactive]
+    [TooltipResource("ClimateToolTip")]
     private ClimateEnum dmClimate = ClimateEnum.CLASSIC;
 
     [Reactive]
     [ConditionallyIncludeInFlags]
     private bool legacyVanillaShuffledLocations = false;
-    public bool legacyVanillaShuffledLocationsIncluded() {
+    public bool legacyVanillaShuffledLocationsIncluded()
+    {
         foreach (var biome in (List<Biome>)[westBiome, eastBiome, dmBiome, mazeBiome])
         {
             switch (biome)
@@ -345,10 +360,11 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         return false;
     }
 
+    [Reactive]
+    private RoomPoolOption roomPoolOption = RoomPoolOption.VANILLA;
+
     private bool roomSelectionEnabled()
-    {
-        return palaceStylesAreNotAllVanillaOrShuffled();
-    }
+        => roomPoolOption is RoomPoolOption.USE_CHECKBOXES && palaceStylesAreNotAllVanillaOrShuffled();
 
     private bool palaceStylesAnyMetastyleSelected()
     {
@@ -384,12 +400,28 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
     [Reactive]
     [ConditionallyIncludeInFlags]
+    private KeyLogicOption keyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE;
+    public bool keyLogicIncluded() => palaceStylesAreNotAllVanilla();
+
+    [Reactive]
+    private bool removeMagicKey = false;
+
+    [Reactive]
+    private bool? lockedDoorsBlockFairy = false;
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
     private bool blockingRoomsInAnyPalace = false;
-    public bool blockingRoomsInAnyPalaceIncluded() => palaceStylesAreNotAllVanilla();
+    public bool blockingRoomsInAnyPalaceIncluded() => palaceStylesAreNotAllVanilla() && !(lockedDoorsBlockFairy != false && removeMagicKey);
 
     [Reactive]
     private PalaceDropStyle palaceDropStyle = PalaceDropStyle.ANY_EXIT;
     public bool palaceDropStyleIncluded() => palaceStylesAreNotAllVanilla();
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool dropsMayBypassBosses = false;
+    public bool dropsMayBypassBossesIncluded() => palaceStylesAreNotAllVanilla();
 
     [Reactive]
     [ConditionallyIncludeInFlags]
@@ -404,7 +436,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [Reactive]
     [ConditionallyIncludeInFlags]
     private BossRoomsExitType bossRoomsExitType = BossRoomsExitType.OVERWORLD;
-    public bool bossRoomsExitTypeIncluded() => roomSelectionEnabled();
+    public bool bossRoomsExitTypeIncluded() => palaceStylesAreNotAllVanillaOrShuffled();
 
     [Reactive]
     [ConditionallyIncludeInFlags]
@@ -442,12 +474,14 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [Reactive]
     [Minimum(0)]
     [Maximum(6)]
+    [UiNumericPair(nameof(palacesToCompleteMax))]
     private int palacesToCompleteMin = 6;
 
     [Reactive]
     [Minimum(0)]
     [Maximum(6)]
     [ConditionallyIncludeInFlags]
+    [UiNumericPair(nameof(palacesToCompleteMin))]
     private int palacesToCompleteMax = 6;
     public bool palacesToCompleteMaxIncluded() => palacesToCompleteMin != 6;
 
@@ -517,19 +551,15 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private bool shuffleLifeRefillAmount = false;
 
     [Reactive]
-    private bool? shuffleSpellLocations = false;
-
-    [Reactive]
     private bool? disableMagicContainerRequirements = false;
 
     [Reactive]
     private bool? randomizeSpellSpellEnemy = false;
 
     [Reactive]
-    private bool? swapUpAndDownStab = false;
-
-    [Reactive]
+    // Add [ConditionallyIncludeInFlags] for next minor release.
     private FireOption fireOption = FireOption.NORMAL;
+    public bool fireOptionIncluded() => !marioMode;
 
     //Enemies
     [Reactive]
@@ -603,6 +633,9 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private bool randomizeNewKasutoJarRequirements = false;
 
     [Reactive]
+    private bool fastItemPickup = false;
+
+    [Reactive]
     private bool allowImportantItemDuplicates = false;
 
     [Reactive]
@@ -612,16 +645,42 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private bool? shufflePBagAmounts = false;
 
     [Reactive]
+    [ConditionallyIncludeInFlags]
     private bool? includeSpellsInShuffle = false;
+    public bool includeSpellsInShuffleIncluded() => shuffleOverworldItems != false;
 
     [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool? shuffleSpellLocations = false;
+    public bool shuffleSpellLocationsIncluded() => !includeSpellsInShuffleIncluded() || includeSpellsInShuffle != true;
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
     private bool? includeSwordTechsInShuffle = false;
+    public bool includeSwordTechsInShuffleIncluded() => shuffleOverworldItems != false;
 
     [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool? swapUpAndDownStab = false;
+    public bool swapUpAndDownStabIncluded() => !includeSwordTechsInShuffleIncluded() || includeSwordTechsInShuffle != true;
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
     private bool? includeQuestItemsInShuffle = false;
+    public bool includeQuestItemsInShuffleIncluded() => shuffleOverworldItems != false;
 
     [Reactive]
     private bool preventSpellItemChains;
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool? includeBagusNoteInShuffle = false;
+    public bool includeBagusNoteInShuffleIncluded() => shuffleOverworldItems != false;
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool townQuestLocationsAreMinorItems = false;
+    public bool townQuestLocationsAreMinorItemsIncluded() => shuffleOverworldItems != false && (includeSwordTechsInShuffle != false || includeQuestItemsInShuffle != false);
 
     //Drops
     [Reactive]
@@ -698,6 +757,11 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private bool dashAlwaysOn = false;
 
     [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool fasterDashFairy = false;
+    public bool fasterDashFairyIncluded() => fireOption.CanBeDash() || dashAlwaysOn != false;
+
+    [Reactive]
     private bool permanentBeamSword = false;
 
     [Reactive]
@@ -726,18 +790,22 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [Reactive]
     [IgnoreInFlags]
     private bool randomizeMusic = false;
+    public bool randomizeMusicIncluded() => !disableMusic;
 
     [Reactive]
     [IgnoreInFlags]
     private bool mixCustomAndOriginalMusic = false;
-    
+    public bool mixCustomAndOriginalMusicIncluded() => !disableMusic && randomizeMusic;
+
     [Reactive]
     [IgnoreInFlags]
     private bool includeDiverseMusic = false;
+    public bool includeDiverseMusicIncluded() => !disableMusic && randomizeMusic;
 
     [Reactive]
     [IgnoreInFlags]
     private bool disableUnsafeMusic = false;
+    public bool disableUnsafeMusicIncluded() => !disableMusic && randomizeMusic;
 
     [Reactive]
     [IgnoreInFlags]
@@ -761,6 +829,10 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
     [Reactive]
     [IgnoreInFlags]
+    private bool horizontalBossBarsGP = false;
+
+    [Reactive]
+    [IgnoreInFlags]
     private CharacterSprite sprite = CharacterSprite.LINK;
 
     [Reactive]
@@ -771,6 +843,11 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [IgnoreInFlags]
     private string outputFilenameTemplate = OutputFilenameFormatter.DefaultTemplate;
 
+    /// <summary>Which pool file in the RoomPools folder the Custom room pool reads.</summary>
+    [Reactive]
+    [IgnoreInFlags]
+    private string customRoomPoolFile = CustomRoomLoader.SpecFilename;
+
 
     [Reactive]
     [IgnoreInFlags]
@@ -778,18 +855,26 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
     [Reactive]
     [IgnoreInFlags]
+    private bool changeEnemySprites = true;
+
+    [Reactive]
+    [IgnoreInFlags]
+    [IgnoreInFlagControls]
     private NesColor tunic = NesColor.Default;
 
     [Reactive]
     [IgnoreInFlags]
+    [IgnoreInFlagControls]
     private NesColor skinTone = NesColor.Default;
 
     [Reactive]
     [IgnoreInFlags]
+    [IgnoreInFlagControls]
     private NesColor tunicOutline = NesColor.Default;
 
     [Reactive]
     [IgnoreInFlags]
+    [IgnoreInFlagControls]
     private NesColor shieldTunic = NesColor.Default;
 
     [Reactive]
@@ -837,6 +922,19 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
     [Reactive]
     private bool shareSeedAcrossDifficulty = false;
+
+    // Only palaces 1 to 6 change, and Vanilla and Vanilla Shuffle palaces use their own rooms.
+    private bool guardiansIncluded() => !normalPalaceStyle.UsesVanillaRoomPool();
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool itemGuardian = false;
+    public bool itemGuardianIncluded() => guardiansIncluded();
+
+    [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool bossGuardian = false;
+    public bool bossGuardianIncluded() => guardiansIncluded();
 
     //Meta
     [Reactive]
@@ -887,7 +985,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         return flags.ReadInt(extent) + minimum;
     }
 
-    public static T DeserializeEnum<T>(FlagReader flags, string name) where T: Enum
+    public static T DeserializeEnum<T>(FlagReader flags, string name) where T : Enum
     {
         var extent = GetEnumCount<T>();
         var index = flags.ReadInt(extent);
@@ -903,12 +1001,10 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     {
         flags.Append(val);
     }
-    public static void SerializeInt(FlagBuilder flags, string name, int? val, int minimum, int maximum)
+    public static void SerializeInt(FlagBuilder flags, string name, int val, int minimum, int maximum)
     {
-        // null values will be coerced to the minimum value
-        // For nullable ints, Enums are our preferred option.
         int extent = maximum - minimum + 1;
-        int value = val - minimum ?? minimum;
+        int value = val - minimum;
         if (value < 0 || value >= extent)
         {
             logger.Warn($"Property ({name}={val}) is out of range.");
@@ -916,7 +1012,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         flags.Append(value, extent);
     }
 
-    public static void SerializeEnum<T>(FlagBuilder flags, string name, T? val) where T: Enum
+    public static void SerializeEnum<T>(FlagBuilder flags, string name, T? val) where T : Enum
     {
         var index = GetEnumIndex<T>(val);
         var extent = GetEnumCount<T>();
@@ -925,6 +1021,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
     public RandomizerProperties Export(Random r, bool includeDifficulty = true)
     {
+        ValidateRemovalOptions();
+
         RandomizerProperties properties = new()
         {
             Flags = SerializeFlags(),
@@ -938,16 +1036,37 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             Seed = seed
         };
 
+        if (removeMagicKey) { properties.RemoveItems.Add(Collectable.MAGIC_KEY); }
+
+        ExportBiomes(properties, r);
+        ResolveStartingTechniques(properties, r, includeDifficulty);
+
         //Properties that can affect available minor item replacements
-        do // while (!properties.HasEnoughSpaceToAllocateItems())
+        bool retryItemAllocation = false;
+#if Z2R_DIAGNOSTICS
+        long initialAllocationFailures = 0;
+#endif
+        while (true)
         {
+            using var rewrites = retryItemAllocation ? properties.AllowRewrites() : null;
             //Start Configuration
             ShuffleStartingCollectables(includeDifficulty ? POSSIBLE_STARTING_ITEMS : POSSIBLE_SHARED_STARTING_ITEMS,
                 startItemsLimit, shuffleStartingItems, properties, r);
             ShuffleStartingCollectables(POSSIBLE_STARTING_SPELLS, startSpellsLimit, shuffleStartingSpells, properties, r);
 
+            // Give North Palace its chance to roll now. Other Random cases are rolled later.
+            if (startingLocation.IsMetastyle() && r.Next(9) == 0)
+            {
+                properties.StartingLocation = StartingLocation.NORTH_PALACE;
+            }
+            else
+            {
+                properties.StartingLocation = startingLocation;
+            }
+
+            PalaceStyle[] palaceStyles = new PalaceStyle[7];
             List<PalaceStyle> allowedPalaceStyles;
-            if(GpStyle.IsMetastyle())
+            if (GpStyle.IsMetastyle())
             {
                 Debug.Assert(GpStyle == PalaceStyle.RANDOM);
                 allowedPalaceStyles = [.. Enums.GetShufflableList<PalaceStyle>().Where(i => i.IsGpStyle())];
@@ -960,12 +1079,11 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             {
                 allowedPalaceStyles = [GpStyle];
             }
-            properties.PalaceStyles[6] = allowedPalaceStyles.Sample(r);
-            Debug.Assert(!properties.PalaceStyles[6].IsMetastyle());
+            palaceStyles[6] = allowedPalaceStyles.Sample(r);
+            Debug.Assert(!palaceStyles[6].IsMetastyle());
 
             if (NormalPalaceStyle.IsMetastyle())
             {
-                Debug.Assert(NormalPalaceStyle == PalaceStyle.RANDOM_PER_PALACE || NormalPalaceStyle == PalaceStyle.RANDOM_ALL);
                 allowedPalaceStyles = [.. Enums.GetShufflableList<PalaceStyle>().Where(i => i.NormalPalaceStyle())];
                 if (!randomStylesAllowVanilla)
                 {
@@ -981,54 +1099,51 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             {
                 if (normalPalaceStyle == PalaceStyle.RANDOM_PER_PALACE)
                 {
-                    properties.PalaceStyles[i] = allowedPalaceStyles.Sample(r);
+                    palaceStyles[i] = allowedPalaceStyles.Sample(r);
+                }
+                else if (normalPalaceStyle == PalaceStyle.RANDOM_UNIQUE)
+                {
+                    var roll = allowedPalaceStyles.Sample(r);
+                    palaceStyles[i] = roll;
+                    allowedPalaceStyles.RemoveAll(style => style.IsSimilar(roll));
                 }
                 else if (normalPalaceStyle == PalaceStyle.RANDOM_ALL)
                 {
-                    properties.PalaceStyles[i] = singlePalaceStyle;
+                    palaceStyles[i] = singlePalaceStyle;
                 }
                 else
                 {
-                    properties.PalaceStyles[i] = normalPalaceStyle;
+                    palaceStyles[i] = normalPalaceStyle;
                 }
-                Debug.Assert(!properties.PalaceStyles[i].IsMetastyle());
+                Debug.Assert(!palaceStyles[i].IsMetastyle());
             }
 
 
+            properties.PalaceStyles = palaceStyles;
             properties.PalaceLengths = Palaces.RollPalaceLengths(this, properties, r);
 
             properties.DarkLinkMinDistance = GetDarkLinkMinDistance();
 
-            //Palace item counts and prerequisites.
-            properties.ShufflePalaceItems = shufflePalaceItems ?? GetIndeterminateFlagValue(r);
-            properties.MixOverworldPalaceItems = mixOverworldAndPalaceItems ?? GetIndeterminateFlagValue(r);
+            //Properties that may affect item pool/location count are set together so
+            //HasEnoughSpaceToAllocateItems() can evaluate each bucket independently.
+            AssignItemPoolProps(properties, r);
             AssignPalaceItemCounts(properties, r);
 
             //Other starting attributes
             (properties.StartHearts, properties.MaxHearts) = ResolveHeartSettings(r);
 
-            int startMagicsMin, startMagicsMax;
-            if (startingMagicContainersMin == null)
-            {
-                startMagicsMin = r.Next(1, 9);
-            }
-            else
-            {
-                startMagicsMin = (int)startingMagicContainersMin;
-            }
-            if (startingMagicContainersMax == null)
-            {
-                startMagicsMax = r.Next(startMagicsMin, 9);
-            }
-            else
-            {
-                startMagicsMax = (int)startingMagicContainersMax;
-            }
-            properties.StartMagicContainers = r.Next(startMagicsMin, startMagicsMax + 1);
+            properties.StartMagicContainers = r.Next(startingMagicContainersMin, startingMagicContainersMax + 1);
 
             //Not settable yet
             properties.MaxMagicContainers = 8;
-        } while (!properties.HasEnoughSpaceToAllocateItems());
+
+            if (properties.HasEnoughSpaceToAllocateItems())
+                break;
+            retryItemAllocation = true;
+#if Z2R_DIAGNOSTICS
+            TraceItemAllocationRetry(++initialAllocationFailures, "initial-roll", properties);
+#endif
+        }
 
         //Handle Fire
         Collectable RollLinkedFireSpell()
@@ -1066,18 +1181,25 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                         break;
                 }
                 break;
+            case FireOption.PAIR_OR_DASH:
+                properties.ReplaceFireWithDash = r.Next(2) == 0;
+                properties.LinkedFireSpell = properties.ReplaceFireWithDash ? null : RollLinkedFireSpell();
+                break;
             default:
                 throw new Exception("Illegal Fire option");
         }
         if (marioMode)
         {
-            properties.LinkedFireSpell = null;
-            properties.ReplaceFireWithDash = false;
+            using (properties.AllowRewrites())
+            {
+                properties.LinkedFireSpell = null;
+                properties.ReplaceFireWithDash = false;
+            }
         }
 
-        ResolveStartingTechniques(properties, r, includeDifficulty);
-        properties.SwapUpAndDownStab = swapUpAndDownStab ?? GetIndeterminateFlagValue(r);
-
+        //Sword techs in the pool mean swapping stabs is meaningless.
+        properties.SwapUpAndDownStab = swapUpAndDownStabIncluded() && !properties.IncludeSwordTechsInShuffle
+            && (swapUpAndDownStab ?? GetIndeterminateFlagValue(r));
 
         properties.StartLives = ResolveStartingLives(r, includeDifficulty);
         properties.PermanentBeam = permanentBeamSword;
@@ -1108,108 +1230,11 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.DmSize = dmSize;
         properties.MazeSize = mazeSize;
         properties.BoulderBlockConnections = allowConnectionCavesToBeBlocked;
-        if (westBiome == Biome.RANDOM || westBiome == Biome.RANDOM_NO_VANILLA || westBiome == Biome.RANDOM_NO_VANILLA_OR_SHUFFLE)
-        {
-            int shuffleLimit = westBiome switch {
-                Biome.RANDOM => 7,
-                Biome.RANDOM_NO_VANILLA => 6,
-                Biome.RANDOM_NO_VANILLA_OR_SHUFFLE => 5,
-                _ => throw new ImpossibleException()
-            };
-            properties.WestBiome = r.Next(shuffleLimit) switch
-            {
-                0 => Biome.VANILLALIKE,
-                1 => Biome.ISLANDS,
-                2 => r.Next(2) == 1 ? Biome.CANYON : Biome.DRY_CANYON,
-                3 => Biome.CALDERA,
-                4 => Biome.MOUNTAINOUS,
-                5 => Biome.VANILLA_SHUFFLE,
-                6 => Biome.VANILLA,
-                _ => throw new Exception("Invalid Biome")
-            };
-        }
-        else if(westBiome == Biome.CANYON)
-        {
-            properties.WestBiome = r.Next(2) == 0 ? Biome.CANYON : Biome.DRY_CANYON;
-        }
-        else {
-            properties.WestBiome = westBiome;
-        }
-        if (eastBiome == Biome.RANDOM || eastBiome == Biome.RANDOM_NO_VANILLA || eastBiome == Biome.RANDOM_NO_VANILLA_OR_SHUFFLE)
-        {
-            int shuffleLimit = eastBiome switch { 
-                Biome.RANDOM => 7, 
-                Biome.RANDOM_NO_VANILLA => 6, 
-                Biome.RANDOM_NO_VANILLA_OR_SHUFFLE => 5,
-                _ => throw new ImpossibleException()
-            };
-            properties.EastBiome = r.Next(shuffleLimit) switch
-            {
-                0 => Biome.VANILLALIKE,
-                1 => Biome.ISLANDS,
-                2 => r.Next(2) == 1 ? Biome.CANYON : Biome.DRY_CANYON,
-                3 => Biome.VOLCANO,
-                4 => Biome.MOUNTAINOUS,
-                5 => Biome.VANILLA_SHUFFLE,
-                6 => Biome.VANILLA,
-                _ => throw new Exception("Invalid Biome")
-            };
-        }
-        else if (eastBiome == Biome.CANYON)
-        {
-            properties.EastBiome = r.Next(2) == 0 ? Biome.CANYON : Biome.DRY_CANYON;
-        }
-        else
-        {
-            properties.EastBiome = eastBiome;
-        }
-        if (dmBiome == Biome.RANDOM || dmBiome == Biome.RANDOM_NO_VANILLA || dmBiome == Biome.RANDOM_NO_VANILLA_OR_SHUFFLE)
-        {
-            int shuffleLimit = dmBiome switch {
-                Biome.RANDOM => 7,
-                Biome.RANDOM_NO_VANILLA => 6,
-                Biome.RANDOM_NO_VANILLA_OR_SHUFFLE => 5,
-                _ => throw new ImpossibleException()
-            };
-            properties.DmBiome = r.Next(shuffleLimit) switch
-            {
-                0 => Biome.VANILLALIKE,
-                1 => Biome.ISLANDS,
-                2 => r.Next(2) == 1 ? Biome.CANYON : Biome.DRY_CANYON,
-                3 => Biome.CALDERA,
-                4 => Biome.MOUNTAINOUS,
-                5 => Biome.VANILLA_SHUFFLE,
-                6 => Biome.VANILLA,
-                _ => throw new Exception("Invalid Biome")
-            };
-        }
-        else if (dmBiome == Biome.CANYON)
-        {
-            properties.DmBiome = r.Next(2) == 0 ? Biome.CANYON : Biome.DRY_CANYON;
-        }
-        else
-        {
-            properties.DmBiome = dmBiome;
-        }
-        if (mazeBiome == Biome.RANDOM)
-        {
-            properties.MazeBiome = r.Next(3) switch
-            {
-                0 => Biome.VANILLA,
-                1 => Biome.VANILLA_SHUFFLE,
-                2 => Biome.VANILLALIKE,
-                _ => throw new Exception("Invalid Biome")
-            };
-        }
-        else
-        {
-            properties.MazeBiome = mazeBiome;
-        }
 
         //climates
         if (westClimate == ClimateEnum.RANDOM)
         {
-            List<ClimateEnum> westClimates = Enums.GetShufflableList<ClimateEnum>().Where(i => i.IsWestClimate() && !i.IsMetastyle()).ToList();
+            List<ClimateEnum> westClimates = Enums.GetShufflableList<ClimateEnum>().Where(i => i.IsWestClimate()).ToList();
             properties.WestClimate = westClimates.Sample(r);
         }
         else
@@ -1219,7 +1244,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
         if (eastClimate == ClimateEnum.RANDOM)
         {
-            List<ClimateEnum> eastClimates = Enums.GetShufflableList<ClimateEnum>().Where(i => i.IsEastClimate() && !i.IsMetastyle()).ToList();
+            List<ClimateEnum> eastClimates = Enums.GetShufflableList<ClimateEnum>().Where(i => i.IsEastClimate()).ToList();
             properties.EastClimate = eastClimates.Sample(r);
         }
         else
@@ -1229,7 +1254,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
         if (dmClimate == ClimateEnum.RANDOM)
         {
-            List<ClimateEnum> dmClimates = Enums.GetShufflableList<ClimateEnum>().Where(i => i.IsDmClimate() && !i.IsMetastyle()).ToList();
+            List<ClimateEnum> dmClimates = Enums.GetShufflableList<ClimateEnum>().Where(i => i.IsDmClimate()).ToList();
             properties.DmClimate = dmClimates.Sample(r);
         }
         else
@@ -1255,7 +1280,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         {
             properties.LessImportantLocationsOption = LessImportantLocationsOption;
         }
-        if(riverDevilBlockerOption == RiverDevilBlockerOption.RANDOM)
+        if (riverDevilBlockerOption == RiverDevilBlockerOption.RANDOM)
         {
             properties.RiverDevilBlockerOption = r.Next(3) switch
             {
@@ -1279,24 +1304,41 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.Global5050JarDrop = global5050JarDrop ?? GetIndeterminateFlagValue(r);
         properties.ReduceDripperVariance = reduceDripperVariance;
         properties.RemoveTbird = removeTBird;
-        properties.BossItem = randomizeBossItemDrop;
+        // give BossItem rolling vanilla its chance here
+        properties.BossItem = randomizeBossItemDrop
+            ? (r.Next(8) == 0 ? false : randomizeBossItemDrop)
+            : false;
 
         //if all 3 room options are hard false, the seed can't generate. The UI tries to prevent this, but as a safety
         //if we get to this point, use vanilla rooms
-        if(!((includeVanillaRooms ?? true) || (includev4_0Rooms ?? true) || (includev5_0Rooms ?? true)))
+        if (!((includeVanillaRooms ?? true) || (includev4_0Rooms ?? true) || (includev5_0Rooms ?? true)))
         {
             properties.AllowVanillaRooms = true;
+            properties.AllowV4Rooms = false;
+            properties.AllowV5_0Rooms = false;
         }
-        while (!(properties.AllowVanillaRooms || properties.AllowV4Rooms || properties.AllowV5_0Rooms)) {
-            properties.AllowVanillaRooms = includeVanillaRooms ?? GetIndeterminateFlagValue(r);
-            properties.AllowV4Rooms = includev4_0Rooms ?? GetIndeterminateFlagValue(r);
-            properties.AllowV5_0Rooms = includev5_0Rooms ?? GetIndeterminateFlagValue(r);
+        else
+        {
+            bool retryRoomPool = false;
+            do
+            {
+                using var rewrites = retryRoomPool ? properties.AllowRewrites() : null;
+                properties.AllowVanillaRooms = includeVanillaRooms ?? GetIndeterminateFlagValue(r);
+                properties.AllowV4Rooms = includev4_0Rooms ?? GetIndeterminateFlagValue(r);
+                properties.AllowV5_0Rooms = includev5_0Rooms ?? GetIndeterminateFlagValue(r);
+                retryRoomPool = true;
+            } while (!(properties.AllowVanillaRooms || properties.AllowV4Rooms || properties.AllowV5_0Rooms));
         }
-
+        properties.RoomPoolOption = roomPoolOption;
+        properties.KeyLogic = keyLogicIncluded() ? keyLogic : KeyLogicOption.FAIRY_OR_MAGICKEY;
+        properties.ItemGuardian = itemGuardianIncluded() && itemGuardian;
+        properties.BossGuardian = bossGuardianIncluded() && bossGuardian;
+        properties.LockedDoorsBlockFairy = lockedDoorsBlockFairy ?? GetIndeterminateFlagValue(r);
         properties.BlockersAnywhere = blockingRoomsInAnyPalaceIncluded() && blockingRoomsInAnyPalace;
         properties.RemoveLongDeadEnds = removeLongDeadEndsIncluded() && removeLongDeadEnds;
         properties.IncludeExpertRooms = includeExpertRoomsIncluded() && includeExpertRooms;
 
+        bool[] bossRoomsExitToPalace = new bool[7];
         if (bossRoomsExitType == BossRoomsExitType.RANDOM_ALL)
         {
             BossRoomsExitType option = r.Next(2) switch
@@ -1307,7 +1349,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             };
             for (int i = 0; i < 6; i++)
             {
-                properties.BossRoomsExitToPalace[i] = option == BossRoomsExitType.PALACE;
+                bossRoomsExitToPalace[i] = option == BossRoomsExitType.PALACE;
             }
         }
         else if (bossRoomsExitType == BossRoomsExitType.RANDOM_PER_PALACE)
@@ -1320,14 +1362,14 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                     1 => BossRoomsExitType.PALACE,
                     _ => throw new Exception("Invalid BossRoomsExit")
                 };
-                properties.BossRoomsExitToPalace[i] = option == BossRoomsExitType.PALACE;
+                bossRoomsExitToPalace[i] = option == BossRoomsExitType.PALACE;
             }
         }
         else
         {
             for (int i = 0; i < 6; i++)
             {
-                properties.BossRoomsExitToPalace[i] = bossRoomsExitType == BossRoomsExitType.PALACE;
+                bossRoomsExitToPalace[i] = bossRoomsExitType == BossRoomsExitType.PALACE;
             }
         }
         // override BossRoomsExitToPalace when not supported
@@ -1337,19 +1379,21 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             {
                 case PalaceStyle.VANILLA:
                 case PalaceStyle.TOWER:
-                    properties.BossRoomsExitToPalace[i] = false;
+                    bossRoomsExitToPalace[i] = false;
                     break;
                 case PalaceStyle.MIRROR:
                     if (!properties.AllowV4Rooms && !properties.AllowV5_0Rooms)
                     {
                         // Vanilla has no passthrough item rooms to match a passthrough boss room
-                        properties.BossRoomsExitToPalace[i] = false;
+                        bossRoomsExitToPalace[i] = false;
                     }
                     break;
             }
         }
-        properties.BossRoomsExitToPalace[6] = false;
+        bossRoomsExitToPalace[6] = false;
+        properties.BossRoomsExitToPalace = bossRoomsExitToPalace;
         properties.PalaceDropStyle = palaceDropStyle;
+        properties.DropsMayBypassBosses = dropsMayBypassBosses;
 
         properties.NoDuplicateRooms = noDuplicateRoomsByEnemies;
         properties.NoDuplicateRoomsBySideview = noDuplicateRoomsByLayout;
@@ -1381,7 +1425,9 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.MagicEffectiveness = magicEffectiveness;
         properties.LifeEffectiveness = includeDifficulty ? lifeEffectiveness : LifeEffectiveness.VANILLA;
         properties.ShuffleLifeRefill = shuffleLifeRefillAmount;
-        properties.ShuffleSpellLocations = shuffleSpellLocations ?? GetIndeterminateFlagValue(r);
+        //If spells are in the shuffle pool, shuffle spells means nothing, so disable it
+        properties.ShuffleSpellLocations = shuffleSpellLocationsIncluded() && !properties.IncludeSpellsInShuffle
+            && (shuffleSpellLocations ?? GetIndeterminateFlagValue(r));
         properties.DisableMagicRecs = disableMagicContainerRequirements ?? GetIndeterminateFlagValue(r);
         properties.AttackCap = includeDifficulty ? attackLevelCap : 8;
         properties.MagicCap = includeDifficulty ? magicLevelCap : 8;
@@ -1389,26 +1435,25 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.ScaleLevels = includeDifficulty && scaleLevelRequirementsToCap;
 
         //Items
-        properties.ShuffleOverworldItems = shuffleOverworldItems ?? GetIndeterminateFlagValue(r);
-        //ShufflePalaceItems and MixOverworldPalaceItems moved up so they can be calculated before item room counts
+        //Also see fields set in AssignItemPoolProps()
         properties.RandomizeSmallItems = shuffleSmallItems;
         properties.ExtraKeys = palacesContainExtraKeys ?? GetIndeterminateFlagValue(r);
-        properties.NewKasutoBasementRequirement = randomizeNewKasutoJarRequirements ? r.Next(5,8) : 7;
+        properties.NewKasutoBasementRequirement = randomizeNewKasutoJarRequirements ? r.Next(5, 8) : 7;
+        properties.FastItemPickup = fastItemPickup;
         properties.AllowImportantItemDuplicates = allowImportantItemDuplicates;
-        properties.PbagItemShuffle = includePBagCavesInItemShuffle ?? GetIndeterminateFlagValue(r);
-        properties.StartWithSpellItems = removeSpellItems ?? GetIndeterminateFlagValue(r);
         properties.ShufflePbagXp = shufflePBagAmounts ?? GetIndeterminateFlagValue(r);
-        properties.IncludeQuestItemsInShuffle = includeQuestItemsInShuffle ?? GetIndeterminateFlagValue(r);
+        properties.IncludeBagusNoteInShuffle = includeBagusNoteInShuffleIncluded() && properties.ShuffleOverworldItems
+            && (includeBagusNoteInShuffle ?? GetIndeterminateFlagValue(r));
         properties.PreventSpellItemChains = preventSpellItemChains;
-        properties.IncludeSpellsInShuffle = includeSpellsInShuffle ?? GetIndeterminateFlagValue(r);
-        properties.IncludeSwordTechsInShuffle = includeSwordTechsInShuffle ?? GetIndeterminateFlagValue(r);
 
         //Drops
         properties.ShuffleItemDropFrequency = shuffleItemDropFrequency;
         if (randomizeDrops)
         {
+            bool retrySmallDrops = false;
             do
             {
+                using var rewrites = retrySmallDrops ? properties.AllowRewrites() : null;
                 properties.Smallbluejar = !smallEnemiesCanDropBlueJar && randomizeDrops ? r.Next(2) == 1 : smallEnemiesCanDropBlueJar;
                 properties.Smallredjar = !smallEnemiesCanDropRedJar && randomizeDrops ? r.Next(2) == 1 : smallEnemiesCanDropRedJar;
                 properties.Small50 = !smallEnemiesCanDropSmallBag && randomizeDrops ? r.Next(2) == 1 : smallEnemiesCanDropSmallBag;
@@ -1417,6 +1462,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                 properties.Small500 = !smallEnemiesCanDropXLBag && randomizeDrops ? r.Next(2) == 1 : smallEnemiesCanDropXLBag;
                 properties.Small1up = !smallEnemiesCanDrop1up && randomizeDrops ? r.Next(2) == 1 : smallEnemiesCanDrop1up;
                 properties.Smallkey = !smallEnemiesCanDropKey && randomizeDrops ? r.Next(2) == 1 : smallEnemiesCanDropKey;
+                retrySmallDrops = true;
             } while (properties is { Smallbluejar: false, Smallredjar: false, Small50: false, Small100: false, Small200: false, Small500: false, Small1up: false, Smallkey: false });
         }
         else
@@ -1432,8 +1478,10 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         }
         if (randomizeDrops)
         {
+            bool retryLargeDrops = false;
             do
             {
+                using var rewrites = retryLargeDrops ? properties.AllowRewrites() : null;
                 properties.Largebluejar = !largeEnemiesCanDropBlueJar && randomizeDrops ? r.Next(2) == 1 : largeEnemiesCanDropBlueJar;
                 properties.Largeredjar = !largeEnemiesCanDropRedJar && randomizeDrops ? r.Next(2) == 1 : largeEnemiesCanDropRedJar;
                 properties.Large50 = !largeEnemiesCanDropSmallBag && randomizeDrops ? r.Next(2) == 1 : largeEnemiesCanDropSmallBag;
@@ -1442,6 +1490,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                 properties.Large500 = !largeEnemiesCanDropXLBag && randomizeDrops ? r.Next(2) == 1 : largeEnemiesCanDropXLBag;
                 properties.Large1up = !largeEnemiesCanDrop1up && randomizeDrops ? r.Next(2) == 1 : largeEnemiesCanDrop1up;
                 properties.Largekey = !largeEnemiesCanDropKey && randomizeDrops ? r.Next(2) == 1 : largeEnemiesCanDropKey;
+                retryLargeDrops = true;
             } while (properties is { Largebluejar: false, Largeredjar: false, Large50: false, Large100: false, Large200: false, Large500: false, Large1up: false, Largekey: false });
         }
         else
@@ -1490,6 +1539,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         };
         properties.JumpAlwaysOn = jumpAlwaysOn;
         properties.DashAlwaysOn = dashAlwaysOn;
+        properties.FasterDashFairy = fasterDashFairy;
         properties.FluteWarpMode = fluteWarpMode;
         properties.FastCast = fastSpellCasting;
         properties.BeamSprite = beamSprite;
@@ -1500,12 +1550,14 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.DisableUnsafeMusic = disableUnsafeMusic;
         properties.CharSprite = sprite;
         properties.ChangeItemSprites = changeItemSprites;
+        properties.ChangeEnemySprites = changeEnemySprites;
         properties.TunicColor = tunic;
         properties.SkinTone = skinTone;
         properties.OutlineColor = tunicOutline;
         properties.ShieldColor = shieldTunic;
         properties.UpAC1 = upAOnController1;
         properties.DarkenThunderbird = darkenThunderbird;
+        properties.HorizontalBossBarsGP = horizontalBossBarsGP;
         properties.RemoveFlashing = removeFlashing;
         //Removed the option to select this for now.
         properties.UseCustomRooms = false;
@@ -1513,11 +1565,17 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.DisableHUDLag = disableHUDLag;
         properties.RandomizeKnockback = randomizeKnockback;
 
+        NormalizeProperties(properties);
+        return properties;
+    }
+
+    private static void NormalizeProperties(RandomizerProperties properties)
+    {
+        using var rewrites = properties.AllowRewrites();
+
         //"Server" side validation
         //This is a replication of a bunch of logic from the UI so that configurations from sources other than the UI (YAML?)
         //or indeterminately generated properties still correspond to sanity. Without this you get randomly ungeneratable seeds.
-
-        bool rerollPalaceItemRoomCounts = false;
 
         if (!properties.ShuffleEncounters)
         {
@@ -1525,25 +1583,9 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             properties.IncludeLavaInEncounterShuffle = false;
         }
 
-        if(properties.IncludeSwordTechsInShuffle)
-        {
-            properties.SwapUpAndDownStab = false;
-        }
-
         if (properties is { ShuffleOverworldEnemies: false, ShufflePalaceEnemies: false })
         {
             properties.MixLargeAndSmallEnemies = false;
-        }
-
-        if (!properties.ShufflePalaceItems || !properties.ShuffleOverworldItems)
-        {
-            properties.MixOverworldPalaceItems = false;
-            rerollPalaceItemRoomCounts = true;
-        }
-
-        if (!properties.ShuffleOverworldItems)
-        {
-            properties.PbagItemShuffle = false;
         }
 
         if (properties.RequireTbird)
@@ -1582,33 +1624,98 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         {
             Debug.Assert(properties.LinkedFireSpell == null);
         }
+    }
 
-        //If spells are in the shuffle pool, shuffle spells means nothing, so disable it
-        if(properties.IncludeSpellsInShuffle)
-        {
-            properties.ShuffleSpellLocations = false;
-        }
+#if Z2R_DIAGNOSTICS
+    private static void TraceItemAllocationRetry(long attempt, string phase, RandomizerProperties properties)
+    {
+        if (!Diag.IsSample(attempt)) return;
 
-        //Same principle with sword techs in the pool meaning swap stabs is meaningless.
-        if (properties.IncludeSwordTechsInShuffle)
+        Diag.Trace("config.item-allocation", $"attempt={attempt} phase={phase} reason=insufficient-item-space "
+            + $"hearts={properties.StartHearts}/{properties.MaxHearts} "
+            + $"magic={properties.StartMagicContainers}/{properties.MaxMagicContainers} "
+            + $"mixItems={properties.MixOverworldPalaceItems} shuffleOverworld={properties.ShuffleOverworldItems} "
+            + $"shufflePalaces={properties.ShufflePalaceItems} pbagCaves={properties.PbagItemShuffle} "
+            + $"palaceItemRooms=[{string.Join(",", properties.PalaceItemRoomCounts)}]");
+    }
+#endif
+
+    private void ExportBiomes(RandomizerProperties properties, Random r)
+    {
+        if (westBiome.IsMetastyle())
         {
-            properties.SwapUpAndDownStab = false;
-        }
-    
-        if(rerollPalaceItemRoomCounts)
-        {
-            do
+            List<Biome> allowedBiomes = Enums.GetShufflableList<Biome>().Where(i => i.IsWestBiome()).ToList();
+            if (!westBiome.IncludesVanilla()) { allowedBiomes.RemoveAll(biome => biome is Biome.VANILLA); }
+            if (!westBiome.IncludesVanillaShuffle()) { allowedBiomes.RemoveAll(biome => biome is Biome.VANILLA_SHUFFLE); }
+            if (eastBiome is Biome.RANDOM_UNIQUE)
             {
-                AssignPalaceItemCounts(properties, r);
+                allowedBiomes.RemoveAll(b => eastBiome.IsSimilar(b)); // must not use properties.EastBiome here since that is not yet rolled
+                allowedBiomes.RemoveAll(b => dmBiome.IsSimilar(b)); // these might be meta styles - that's fine to (not) remove
             }
-            while (!properties.HasEnoughSpaceToAllocateItems());
+            properties.WestBiome = allowedBiomes.Sample(r);
+        }
+        else if (westBiome == Biome.CANYON)
+        {
+            properties.WestBiome = r.Next(2) == 0 ? Biome.CANYON : Biome.DRY_CANYON;
+        }
+        else
+        {
+            properties.WestBiome = westBiome;
         }
 
-        return properties;
+        if (eastBiome.IsMetastyle())
+        {
+            List<Biome> allowedBiomes = Enums.GetShufflableList<Biome>().Where(i => i.IsEastBiome()).ToList();
+            if (!eastBiome.IncludesVanilla()) { allowedBiomes.RemoveAll(biome => biome is Biome.VANILLA); }
+            if (!eastBiome.IncludesVanillaShuffle()) { allowedBiomes.RemoveAll(biome => biome is Biome.VANILLA_SHUFFLE); }
+            if (eastBiome is Biome.RANDOM_UNIQUE)
+            {
+                allowedBiomes.RemoveAll(b => properties.WestBiome.IsSimilar(b)); // must be properties.WestBiome as this is post-roll for meta styles
+                allowedBiomes.RemoveAll(b => dmBiome.IsSimilar(b));
+            }
+            properties.EastBiome = allowedBiomes.Sample(r);
+        }
+        else if (eastBiome == Biome.CANYON)
+        {
+            properties.EastBiome = r.Next(2) == 0 ? Biome.CANYON : Biome.DRY_CANYON;
+        }
+        else
+        {
+            properties.EastBiome = eastBiome;
+        }
+        if (dmBiome.IsMetastyle())
+        {
+            List<Biome> allowedBiomes = Enums.GetShufflableList<Biome>().Where(i => i.IsDMBiome()).ToList();
+            if (!dmBiome.IncludesVanilla()) { allowedBiomes.RemoveAll(biome => biome is Biome.VANILLA); }
+            if (!dmBiome.IncludesVanillaShuffle()) { allowedBiomes.RemoveAll(biome => biome is Biome.VANILLA_SHUFFLE); }
+            if (eastBiome is Biome.RANDOM_UNIQUE)
+            {
+                allowedBiomes.RemoveAll(b => properties.WestBiome.IsSimilar(b) || properties.EastBiome.IsSimilar(b));
+            }
+            properties.DmBiome = allowedBiomes.Sample(r);
+        }
+        else if (dmBiome == Biome.CANYON)
+        {
+            properties.DmBiome = r.Next(2) == 0 ? Biome.CANYON : Biome.DRY_CANYON;
+        }
+        else
+        {
+            properties.DmBiome = dmBiome;
+        }
+        if (mazeBiome == Biome.RANDOM)
+        {
+            List<Biome> allowedBiomes = Enums.GetShufflableList<Biome>().Where(i => i.IsMazeBiome()).ToList();
+            properties.MazeBiome = allowedBiomes.Sample(r);
+        }
+        else
+        {
+            properties.MazeBiome = mazeBiome;
+        }
     }
 
     public void ApplyDifficultyOnlySettings(RandomizerProperties properties, Random r)
     {
+        using var rewrites = properties.AllowRewrites();
         ShuffleStartingCollectables(POSSIBLE_DIFFICULTY_STARTING_ITEMS, startItemsLimit, shuffleStartingItems, properties, r);
         ResolveStartingTechniques(properties, r, includeDifficulty: true);
         properties.StartLives = ResolveStartingLives(r, includeDifficulty: true);
@@ -1626,6 +1733,30 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.EnemyXPDrops = enemyXPDrops;
     }
 
+    //Set properties that may affect item pool/location count. These must be set within the
+    //allocation loop so HasEnoughSpaceToAllocateItems() can validate the overworld and palace
+    //buckets independently before the item locations are finalized.
+    private void AssignItemPoolProps(RandomizerProperties properties, Random r)
+    {
+        properties.ShuffleOverworldItems = shuffleOverworldItems ?? GetIndeterminateFlagValue(r);
+        properties.ShufflePalaceItems = shufflePalaceItems ?? GetIndeterminateFlagValue(r);
+        // Gate children on resolved parents before validating item capacity. An indeterminate
+        // configuration parent can be available in the UI but roll off for this seed.
+        properties.MixOverworldPalaceItems = mixOverworldAndPalaceItemsIncluded() && properties.ShufflePalaceItems && properties.ShuffleOverworldItems
+            && (mixOverworldAndPalaceItems ?? GetIndeterminateFlagValue(r));
+        properties.IncludeSpellsInShuffle = includeSpellsInShuffleIncluded() && properties.ShuffleOverworldItems
+            && (includeSpellsInShuffle ?? GetIndeterminateFlagValue(r));
+        properties.IncludeSwordTechsInShuffle = includeSwordTechsInShuffleIncluded() && properties.ShuffleOverworldItems
+            && (includeSwordTechsInShuffle ?? GetIndeterminateFlagValue(r));
+        properties.IncludeQuestItemsInShuffle = includeQuestItemsInShuffleIncluded() && properties.ShuffleOverworldItems
+            && (includeQuestItemsInShuffle ?? GetIndeterminateFlagValue(r));
+        properties.StartWithSpellItems = removeSpellItems ?? GetIndeterminateFlagValue(r);
+        properties.PbagItemShuffle = includePBagCavesInItemShuffleIncluded() && properties.ShuffleOverworldItems
+            && (includePBagCavesInItemShuffle ?? GetIndeterminateFlagValue(r));
+        properties.TownQuestLocationsAreMinorItems = townQuestLocationsAreMinorItemsIncluded() && properties.ShuffleOverworldItems
+            && (properties.IncludeSwordTechsInShuffle || properties.IncludeQuestItemsInShuffle) && townQuestLocationsAreMinorItems;
+    }
+
     public void AssignPalaceItemCounts(RandomizerProperties properties, Random r)
     {
         //I'm not sure whether I like the bias introduced in generating random values and then capping them
@@ -1634,6 +1765,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         int[] palaceItemRoomsMax = GetPalaceItemRoomMaxCounts(palaceItemRoomCount, properties.PalaceLengths);
         int[] palaceItemRoomsLimit = GetPalaceItemRoomLimits(properties.PalaceStyles);
 
+        int[] palaceItemRoomCounts = new int[7];
         switch (palaceItemRoomCount)
         {
             case PalaceItemRoomCount.RANDOM_INCLUDE_ZERO:
@@ -1642,12 +1774,12 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                 {
                     var roll = r.Next(palaceItemRoomsMin[i], palaceItemRoomsMax[i] + 1);
                     var capped = Math.Min(roll, palaceItemRoomsLimit[i]);
-                    properties.PalaceItemRoomCounts[i] = capped;
+                    palaceItemRoomCounts[i] = capped;
                 }
                 properties.UsePalaceItemRoomCountIndicator = true;
                 break;
             default:
-                properties.PalaceItemRoomCounts = Enumerable.Repeat((int)palaceItemRoomCount, 7).ToArray();
+                palaceItemRoomCounts = Enumerable.Repeat((int)palaceItemRoomCount, 7).ToArray();
                 properties.UsePalaceItemRoomCountIndicator = false;
                 break;
         }
@@ -1658,24 +1790,25 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         {
             for (int i = 0; i < 6; i++)
             {
-                properties.PalaceItemRoomCounts[i] = int.Max(properties.PalaceItemRoomCounts[i], 1);
+                palaceItemRoomCounts[i] = int.Max(palaceItemRoomCounts[i], 1);
             }
         }
 
         //If mixed palace/overworld items is off, places must contain at least 6 items total so there is a place to put the items
         if (!properties.MixOverworldPalaceItems)
         {
-            while (properties.PalaceItemRoomCounts.Sum() < 6)
+            while (palaceItemRoomCounts.Sum() < 6)
             {
                 int i = r.Next(6);
-                if (properties.PalaceItemRoomCounts[i] < palaceItemRoomsLimit[i])
+                if (palaceItemRoomCounts[i] < palaceItemRoomsLimit[i])
                 {
-                    properties.PalaceItemRoomCounts[i]++;
+                    palaceItemRoomCounts[i]++;
                 }
             }
         }
         //for ease of some calculations, add a count in for GP that is always 0
-        properties.PalaceItemRoomCounts[6] = 0;
+        palaceItemRoomCounts[6] = 0;
+        properties.PalaceItemRoomCounts = palaceItemRoomCounts;
     }
 
     /// Note: this value can be limited by other things, like the style being Vanilla
@@ -1715,6 +1848,14 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         }).ToArray();
     }
 
+    private void ValidateRemovalOptions()
+    {
+        if (lockedDoorsBlockFairy != false && removeMagicKey && (!keyLogicIncluded() || keyLogic != KeyLogicOption.KEYS_PER_PALACE_SOLVABLE))
+        {
+            throw new UserFacingException("Incompatible Removal Flags", "Removing Magic Key while Fairy is blocked by locked doors requires Keys Per Palace Solvable key logic.");
+        }
+    }
+
     /// Let the user know when their combination of flags will not be
     /// possible to achieve.
     /// 
@@ -1722,19 +1863,43 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     /// scenario should work.
     public void CheckForFlagConflicts()
     {
-        int requiredMinorItemReplacements = Math.Max(0, 4 - ((startingHeartContainersMax ?? 4)));
-        if (CountPossibleMinorItems() < requiredMinorItemReplacements)
+        ValidateRemovalOptions();
+
+        (int overworldMinorItemCount, int palaceMinorItemCount) = CountPossibleMinorItems();
+        if (mixOverworldAndPalaceItemsIncluded() && mixOverworldAndPalaceItems == true)
         {
-            throw new UserFacingException("Impossible Item Flags", "Not enough possible item locations for removed palace items.\n\nAdd more starting items or more palace items.");
+            if (overworldMinorItemCount + palaceMinorItemCount < 0)
+            {
+                throw new UserFacingException("Impossible Item Flags", "Not enough possible item locations for removed palace items.\n\nAdd more starting items or more palace items.");
+            }
+        }
+        else
+        {
+            if (overworldMinorItemCount < 0)
+            {
+                throw new UserFacingException("Impossible Item Flags", "Not enough possible item locations for overworld items.\n\nAdd more starting Heart/Magic containers.");
+            }
+            if (palaceMinorItemCount < 0)
+            {
+                throw new UserFacingException("Impossible Item Flags", "Not enough possible item locations for removed palace items.\n\nAdd more starting items or more palace items.");
+            }
         }
 
-        if (noDuplicateRoomsByLayout || noDuplicateRoomsByEnemies)
+        if (noDuplicateRoomsByLayoutIncluded() && (noDuplicateRoomsByLayout || noDuplicateRoomsByEnemies))
         {
             // if current palace generation logic changes, this should be updated
             int potentialRoomPools = 0;
-            if (includeVanillaRooms != false) { potentialRoomPools++; }
-            if (includev4_0Rooms != false) { potentialRoomPools++; }
-            if (includev5_0Rooms != false) { potentialRoomPools++; }
+            switch (roomPoolOption)
+            {
+                case RoomPoolOption.USE_CHECKBOXES:
+                    if (includeVanillaRooms != false) { potentialRoomPools++; }
+                    if (includev4_0Rooms != false) { potentialRoomPools++; }
+                    if (includev5_0Rooms != false) { potentialRoomPools++; }
+                    break;
+                default:
+                    potentialRoomPools = RoomPoolConfigs.PotentialRoomPools(roomPoolOption);
+                    break;
+            }
             if (potentialRoomPools < 2)
             {
                 throw new UserFacingException("Incompatible Palace Flags", "Not enough palace rooms in the pool.\n\nUnder the Palaces tab, include more room groups or disable No Duplicate Rooms.");
@@ -1800,7 +1965,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         };
     }
 
-    private void ShuffleStartingCollectables(Collectable[] possibleCollectables, StartingResourceLimit limit, bool shuffleRandom, 
+    private void ShuffleStartingCollectables(Collectable[] possibleCollectables, StartingResourceLimit limit, bool shuffleRandom,
         RandomizerProperties properties, Random r)
     {
         int itemLimit = limit.AsInt();
@@ -1816,7 +1981,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             {
                 break;
             }
-            if (StartsWithCollectable(collectable))
+            if (StartsWithCollectable(collectable) && !properties.RemoveItems.Contains(collectable))
             {
                 startingItems.Add(collectable);
             }
@@ -1830,7 +1995,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                 {
                     break;
                 }
-                if (!StartsWithCollectable(collectable))
+                if (!StartsWithCollectable(collectable) && !properties.RemoveItems.Contains(collectable))
                 {
                     if (r.Next(4) == 0)
                     {
@@ -1848,9 +2013,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
     private (int StartHearts, int MaxHearts) ResolveHeartSettings(Random r)
     {
-        int startHeartsMin = startingHeartContainersMin ?? r.Next(1, 9);
-        int startHeartsMax = startingHeartContainersMax ?? r.Next(startHeartsMin, 9);
-        int startHearts = r.Next(startHeartsMin, startHeartsMax + 1);
+        int startHearts = r.Next(startingHeartContainersMin, startingHeartContainersMax + 1);
         int maxHearts = ResolveMaxHearts(r, startHearts);
         maxHearts = Math.Max(maxHearts, startHearts);
         return (startHearts, maxHearts);
@@ -1882,6 +2045,10 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     {
         if (!includeDifficulty)
         {
+            // For "shared difficulty" seeds these are all considered OFF and
+            // will be placed into the item logic regardless of personal settings
+            properties.StartCandle = false;
+            properties.StartCross = false;
             properties.StartWithDownstab = false;
             properties.StartWithUpstab = false;
             return;
@@ -1939,82 +2106,126 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         };
     }
 
-    private int CountPossibleMinorItems()
+    public (int OverworldMinorItemCount, int PalaceMinorItemCount) CountPossibleMinorItems()
     {
-        int count = 3, hardStartItemsCount = 0;
+        int overworldMinorItemCount = 0;
+        int palaceMinorItemCount = 0;
+        int mustExistContainers = 0;
 
-        hardStartItemsCount += !shareSeedAcrossDifficulty && (shuffleStartingItems || startWithCandle) ? 1 : 0;
-        hardStartItemsCount += shuffleStartingItems || startWithBoots ? 1 : 0;
-        hardStartItemsCount += !shareSeedAcrossDifficulty && (shuffleStartingItems || startWithCross) ? 1 : 0;
-        hardStartItemsCount += shuffleStartingItems || startWithFlute ? 1 : 0;
-        hardStartItemsCount += shuffleStartingItems || startWithGlove ? 1 : 0;
-        hardStartItemsCount += shuffleStartingItems || startWithHammer ? 1 : 0;
-        hardStartItemsCount += shuffleStartingItems || startWithMagicKey ? 1 : 0;
-        hardStartItemsCount += shuffleStartingItems || startWithRaft ? 1 : 0;
-
-        int possibleStartItemLimit = shareSeedAcrossDifficulty
-            ? Math.Min(startItemsLimit.AsInt(), POSSIBLE_SHARED_STARTING_ITEMS.Length)
-            : startItemsLimit.AsInt();
-        count += Math.Max(hardStartItemsCount, shuffleStartingItems ? possibleStartItemLimit : 0);
-
-        if(includeSpellsInShuffle ?? true)
+        // The pbag caves are available only if they are included in the item shuffle.
+        // When excluded, items may no longer overflow into them like in the old versions.
+        if (shuffleOverworldItems != false && includePBagCavesInItemShuffle != false && westBiome.InItemShuffle())
         {
-            hardStartItemsCount = 0;
-            hardStartItemsCount += shuffleStartingSpells || startWithShield ? 1 : 0;
-            hardStartItemsCount += shuffleStartingSpells || startWithJump ? 1 : 0;
-            hardStartItemsCount += shuffleStartingSpells || startWithLife ? 1 : 0;
-            hardStartItemsCount += shuffleStartingSpells || startWithFairy ? 1 : 0;
-            hardStartItemsCount += shuffleStartingSpells || startWithFire ? 1 : 0;
-            hardStartItemsCount += shuffleStartingSpells || startWithReflect ? 1 : 0;
-            hardStartItemsCount += shuffleStartingSpells || startWithSpellSpell ? 1 : 0;
-            hardStartItemsCount += shuffleStartingSpells || startWithThunder ? 1 : 0;
-
-            count += Math.Max(hardStartItemsCount, shuffleStartingItems ? startItemsLimit.AsInt() : 0);
+            overworldMinorItemCount += 1;
+        }
+        if (shuffleOverworldItems != false && includePBagCavesInItemShuffle != false && eastBiome.InItemShuffle())
+        {
+            overworldMinorItemCount += 2;
+        }
+        // Continents excluded from the item shuffle by their biome must retain their vanilla containers.
+        // Disabling overworld item shuffling alone still allows surplus containers to be replaced.
+        if (!westBiome.InItemShuffle())
+        {
+            mustExistContainers += 2;
+        }
+        if (!eastBiome.InItemShuffle())
+        {
+            mustExistContainers += 2;
         }
 
-        if(includeSwordTechsInShuffle ?? true)
+        int overworldStartMinorItemCount = 0;
+        int palaceStartMinorItemCount = 0;
+        if (shufflePalaceItems != false && westBiome.InItemShuffle())
         {
-            hardStartItemsCount += startingTechniques switch
+            palaceStartMinorItemCount += !shareSeedAcrossDifficulty && (shuffleStartingItems || startWithCandle) ? 1 : 0;
+            palaceStartMinorItemCount += shuffleStartingItems || startWithGlove ? 1 : 0;
+            palaceStartMinorItemCount += shuffleStartingItems || startWithRaft ? 1 : 0;
+        }
+        if (shuffleOverworldItems != false && dmBiome.InItemShuffle())
+        {
+            overworldStartMinorItemCount += shuffleStartingItems || startWithHammer ? 1 : 0;
+        }
+        if (shufflePalaceItems != false && mazeBiome.InItemShuffle())
+        {
+            palaceStartMinorItemCount += shuffleStartingItems || startWithBoots ? 1 : 0;
+        }
+        if (shufflePalaceItems != false && eastBiome.InItemShuffle())
+        {
+            palaceStartMinorItemCount += shuffleStartingItems || startWithFlute ? 1 : 0;
+            palaceStartMinorItemCount += !shareSeedAcrossDifficulty && (shuffleStartingItems || startWithCross) ? 1 : 0;
+        }
+        if (shuffleOverworldItems != false && eastBiome.InItemShuffle())
+        {
+            overworldStartMinorItemCount += shuffleStartingItems || startWithMagicKey || removeMagicKey ? 1 : 0;
+        }
+
+        int startItemsOverflow = Math.Min(0, palaceStartMinorItemCount + overworldStartMinorItemCount - (shuffleStartingItems ? startItemsLimit.AsInt() : 0));
+        // overflow distribution between overworld items and palace items could be improved here (but needed for when the pools are not mixed)
+        overworldMinorItemCount += Math.Max(0, overworldStartMinorItemCount - startItemsOverflow);
+        palaceMinorItemCount += Math.Max(0, palaceStartMinorItemCount - startItemsOverflow);
+
+        if (includeSpellsInShuffleIncluded() && includeSpellsInShuffle != false)
+        {
+            int spellStartMinorItemCount = 0;
+            spellStartMinorItemCount += shuffleStartingSpells || startWithShield ? 1 : 0;
+            spellStartMinorItemCount += shuffleStartingSpells || startWithJump ? 1 : 0;
+            spellStartMinorItemCount += shuffleStartingSpells || startWithLife ? 1 : 0;
+            spellStartMinorItemCount += shuffleStartingSpells || startWithFairy ? 1 : 0;
+            spellStartMinorItemCount += shuffleStartingSpells || startWithFire ? 1 : 0;
+            spellStartMinorItemCount += shuffleStartingSpells || startWithReflect ? 1 : 0;
+            spellStartMinorItemCount += shuffleStartingSpells || startWithSpellSpell ? 1 : 0;
+            spellStartMinorItemCount += shuffleStartingSpells || startWithThunder ? 1 : 0;
+
+            overworldMinorItemCount += Math.Min(shuffleStartingItems ? 8 : spellStartMinorItemCount, startSpellsLimit.AsInt());
+        }
+
+        if (townQuestLocationsAreMinorItemsIncluded() && townQuestLocationsAreMinorItems)
+        {
+            if (includeQuestItemsInShuffle != false)
             {
-                StartingTechs.DOWNSTAB => 1,
-                StartingTechs.UPSTAB => 1,
-                StartingTechs.BOTH => 2,
-                StartingTechs.RANDOM => 2,
-                StartingTechs.NONE => 0,
-                _ => throw new Exception("Unrecognized starting tech option")
-            };
+                if (westBiome.InItemShuffle()) { overworldMinorItemCount -= 1; }
+                if (eastBiome.InItemShuffle()) { overworldMinorItemCount -= 1; }
+            }
+            if (includeSwordTechsInShuffle != false)
+            {
+                if (westBiome.InItemShuffle()) { overworldMinorItemCount -= 1; }
+                if (eastBiome.InItemShuffle()) { overworldMinorItemCount -= 1; }
+            }
         }
 
-        int heartContainerReplacementSmallItemsCount = maxHeartContainers switch
+        var minMaxHearts = maxHeartContainers == MaxHeartsOption.RANDOM ? MaxHeartsOption.ONE : maxHeartContainers;
+        var minHeartsInPool = minMaxHearts.HeartsInPool(startingHeartContainersMax);
+        var minMagicContainersInPool = 8 - startingMagicContainersMax;
+        // A random heart maximum may still resolve to eight; check whether fixed pickups can fit.
+        var maxHeartsForFixedContainers = maxHeartContainers == MaxHeartsOption.RANDOM ? MaxHeartsOption.EIGHT : maxHeartContainers;
+        if (maxHeartsForFixedContainers.HeartsInPool(startingHeartContainersMax) < mustExistContainers)
         {
-            MaxHeartsOption.EIGHT => 4 - (8 - (startingHeartContainersMax ?? 8)),
-            MaxHeartsOption.SEVEN => 4 - (7 - (startingHeartContainersMax ?? 8)),
-            MaxHeartsOption.SIX => 4 - (6 - (startingHeartContainersMax ?? 8)),
-            MaxHeartsOption.FIVE => 4 - (5 - (startingHeartContainersMax ?? 8)),
-            MaxHeartsOption.FOUR => 4 - (4 - (startingHeartContainersMax ?? 8)),
-            MaxHeartsOption.THREE => 4 - (3 - (startingHeartContainersMax ?? 8)),
-            MaxHeartsOption.TWO => 4 - (2 - (startingHeartContainersMax ?? 8)),
-            MaxHeartsOption.ONE => 4 - (1 - (startingHeartContainersMax ?? 8)),
-            MaxHeartsOption.PLUS_ONE => 3,
-            MaxHeartsOption.PLUS_TWO => 2,
-            MaxHeartsOption.PLUS_THREE => 1,
-            MaxHeartsOption.PLUS_FOUR => 0,
-            MaxHeartsOption.RANDOM => 4 - (startingHeartContainersMax ?? 1),
-            _ => throw new Exception("Unrecognized Max Hearts in CountPossibleMinorItems")
-        };
+            throw new UserFacingException("Heart Container Mismatch", "Unshuffled West and East must each contain their two vanilla Heart Containers. Your starting and maximum container configuration does not allow this.");
+        }
+        if (minMagicContainersInPool < mustExistContainers)
+        {
+            throw new UserFacingException("Magic Container Mismatch", "Unshuffled West and East must each contain their two vanilla Magic Containers. Your starting container configuration does not allow this.");
+        }
 
-        count += heartContainerReplacementSmallItemsCount;
-
-        count += 4 - (8 - (startingMagicContainersMax ?? 8));
+        int heartContainerAdjustment = 4 - minHeartsInPool;
+        int magicContainerAdjustment = 4 - minMagicContainersInPool;
+        if (shuffleOverworldItems == false)
+        {
+            // Surplus containers can be removed, but their unshuffled locations cannot hold excess items.
+            overworldMinorItemCount = Math.Min(0, heartContainerAdjustment) + Math.Min(0, magicContainerAdjustment);
+        }
+        else
+        {
+            overworldMinorItemCount += heartContainerAdjustment + magicContainerAdjustment;
+        }
 
         var palaceLengthsMax = Palaces.VANILLA_LENGTHS[..6].Select(n => Palaces.MaxLengthRoll(n, normalPalaceLength)).ToArray();
         var itemCountMaxRoll = GetPalaceItemRoomMaxCounts(palaceItemRoomCount, palaceLengthsMax);
         var itemCountLimit = GetPalaceItemRoomLimits(Enumerable.Repeat(normalPalaceStyle, 6).ToArray());
         var palaceItemsMaxDiff = itemCountMaxRoll.Zip(itemCountLimit, Math.Min).Sum(n => n - 1);
+        palaceMinorItemCount += palaceItemsMaxDiff;
 
-        count += palaceItemsMaxDiff;
-
-        return count;
+        return (overworldMinorItemCount, palaceMinorItemCount);
     }
 
     private int GetDarkLinkMinDistance()

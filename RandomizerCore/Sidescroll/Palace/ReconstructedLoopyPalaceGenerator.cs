@@ -6,6 +6,15 @@ using System.Threading.Tasks;
 
 namespace Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 
+using Z2Randomizer.RandomizerCore.Sidescroll.Room;
+
+/// <summary>Builds a reconstructed palace with a preference for longer loops.</summary>
+/// <remarks>
+/// Removes drop rooms from the room pool and limits dead ends to entrances,
+/// boss rooms, and item rooms. When pairing open exits, it tries rooms farther
+/// away in the current graph first. Reachability also allows entering miniboss
+/// and final boss rooms while moving left.
+/// </remarks>
 public class ReconstructedLoopyPalaceGenerator(CancellationToken ct) : ReconstructedPalaceGenerator(ct)
 {
     internal override Task<Palace> GeneratePalace(RandomizerProperties props, RoomPool rooms, Random r, int roomCount, int palaceNumber, int attempt)
@@ -36,8 +45,11 @@ public class ReconstructedLoopyPalaceGenerator(CancellationToken ct) : Reconstru
         }
     }
 
-    public override bool AllReachable(Palace palace)
+    public override bool AllReachable(RandomizerProperties props, Palace palace)
     {
-        return palace.AllReachable(allowBossEnterLeft: palace.Number == 7);
+        return palace.AllReachable(
+            props,
+            allowMiniBossEnterGoingLeft: true,
+            allowFinalBossEnterGoingLeft: true);
     }
 }

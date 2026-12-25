@@ -251,8 +251,7 @@ BankPatchLinkDrawRoutine:
   +
   jsr SwapToPRG0
   jsr $EC02 ; let the double return go back to here
-  jsr SwapToSavedPRG
-  rts
+  jmp SwapToSavedPRG
 @Exit:
   ; double return to skip the OG drawing code
   pla
@@ -984,8 +983,7 @@ PatchLinkHitDispatch:
     ; otherwise a surviving enemy recoils mario like a melee sword hit would.
     lda #1
     sta $0B
-    jsr $E726
-    rts
+    jmp $E726
 @notStar:
   lda StatueTimer
   ora StatueChangeTimer
@@ -1127,8 +1125,7 @@ PatchLinkMain:
   stx $14
   lda $de   ; check if we can move
   beq @notfrozen
-    jsr ProcFireball_Bubble    ;process fireballs and air bubbles
-    rts
+    jmp ProcFireball_Bubble    ;process fireballs and air bubbles
 @notfrozen:
   ; Do some checks that happen every frame
   lda $0752 ; link is stuck in the mud
@@ -1917,7 +1914,7 @@ DownstabPierceShieldCollision:
     beq @normal
       ; check if we want to stab this kinda enemy
       ldx $10
-      lda $0444,x ; enemy vulnerability.
+      lda EnemyVulnerabilityDamageCodes,x
       cmp #6 ; type 6 is the type goomas head uses. wanna bounce on him still
       beq @normal
         clc ; downstab on a shield style enemy

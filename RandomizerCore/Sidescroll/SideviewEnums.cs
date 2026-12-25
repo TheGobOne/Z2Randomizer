@@ -114,6 +114,7 @@ public enum PalaceObject
     CRYSTAL_STATUE_03 = 0x03,
     CRYSTAL_STATUE_04 = 0x04,
     LOCKED_DOOR = 0x05,
+    DRAGON_HEAD_MIRRORED = 0x06, // palace 6 only, see ROM.AddMirroredDragonHead
     LARGE_CLOUD = 0x07,
     SMALL_CLOUD_08 = 0x08,
     IRON_KNUCKLE_STATUE = 0x09,
@@ -315,7 +316,7 @@ public static class ForestObjectExtensions
 
     public static SideviewMapCommand<O>[] ConvertTo<O>(SideviewMapCommand<ForestObject> command) where O : struct, Enum
     {
-        throw new NotImplementedException();    
+        throw new NotImplementedException();
     }
 }
 
@@ -507,6 +508,7 @@ public static class PalaceObjectExtensions
         {
             case PalaceObject.WINDOW:
             case PalaceObject.DRAGON_HEAD:
+            case PalaceObject.DRAGON_HEAD_MIRRORED:
             case PalaceObject.WOLF_HEAD:
             case PalaceObject.CRYSTAL_STATUE_03:
             case PalaceObject.CRYSTAL_STATUE_04:

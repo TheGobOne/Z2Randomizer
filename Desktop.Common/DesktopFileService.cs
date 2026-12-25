@@ -6,16 +6,20 @@ namespace Desktop.Common;
 public class DesktopFileService : IFileSystemService
 {
     private string SpriteBasePath { get; init; }
+    private string RoomsBasePath { get; init; }
     private string SettingsBasePath { get; init; }
     private string PalacesBasePath { get; init; }
     private string OSBasePath { get; init; }
+    private string UserRoomPoolsPath => Path.Combine(SettingsBasePath, RoomPoolsFolder);
+    private string BundledRoomPoolsPath => Path.Combine(PalacesBasePath, RoomPoolsFolder);
+    private const string RoomPoolsFolder = "RoomPools";
 
     public DesktopFileService()
     {
         if (OperatingSystem.IsWindows())
         {
             OSBasePath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        } 
+        }
         else if (OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("HOME") is not null)
         {
             OSBasePath = Path.Combine(Environment.GetEnvironmentVariable("HOME")!,
@@ -39,10 +43,22 @@ public class DesktopFileService : IFileSystemService
             SettingsBasePath = Path.Combine(OSBasePath, "Z2Randomizer");
         }
         SpriteBasePath = Path.Combine(AppContext.BaseDirectory, "Sprites");
+        RoomsBasePath = Path.Combine(AppContext.BaseDirectory, "Rooms");
         PalacesBasePath = Path.GetDirectoryName(AppContext.BaseDirectory)! + Path.DirectorySeparatorChar;
         Directory.CreateDirectory(SpriteBasePath);
         Directory.CreateDirectory(SettingsBasePath);
         Directory.CreateDirectory(PalacesBasePath);
+        Directory.CreateDirectory(UserRoomPoolsPath);
+
+        // Older versions read a single pool file directly from the settings folder.
+        var oldPool = Path.Combine(SettingsBasePath, "CustomRoomPool.yaml");
+        var newPool = Path.Combine(UserRoomPoolsPath, "CustomRoomPool.yaml");
+        if (File.Exists(oldPool) && !File.Exists(newPool))
+        {
+            // A locked file must not stop the app from starting. The next start tries again.
+            try { File.Move(oldPool, newPool); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     private string FullPath(IFileSystemService.RandomizerPath path, string filename) =>
@@ -51,8 +67,16 @@ public class DesktopFileService : IFileSystemService
             IFileSystemService.RandomizerPath.Sprites => Path.Combine(SpriteBasePath, filename),
             IFileSystemService.RandomizerPath.Settings => Path.Combine(SettingsBasePath, filename),
             IFileSystemService.RandomizerPath.Palaces => Path.Combine(PalacesBasePath, filename),
+            IFileSystemService.RandomizerPath.RoomPool => RoomPoolPath(filename),
+            IFileSystemService.RandomizerPath.Rooms => Path.Combine(RoomsBasePath, filename),
             _ => throw new ArgumentOutOfRangeException(nameof(path), path, null)
         };
+    private string RoomPoolPath(string filename)
+    {
+        var userPath = Path.Combine(UserRoomPoolsPath, filename);
+        return Path.Exists(userPath) ? userPath : Path.Combine(BundledRoomPoolsPath, filename);
+    }
+
     public Task<string> OpenFile(IFileSystemService.RandomizerPath path, string filename)
     {
         return File.ReadAllTextAsync(FullPath(path, filename));
@@ -78,6 +102,16 @@ public class DesktopFileService : IFileSystemService
 
     public Task<IEnumerable<string>> ListLocalFiles(IFileSystemService.RandomizerPath path)
     {
+        if (path == IFileSystemService.RandomizerPath.RoomPool)
+        {
+            // A pool in the settings folder replaces a bundled pool with the same name.
+            var pools = new[] { UserRoomPoolsPath, BundledRoomPoolsPath }
+                .Where(Directory.Exists)
+                .SelectMany(folder => Directory.GetFiles(folder))
+                .GroupBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First());
+            return Task.FromResult(pools);
+        }
         return Task.FromResult(Directory.GetFiles(FullPath(path, "")).AsEnumerable());
     }
 

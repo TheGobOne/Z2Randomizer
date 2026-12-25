@@ -1,13 +1,7 @@
-﻿using DynamicData;
-using FtRandoLib.Importer;
-using js65;
-using NLog;
-using NLog.Targets;
-using SD.Tools.BCLExtensions.CollectionsRelated;
-using System;
+﻿using System;
 using System.Buffers;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -16,10 +10,16 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using DynamicData;
+using NLog;
+using js65;
+using static js65.AsmModule;
+using FtRandoLib.Importer;
+using Z2Randomizer.RandomizerCore.Diagnostics;
 using Z2Randomizer.RandomizerCore.Enemy;
 using Z2Randomizer.RandomizerCore.Overworld;
-using Z2Randomizer.RandomizerCore.Sidescroll;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
+using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Z2Randomizer.RandomizerCore.Sidescroll.Town;
 
 namespace Z2Randomizer.RandomizerCore;
@@ -78,10 +78,9 @@ public class Hyrule
     //Continent connectors
     protected (Location, Location)[] connections = new (Location, Location)[4];
 
-    private int accessibleMagicContainers;
-    private int accessibleHeartContainers;
+    private readonly ReachabilitySimulation reachability;
 
-    public Dictionary<Collectable, bool> ItemGet { get; set; }
+    public GettableItemSet GettableItems { get; private set; }
     private List<Collectable> spellListOrder { get; set; }
 
     public WestHyrule westHyrule;
@@ -92,18 +91,20 @@ public class Hyrule
     public List<World> worlds;
     public List<Palace> palaces;
     public List<Room> rooms;
+    private Location? startLocation;
     public StatRandomizer randomizedStats;
     public DropRandomizer randomizedDrops;
 
     private static readonly Collectable[] minorItems = [Collectable.BLUE_JAR, Collectable.RED_JAR, Collectable.SMALL_BAG,
             Collectable.MEDIUM_BAG, Collectable.LARGE_BAG, Collectable.XL_BAG, Collectable.ONEUP, Collectable.KEY];
+    private static readonly Collectable[] minorItemsMinusKey = [Collectable.BLUE_JAR, Collectable.RED_JAR, Collectable.SMALL_BAG,
+            Collectable.MEDIUM_BAG, Collectable.LARGE_BAG, Collectable.XL_BAG, Collectable.ONEUP];
+
     private static readonly Collectable[] spellItems = [Collectable.TROPHY, Collectable.MEDICINE, Collectable.CHILD, Collectable.MIRROR, Collectable.WATER];
 
 
-    //DEBUG/STATS
-#pragma warning disable CS0414 // Field is assigned but its value is never used
-    private static int DEBUG_THRESHOLD = 200;
-#pragma warning restore CS0414 // Field is assigned but its value is never used
+    // Statistics consumed by Statistics/Result.cs. Reachability failures are also
+    // reported by the compile-time-gated diagnostics inside IsEverythingReachable.
     public DateTime startTime = DateTime.Now;
     // public DateTime startRandomizeStartingValuesTimestamp;
     public DateTime firstProcessOverworldTimestamp;
@@ -116,22 +117,13 @@ public class Hyrule
     public int totalDeathMountainGenerationAttempts = 0;
     public int isEverythingReachableFailures = 0;
 
-    public int itemGetReachableFailures = 0;
-    public int spellGetReachableFailures = 0;
-    public int heartContainerReachableFailures = 0;
-    public int magicContainerReachableFailures = 0;
-    public int logicallyRequiredLocationsReachableFailures = 0;
-
     public int timeSpentBuildingWest = 0;
     public int timeSpentBuildingEast = 0;
     public int timeSpentBuildingDM = 0;
     public int timeSpentBuildingMI = 0;
 
-    public int debug = 0;
-    public int totalReachableCheck = 0;
-
     public ROM ROMData { get; set; }
-    public RandomizerCore.Random r { get; set; }
+    public RandomizerCore.Primitives.Random r { get; set; }
     public string Flags { get; private set; }
     public int SeedHash { get; private set; }
     public RandomizerProperties Props
@@ -165,6 +157,7 @@ public class Hyrule
 
     private readonly NewAssemblerFn NewAssembler;
     private readonly PalaceRooms palaceRooms;
+    private readonly RoomPoolSpec? roomPool;
 
     // HACK: A few places in the app need to check if we are using mario mode, and i didn't feel like refactoring them
     // to have another bool parameter passed in.
@@ -183,11 +176,13 @@ public class Hyrule
     //going to be a massive project, so for now we're just ignoring the fact that basically every property
     //is not guaranteed to initialize to the analyzer
 #pragma warning disable CS8618
-    public Hyrule(NewAssemblerFn createAsm, PalaceRooms rooms)
+    public Hyrule(NewAssemblerFn createAsm, PalaceRooms rooms, RoomPoolSpec? roomPoolSpec)
 #pragma warning restore CS8618
     {
         NewAssembler = createAsm;
         palaceRooms = rooms;
+        roomPool = roomPoolSpec;
+        reachability = new(ItemLocations);
     }
     public async Task<RandomizerResult> Randomize(byte[] vanillaRomData, RandomizerConfiguration config, Func<string, Task> progress, CancellationToken ct)
     {
@@ -197,15 +192,21 @@ public class Hyrule
             World.ResetStats();
             Z2MarioModeEnabled = config.MarioMode;
 
-            SeedHash = BitConverter.ToInt32(MD5Hash.ComputeHash(Encoding.UTF8.GetBytes(config.Seed!)).AsSpan()[..4]);
+            SeedHash = MD5Hash.ComputeHashInt(Encoding.UTF8.GetBytes(config.Seed!));
             r = new Random(SeedHash);
             bool shareSeedAcrossDifficulty = config.ShareSeedAcrossDifficulty;
             Random? difficultyRng = shareSeedAcrossDifficulty ? CreateDifficultyRng(config.Seed) : null;
 
+#if Z2R_DIAGNOSTICS
+            using var diagnostics = new Diag.Generation(r, difficultyRng);
+            reachability.ResetDiagnostics();
+            Diag.Trace("seed", $"event=begin seed={config.Seed} flags={config.SerializeFlags()}");
+            diagnostics.Stage("config");
+#endif
             config.CheckForFlagConflicts();
             props = config.Export(r, includeDifficulty: !shareSeedAcrossDifficulty);
             //To make sure there isn't any similarity between the spoiler and non-spoiler versions of the seed, spin the RNG a bit.
-            if(config.GenerateSpoiler)
+            if (config.GenerateSpoiler)
             {
                 r.NextBytes(new byte[64]);
                 difficultyRng?.NextBytes(new byte[64]);
@@ -224,67 +225,78 @@ public class Hyrule
             logger.Info($"Started generation for flags: {Flags} sharedseedflags: {sharedSeedFlags} seed: {config.Seed} seedhash: {SeedHash}");
             //character = new Character(props);
 
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("palaces");
+#endif
             palaces = [];
-            ItemGet = [];
-            foreach (Collectable item in Enum.GetValues(typeof(Collectable)))
-            {
-                if (item.IsItemGetItem())
-                {
-                    ItemGet.Add(item, false);
-                }
-            }
-            ItemGet.Remove(props.ReplaceFireWithDash ? Collectable.FIRE_SPELL : Collectable.DASH_SPELL);
-            ItemGet.Remove(props.MarioMode ? Collectable.JUMP_SPELL : Collectable.TANOOKI);
+            GettableItems = new GettableItemSet.Builder()
+                .Excluding(
+                    props.ReplaceFireWithDash ? Collectable.FIRE_SPELL : Collectable.DASH_SPELL,
+                    props.MarioMode ? Collectable.JUMP_SPELL : Collectable.TANOOKI)
+                .Excluding(props.RemoveItems)
+                .StartingWith(Enum.GetValues<Collectable>().Where(collectable => props.StartsWithCollectable(collectable)))
+                .Build();
 
             reachableAreas = new HashSet<string>();
-            //areasByLocation = new SortedDictionary<string, List<Location>>();
 
             ROM.ValidateVanillaRom(ref vanillaRomData);
             // Make a copy of the vanilla data to prevent seed bleed
             ROMData = new ROM(vanillaRomData.ToArray(), true);
 
             bool raftIsRequired = IsRaftAlwaysRequired(props);
-            bool passedValidation = false;
             HashSet<int> freeBanks = [];
-            if (ct.IsCancellationRequested) { return new RandomizerResult(false); }
+            if (ct.IsCancellationRequested)
+            {
+                Diag.Trace("seed", "event=cancelled");
+                return new RandomizerResult(false);
+            }
+            palaceRooms.ValidateBundledOverrides();
             UpdateProgress(progress, ProgressEnum.GENERATING_PALACES);
 
-            while (palaces.Count != 7 || passedValidation == false)
+            bool usesCustomPool = props.RoomPoolOption == RoomPoolOption.CUSTOM &&
+                props.PalaceStyles.Any(style => !style.UsesVanillaRoomPool());
+            long palaceAttempts = 0;
+            while (palaces.Count != 7)
             {
+                ct.ThrowIfCancellationRequested();
+                palaceAttempts++;
+                Diag.Retry("palace.retry", palaceAttempts, $"event=begin count={palaces.Count}");
                 freeBanks = new(ROM.FreeRomBanks);
                 var palaceGenerator = new Palaces();
-                palaces = await palaceGenerator.CreatePalaces(r, props, palaceRooms, raftIsRequired, ct);
+                palaces = await palaceGenerator.CreatePalaces(r, props, palaceRooms, roomPool, raftIsRequired, ct);
 
                 if (palaces.Count == 0)
                 {
+                    if (usesCustomPool && palaceAttempts >= Palaces.CustomPoolAttemptLimit)
+                    {
+                        throw Palaces.CustomPoolFailure("Could not generate palaces with the current settings with the custom room pool.", props);
+                    }
                     continue;
                 }
 
                 //Randomize Enemies
-                if (props.ShufflePalaceEnemies)
-                {
-                    palaces.ForEach(i => i.RandomizeEnemies(props, r));
-                }
+                palaces.ForEach(i => i.RandomizeEnemies(props, r));
 
                 if (props.RandomizeSmallItems || props.ExtraKeys)
                 {
-                    palaces[0].RandomizeSmallItems(r, props.ExtraKeys);
-                    palaces[1].RandomizeSmallItems(r, props.ExtraKeys);
-                    palaces[2].RandomizeSmallItems(r, props.ExtraKeys);
-                    palaces[3].RandomizeSmallItems(r, props.ExtraKeys);
-                    palaces[4].RandomizeSmallItems(r, props.ExtraKeys);
-                    palaces[5].RandomizeSmallItems(r, props.ExtraKeys);
+                    RandomizeSmallPalaceItems(1);
+                    RandomizeSmallPalaceItems(2);
+                    RandomizeSmallPalaceItems(3);
+                    RandomizeSmallPalaceItems(4);
+                    RandomizeSmallPalaceItems(5);
+                    RandomizeSmallPalaceItems(6);
                     //Small items in GP shouldn't be randomized. This is intentional to keep
                     //the randomization in line with the original "shuffle" behavior
                     //palaces[6].RandomizeSmallItems(RNG, props.ExtraKeys);
                 }
 
-                AsmModule sideviewModule = new();
-                passedValidation = await FillPalaceRooms(sideviewModule);
-
-                assembler.Add(sideviewModule);
+                assembler.Add(PalaceRoomRomWriter.BuildRoomDataModule(palaces, ROMData));
+                Diag.Trace("palace", $"event=packed count={palaces.Count}");
             }
 
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("drops");
+#endif
             ROMData.WriteKasutoJarAmount(props.NewKasutoBasementRequirement);
             ROMData.DoHackyFixes();
             ROMData.AdjustGpProjectileDamage();
@@ -299,7 +311,13 @@ public class Hyrule
             if (props.DashAlwaysOn)
             {
                 ROMData.Put(0x13C3, [0x30, 0xD0]);
+                if (props.FasterDashFairy)
+                {
+                    ROMData.Put(0x12BB, [0x28, 0xD8]); // Fairy right, left velocities
+                    ROMData.Put(0x12BF, [0x28, 0xD8]); // Fairy down-right, down-left horizontal velocities
+                    ROMData.Put(0x12C3, [0x28, 0xD8]); // Fairy up-right, up-left horizontal velocities
                 }
+            }
 
             if (props.PermanentBeam)
             {
@@ -309,12 +327,22 @@ public class Hyrule
 
             ShortenWizards();
 
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("overworld");
+#endif
             firstProcessOverworldTimestamp = DateTime.Now;
             await ProcessOverworld(progress, ct);
 
-            if (ct.IsCancellationRequested) { return new RandomizerResult(false); }
+            if (ct.IsCancellationRequested)
+            {
+                Diag.Trace("seed", "event=cancelled");
+                return new RandomizerResult(false);
+            }
             UpdateProgress(progress, ProgressEnum.SHUFFLING_ENEMIES);
 
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("overworld-enemies");
+#endif
             if (props.ShuffleOverworldEnemies)
             {
                 // move a PRG1 background map to make space for more enemy data
@@ -352,9 +380,16 @@ public class Hyrule
                 ROMData.Put(0x17b19, 0x08); // give New Kasuto Basement access at start
             }
 
-            if (ct.IsCancellationRequested) { return new RandomizerResult(false); }
+            if (ct.IsCancellationRequested)
+            {
+                Diag.Trace("seed", "event=cancelled");
+                return new RandomizerResult(false);
+            }
             UpdateProgress(progress, ProgressEnum.GENERATING_HINTS);
 
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("hints-stats");
+#endif
             List<Text> texts = CustomTexts.GenerateTexts(ItemLocations(), ROMData.GetGameText(), props, r);
             randomizedStats = new(ROMData, props);
             randomizedStats.Randomize(r, skipDifficultyOnly: shareSeedAcrossDifficulty);
@@ -362,21 +397,28 @@ public class Hyrule
             // Apply difficulty after shared randomization, then let ApplyAsmPatches see full
             // props. A second ApplyAsm pass would re-claim PRG4/PRG5 free space (js65 sees it
             // as fully free) and clobber first-pass code like the palace elevator routines.
-            byte[]? sharedRngState = null;
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("difficulty");
+#endif
+            byte[]? sharedHash = null;
             if (shareSeedAcrossDifficulty)
             {
-                sharedRngState = new byte[32];
+                byte[] sharedRngState = new byte[32];
                 r.NextBytes(sharedRngState);
+                sharedHash = CalculateHash(sharedSeedFlags, SeedHash, CalculateRomHash(), sharedRngState);
 
                 config.ApplyDifficultyOnlySettings(props, difficultyRng!);
                 ReplaceDifficultyStartingItemsInWorld(difficultyRng!);
                 randomizedStats.RandomizeDifficultyOnly(difficultyRng!);
             }
 
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("customization");
+#endif
             randomizedStats.Write(ROMData);
 
             // ideally this should be calculated later, but custom music changes asm patches
-            byte[] randoRomHash = MD5Hash.ComputeHash(ROMData.rawdata);
+            byte[] randoRomHash = CalculateRomHash();
 
             // ROM changes after this will vary with customize tab options
             //Allows casting magic without requeueing a spell
@@ -396,17 +438,27 @@ public class Hyrule
             }
 
             UpdateProgress(progress, ProgressEnum.APPLYING_PATCHES);
-            ApplyAsmPatches(props, assembler, r, texts, ROMData, randomizedStats);
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("patches");
+#endif
+            ApplyAsmPatches(props, assembler, r, texts, ROMData, randomizedStats, startLocation!);
 
             UpdateProgress(progress, ProgressEnum.LINKING_ASSEMBLY);
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("link");
+#endif
             var rom = await ROMData.ApplyAsm(assembler);
             if (!rom.success)
             {
+                Diag.Block("seed", $"event=failed reason=link messages={string.Join(";", rom.messages)}");
                 return new RandomizerResult(false, null, null, string.Join(Environment.NewLine, rom.messages.Select(x => x.ToString())));
             }
             UpdateProgress(progress, ProgressEnum.FINISHING_UP);
             ROMData = new ROM(rom.romdata);
 
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("music");
+#endif
             if (randomizeMusic)
             {
                 string musicDir = "Music";
@@ -414,8 +466,8 @@ public class Hyrule
                     yamlLibPaths = new();
                 if (Directory.Exists(musicDir))
                 {
-                    var jsonExts = Z2Importer.JsonExtensions();
-                    var yamlExts = Z2Importer.YamlExtensions();
+                    var jsonExts = Importer.JsonExtensions();
+                    var yamlExts = Importer.YamlExtensions();
 
                     foreach (string path in Directory.EnumerateFiles(musicDir))
                     {
@@ -432,6 +484,7 @@ public class Hyrule
                 int triesLeft = 8;
                 while (!success)
                 {
+                    Diag.Trace("music.retry", $"attempt={9 - triesLeft}/8");
                     try
                     {
                         MusicRandomizer musicRnd = new(
@@ -458,59 +511,53 @@ public class Hyrule
                         logger.Debug(e, $"Song packing failed. {triesLeft} tries left.");
                     }
                 }
+#if Z2R_DIAGNOSTICS
+                Diag.Trace("rng", $"stage=music stream=music draws={musicRng.DrawCount} state={musicRng.GetState()}");
+#endif
             }
 
+#if Z2R_DIAGNOSTICS
+            diagnostics.Stage("finalize");
+#endif
             UpdateRom();
 
             byte[] z2Hash;
-            if (shareSeedAcrossDifficulty)
+            if (sharedHash != null)
             {
-                byte[] sharedHash = CalculateHash(sharedSeedFlags, SeedHash, randoRomHash, sharedRngState!);
-
                 byte[] difficultyRngState = new byte[32];
                 difficultyRng!.NextBytes(difficultyRngState);
                 byte[] finalHash = CalculateHash(Flags, SeedHash, randoRomHash, difficultyRngState);
                 z2Hash = CombineHashes(sharedHash, finalHash);
             }
             else
-                {
+            {
                 byte[] finalRngState = new byte[32];
                 r.NextBytes(finalRngState);
                 byte[] finalHash = CalculateHash(Flags, SeedHash, randoRomHash, finalRngState);
                 z2Hash = ConvertHash(finalHash);
                 SanitizeHashCharacters(z2Hash);
-                }
+            }
 
             if (Z2MarioModeEnabled && !IS_RANDOMIZED)
-                {
+            {
                 z2Hash = Util.ToGameText("VER. 2.0.0 ");
-                }
+            }
             ROMData.Put(0x17C2C, z2Hash);
             Hash = Util.FromGameText(z2Hash);
+            Diag.Trace("seed", $"event=success seed={config.Seed} hash={Hash}");
 
-            /*
-            if (UNSAFE_DEBUG)
-            {
-                PrintDebugSpoiler(LogLevel.Error);
-                //DEBUG
-                StringBuilder sb = new();
-                foreach (Palace palace in palaces)
-                {
-                    sb.AppendLine("Palace: " + palace.Number);
-                    foreach (Room room in palace.AllRooms.OrderBy(i => i.Map))
-                    {
-                        sb.AppendLine(room.DebugString());
-                    }
-                    File.WriteAllText("rooms.log", sb.ToString());
-                }
-            }*/
-            return new RandomizerResult(true, ROMData.rawdata, rom.debugfile, string.Join(Environment.NewLine, rom.messages.Select(x => x.ToString())));
+            return new RandomizerResult(true, ROMData.rawdata, rom.mlbfile, string.Join(Environment.NewLine, rom.messages.Select(x => x.ToString())));
         }
-        catch(Exception e)
+        catch (Exception e)
         {
             logger.Error(e);
-            Debug.WriteLine(e.StackTrace);
+            Diag.Block("seed", $"event=exception {e}");
             throw;
+        }
+
+        void RandomizeSmallPalaceItems(int palaceNumber)
+        {
+            palaces[palaceNumber - 1].RandomizeSmallItems(r, props.ExtraKeys, props.KeyLogic == KeyLogicOption.KEYS_PER_PALACE_SOLVABLE);
         }
     }
 
@@ -529,7 +576,37 @@ public class Hyrule
 
     private Js65ResolvedText? AsmFileResolveTextCallback(IReadOnlyList<string> basePaths, string path)
     {
-        return new Js65ResolvedText(0, Util.ReadResource($"Z2Randomizer.RandomizerCore.Asm.{path.Replace('/', '.').Replace('\\', '.')}"));
+        for (int index = 0; index < basePaths.Count; index++)
+        {
+            var parts = new List<string>();
+            bool valid = true;
+            foreach (string part in $"{basePaths[index]}/{path}".Replace('\\', '/').Split('/'))
+            {
+                if (part is "" or ".") continue;
+                if (part == "..")
+                {
+                    if (parts.Count == 0)
+                    {
+                        valid = false;
+                        break;
+                    }
+                    parts.RemoveAt(parts.Count - 1);
+                }
+                else
+                {
+                    parts.Add(part);
+                }
+            }
+
+            if (!valid) continue;
+            string resource = "Z2Randomizer.RandomizerCore.Asm." + string.Join('.', parts);
+            using var stream = typeof(Hyrule).Assembly.GetManifestResourceStream(resource);
+            if (stream == null) continue;
+            using var reader = new StreamReader(stream);
+            return new Js65ResolvedText(index, reader.ReadToEnd());
+        }
+
+        return null;
     }
 
     private static byte[] ConvertHash(byte[] hash)
@@ -550,19 +627,28 @@ public class Hyrule
         ];
     }
 
+    private byte[] CalculateRomHash()
+    {
+        // The assembler adds the palace rooms and patches to the ROM later. The version includes the commit, so it covers the patches.
+        var rooms = palaces.SelectMany(palace => palace.AllRooms).Where(room => room.Enabled)
+            .SelectMany(room => room.SideView.Concat(room.GeneratedEnemies!.Bytes));
+        string version = typeof(Hyrule).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        return MD5Hash.ComputeHash([.. ROMData.rawdata, .. rooms, .. Encoding.UTF8.GetBytes(version)]);
+    }
+
     private static byte[] CalculateHash(string flags, int seedHash, byte[] romHash, byte[] rngState)
     {
         return MD5Hash.ComputeHash(Encoding.UTF8.GetBytes(
             flags +
             seedHash +
-            romHash +
+            Util.ByteArrayToHexString(romHash) +
             Util.ByteArrayToHexString(rngState)
         ));
     }
 
     private static Random CreateDifficultyRng(string? seed)
     {
-        int difficultySeedHash = BitConverter.ToInt32(MD5Hash.ComputeHash(Encoding.UTF8.GetBytes($"{seed}:difficulty")).AsSpan()[..4]);
+        int difficultySeedHash = MD5Hash.ComputeHashInt(Encoding.UTF8.GetBytes($"{seed}:difficulty"));
         return new Random(difficultySeedHash);
     }
 
@@ -613,7 +699,7 @@ public class Hyrule
             Collectable replacementItem = minorItems.Sample(r);
             foreach (Location location in ItemLocations())
             {
-                if(location.ReplaceCollectable(item, replacementItem))
+                if (location.ReplaceCollectable(item, replacementItem))
                 {
                     return;
                 }
@@ -621,10 +707,11 @@ public class Hyrule
         }
     }
 
-    //Shuffle the palace itself, not just the metadata
     private void ShufflePalaces()
     {
-        if (!props.PalacesCanSwapContinent) return;
+        if (!props.PalacesCanSwapContinent)
+            return;
+
         List<Location> palaces = [westHyrule.locationAtPalace1, westHyrule.locationAtPalace2, westHyrule.locationAtPalace3, mazeIsland.locationAtPalace4, eastHyrule.locationAtPalace5, eastHyrule.locationAtPalace6];
 
         if (props.P7shuffle)
@@ -632,26 +719,40 @@ public class Hyrule
             palaces.Add(eastHyrule.locationAtGP);
         }
 
+        if (props.StartingLocation is StartingLocation.GREAT_PALACE)
+        {
+            var gpLocation = palaces.FirstOrDefault(loc => loc.Palace?.Number == 7);
+            if (gpLocation != null)
+            {
+                var westPalaces = palaces.Where(loc => loc.Continent is Continent.WEST).ToList();
+                if (westPalaces.Count > 0)
+                {
+                    var gpSwapLocation = westPalaces[r.Next(westPalaces.Count)];
+                    palaces.Remove(gpSwapLocation);
+                    (gpLocation.Palace, gpSwapLocation.Palace) = (gpSwapLocation.Palace, gpLocation.Palace);
+                }
+            }
+        }
+
         for (int i = palaces.Count - 1; i > 0; i--)
         {
             int swap = r.Next(i + 1);
             (palaces[i].Palace, palaces[swap].Palace) = (palaces[swap].Palace, palaces[i].Palace);
         }
-
     }
 
     private void ShuffleItems()
     {
-        List<Location> possibleItemLocations = ItemLocations().ToList();
+        ImmutableList<Location> possibleItemLocations = ItemLocations().ToImmutableList();
         List<Location> palaceLocations = AllLocations().Where(i => i.Palace != null).ToList();
 
         spellListOrder = [Collectable.SHIELD_SPELL,
             props.MarioMode ? Collectable.TANOOKI : Collectable.JUMP_SPELL,
-            Collectable.LIFE_SPELL, 
+            Collectable.LIFE_SPELL,
             Collectable.FAIRY_SPELL,
-            props.ReplaceFireWithDash ? Collectable.DASH_SPELL : Collectable.FIRE_SPELL, 
+            props.ReplaceFireWithDash ? Collectable.DASH_SPELL : Collectable.FIRE_SPELL,
             Collectable.REFLECT_SPELL,
-            Collectable.SPELL_SPELL, 
+            Collectable.SPELL_SPELL,
             Collectable.THUNDER_SPELL];
 
         //Non-pbag, non-wizard, non-palace items are inherently in the global shuffle pool
@@ -661,6 +762,9 @@ public class Hyrule
         List<Location> globalShuffleLocations = [westHyrule.trophyCave, westHyrule.medicineCave, westHyrule.heartContainerCave, westHyrule.magicContainerCave,
             westHyrule.grassTile, deathMountain.hammerCave, deathMountain.specRock, eastHyrule.desertTile, eastHyrule.waterTile, eastHyrule.newKasuto,
             mazeIsland.childDrop, mazeIsland.magicContainerDrop];
+
+        //Items that have no location of their own and must be put in a location before the shuffle
+        List<Collectable> overworldExcessItems = [];
 
         if (props.PbagItemShuffle)
         {
@@ -685,7 +789,7 @@ public class Hyrule
         }
 
         bool canReplaceStartingSpellsWithMinorItems = !props.ShuffleSpellLocations;
-        if(props.IncludeSpellsInShuffle)
+        if (props.IncludeSpellsInShuffle)
         {
             shufflableItems.Add(Collectable.SHIELD_SPELL);
             shufflableItems.Add(props.MarioMode ? Collectable.TANOOKI : Collectable.JUMP_SPELL);
@@ -698,13 +802,13 @@ public class Hyrule
             globalShuffleLocations.Add([westHyrule.rauru, westHyrule.ruto, westHyrule.sariaNorth, westHyrule.mido,
                 eastHyrule.nabooru, eastHyrule.darunia, eastHyrule.newKasuto, eastHyrule.oldKasuto]);
         }
-        else if(props.ShuffleSpellLocations)
+        else if (props.ShuffleSpellLocations)
         {
             ShuffleSpells();
             //Mario's spell list is inherently always vanilla (until we either update mario to not break with a shuffled spell list)
             //or we add the option to choose vanilla spell order, in which case properties should always set that to true for mario
             //and this conditional should be that one
-            if(!props.MarioMode)
+            if (!props.MarioMode)
             {
                 spellListOrder = possibleItemLocations.Where(i => i.Town != null && i?.Town?.Type != TownType.BAGU)
                     .OrderBy(i => (int)i.Town!.Type!)
@@ -714,38 +818,57 @@ public class Hyrule
         }
 
 
-        if (props.IncludeQuestItemsInShuffle)
+        if (props.IncludeBagusNoteInShuffle)
         {
             shufflableItems.Add(Collectable.BAGUS_NOTE);
-                shufflableItems.Add(Collectable.MIRROR);
-                shufflableItems.Add(Collectable.WATER);
-            globalShuffleLocations.AddRange([westHyrule.bagu, westHyrule.sariaNorth, eastHyrule.nabooru]);
+            globalShuffleLocations.Add(westHyrule.bagu);
+        }
+
+        if (props.IncludeQuestItemsInShuffle)
+        {
+            if (props.TownQuestLocationsAreMinorItems)
+            {
+                ReplaceWithUnshuffledMinorItem(westHyrule.sariaNorth.Town!.GetTownMap(VanillaTownMap.SARIA_TABLE)!);
+                ReplaceWithUnshuffledMinorItem(eastHyrule.nabooru.Town!.GetTownMap(VanillaTownMap.NABOORU_MID)!);
+                if (!props.StartsWithCollectable(Collectable.MIRROR)) { overworldExcessItems.Add(Collectable.MIRROR); }
+                if (!props.StartsWithCollectable(Collectable.WATER)) { overworldExcessItems.Add(Collectable.WATER); }
+            }
+            else
+            {
+                shufflableItems.Add(props.StartsWithCollectable(Collectable.MIRROR) ? minorItems.Sample(r) : Collectable.MIRROR);
+                shufflableItems.Add(props.StartsWithCollectable(Collectable.WATER) ? minorItems.Sample(r) : Collectable.WATER);
+                globalShuffleLocations.AddRange([westHyrule.sariaNorth, eastHyrule.nabooru]);
+            }
         }
 
         if (props.IncludeSwordTechsInShuffle)
         {
-            TownMap? townMap = westHyrule.mido.Town!.GetTownMap(VanillaTownMap.MIDO_TRAINER);
-            shufflableItems.Add(props.StartWithDownstab ? minorItems.Sample(r) : Collectable.DOWNSTAB);
-            globalShuffleLocations.Add(westHyrule.mido);
-            townMap = eastHyrule.darunia.Town!.GetTownMap(VanillaTownMap.DARUNIA_TRAINER);
-            shufflableItems.Add(props.StartWithUpstab ? minorItems.Sample(r) : Collectable.UPSTAB);
-            globalShuffleLocations.Add(eastHyrule.darunia);
+            if (props.TownQuestLocationsAreMinorItems)
+            {
+                ReplaceWithUnshuffledMinorItem(westHyrule.mido.Town!.GetTownMap(VanillaTownMap.MIDO_TRAINER)!);
+                ReplaceWithUnshuffledMinorItem(eastHyrule.darunia.Town!.GetTownMap(VanillaTownMap.DARUNIA_TRAINER)!);
+                if (!props.StartWithDownstab) { overworldExcessItems.Add(Collectable.DOWNSTAB); }
+                if (!props.StartWithUpstab) { overworldExcessItems.Add(Collectable.UPSTAB); }
+            }
+            else
+            {
+                shufflableItems.Add(props.StartWithDownstab ? minorItems.Sample(r) : Collectable.DOWNSTAB);
+                shufflableItems.Add(props.StartWithUpstab ? minorItems.Sample(r) : Collectable.UPSTAB);
+                globalShuffleLocations.AddRange([westHyrule.mido, eastHyrule.darunia]);
+            }
         }
-        else if(props.SwapUpAndDownStab)
+        else if (props.SwapUpAndDownStab)
         {
             SwapUpAndDownstab();
         }
 
-        foreach (Collectable collectable in ItemGet.Keys)
-        {
-            ItemGet[collectable] = props.StartsWithCollectable(collectable);
-        }
+        GettableItems.Reset();
 
 
         //Spell Item handling
 
         //Remove 
-        if(props.StartWithSpellItems)
+        if (props.StartWithSpellItems)
         {
             foreach (Collectable spellItem in spellItems)
             {
@@ -778,7 +901,7 @@ public class Hyrule
             Collectable.SPELL_SPELL,
             Collectable.THUNDER_SPELL];
 
-        foreach(Collectable item in possibleStartItems)
+        foreach (Collectable item in possibleStartItems)
         {
             if (props.StartsWithCollectable(item) && (canReplaceStartingSpellsWithMinorItems || !item.IsSpell()))
             {
@@ -807,7 +930,7 @@ public class Hyrule
         if (props.MixOverworldPalaceItems)
         {
 
-            if(props.ShufflePalaceItems)
+            if (props.ShufflePalaceItems)
             {
                 List<Collectable> palaceCollectables = [.. palaceLocations.SelectMany(i => i.GetAllCollectables())];
                 shufflableItems.Add(palaceCollectables.Select(c => props.StartsWithCollectable(c) ? minorItems.Sample(r) : c));
@@ -818,6 +941,9 @@ public class Hyrule
         }
         else
         {
+            List<Location> palaceItemLocs = possibleItemLocations.Where(i => i.Palace != null).ToList();
+            List<Location> nonPalaceItemLocs = possibleItemLocations.Where(i => i.Palace == null).ToList();
+
             List<Collectable> itemsToActuallyShuffle;
             List<Location> shufflableItemLocations;
 
@@ -825,7 +951,7 @@ public class Hyrule
             {
                 itemsToActuallyShuffle = [];
                 shufflableItemLocations = [];
-                foreach (Location palaceLocation in possibleItemLocations.Where(i => i.Palace != null))
+                foreach (Location palaceLocation in palaceItemLocs)
                 {
                     shufflableItemLocations.Add(palaceLocation);
                     itemsToActuallyShuffle.Add(palaceLocation.GetAllCollectables());
@@ -835,10 +961,10 @@ public class Hyrule
             }
             else //vanilla palace items
             {
-                foreach (Location palaceLocation in possibleItemLocations.Where(i => i.Palace != null && i.Palace.Number < 7))
+                foreach (Location palaceLocation in palaceItemLocs.Where(i => i.Palace!.Number < 7))
                 {
-                    int palaceNumber = palaceLocation.Palace!.Number;
-                    List<Collectable> collectables = palaceLocation.Palace!.GetVanillaCollectables(palaceLocation.Palace!.ItemRooms.Count);
+                    Palace palace = palaceLocation.Palace!;
+                    List<Collectable> collectables = palace.GetVanillaCollectables(palace.ItemRooms.Count);
 
                     for (int i = 0; i < collectables.Count; i++)
                     {
@@ -852,38 +978,34 @@ public class Hyrule
             {
                 itemsToActuallyShuffle = [];
                 shufflableItemLocations = [];
-                foreach (Location nonPalaceLocation in possibleItemLocations.Where(i => i.Palace == null))
+                foreach (Location nonPalaceLocation in nonPalaceItemLocs)
                 {
                     shufflableItemLocations.Add(nonPalaceLocation);
-                    foreach(Collectable collectable in nonPalaceLocation.GetShufflableCollectables())
+                    foreach (Collectable collectable in nonPalaceLocation.GetShufflableCollectables())
                     {
                         itemsToActuallyShuffle.Add(
-                            props.StartsWithCollectable(collectable) && (!collectable.IsSpell() || canReplaceStartingSpellsWithMinorItems) 
+                            props.StartsWithCollectable(collectable) && (!collectable.IsSpell() || canReplaceStartingSpellsWithMinorItems)
                                 ? minorItems.Sample(r) : collectable);
                     }
                 }
                 duplicateItemPlacementCandidates.AddRange(shufflableItemLocations);
                 DoShuffle(itemsToActuallyShuffle, shufflableItemLocations);
             }
-            else
-            {
-                foreach (Location nonPalaceLocation in possibleItemLocations.Where(i => i.Palace == null))
-                {
-                    List<Collectable> collectables = nonPalaceLocation.GetAllCollectables();
-                    for (int i = 0; i < collectables.Count; i++)
-                    {
-                        bool isMinorItem = props.StartsWithCollectable(collectables[i])
-                            && (!collectables[i].IsSpell() || canReplaceStartingSpellsWithMinorItems);
-                        collectables[i] = isMinorItem ? minorItems.Sample(r) : collectables[i];
-                    }
-                    nonPalaceLocation.SetCollectables(collectables, false);
-                }
-            }
         }
 
         //Placing unmixed vanilla locations could have replaced unwanted spell items, so recheck them
         HandleStartingSpellItems(ItemLocations().ToList());
 
+        if (props.RemoveItems.Count > 0)
+        {
+            foreach (Location location in possibleItemLocations)
+            {
+                foreach (Collectable collectable in location.GetAllCollectables().Where(props.RemoveItems.Contains).ToList())
+                {
+                    location.ReplaceCollectable(collectable, minorItems.Sample(r));
+                }
+            }
+        }
 
         int heartContainersInItemPool = props.MaxHearts - props.StartHearts;
         int magicContainersInItemPool = props.MaxMagicContainers - props.StartMagicContainers;
@@ -949,57 +1071,76 @@ public class Hyrule
 
         //Excess items are items that need to be placed beyond the normal vanilla items
         //these could be containers if more than 4 need to be placed, or palace items that were removed from palaces
-        //This does mean if mixed items is off, palace items can still be shuffled into the overworld
-        //Additionally if excess item placements are needed and pbag cave shuffle is off, they can be promoted to real item locations.
-        //This is consistent with how old versions work, though the things that can be placed there have expanded.
-        List<Collectable> excessItems = [];
-        int minorItemCount = possibleItemLocations.SelectMany(l => l.GetShufflableCollectables())
-            .Count(c => c.IsMinorItem());
-        //Heart containers over 4 are excess
+        int overworldMinorItemCount = possibleItemLocations
+            .Where(loc => loc.Palace == null)
+            .SelectMany(loc => loc.GetShufflableCollectables())
+            .Count(item => item.IsMinorItem());
+        int palaceMinorItemCount = possibleItemLocations
+            .Where(loc => loc.Palace != null)
+            .SelectMany(loc => loc.GetShufflableCollectables())
+            .Count(item => item.IsMinorItem());
+        //Heart containers over 4 are excess (overworld bucket)
         for (int i = 4; i < heartContainersInItemPool; i++)
         {
-            excessItems.Add(Collectable.HEART_CONTAINER);
+            overworldExcessItems.Add(Collectable.HEART_CONTAINER);
         }
-        //Magic containers over 4 are excess
         for (int i = 4; i < magicContainersInItemPool; i++)
         {
-            excessItems.Add(Collectable.MAGIC_CONTAINER);
+            overworldExcessItems.Add(Collectable.MAGIC_CONTAINER);
         }
-        //Palace items that didn't get placed in palaces are excess
-        List<Collectable> palaceItems = [Collectable.CANDLE, Collectable.GLOVE, Collectable.RAFT,
-            Collectable.BOOTS, Collectable.FLUTE, Collectable.CROSS];
-        foreach (Collectable palaceItem in palaceItems)
+        //Palace items that didn't get placed in palaces are excess (palace bucket)
+        List<Collectable> palaceExcessItems = [];
+        foreach (Collectable palaceItem in Enum.GetValues<Collectable>().Where(c => c.IsVanillaPalaceItem()))
         {
-            if (!possibleItemLocations.SelectMany(l => l.GetAllCollectables()).Any(c => c == palaceItem)
-                && !props.StartsWithCollectable(palaceItem))
+            if (!possibleItemLocations
+                .SelectMany(l => l.GetAllCollectables())
+                .Any(c => c == palaceItem) && !props.StartsWithCollectable(palaceItem))
             {
-                excessItems.Add(palaceItem);
+                palaceExcessItems.Add(palaceItem);
             }
         }
 
-        List<Location> minorItemLocations = possibleItemLocations.Where(l => l.GetShufflableCollectables().Any(c => c.IsMinorItem())).ToList();
-        int overflowLocationsRequired = excessItems.Count - minorItemCount;
+        List<Location> overworldMinorItemLocations = [.. possibleItemLocations
+            .Where(loc => loc.Palace == null)
+            .Where(l => l.GetShufflableCollectables()
+            .Any(c => c.IsMinorItem()))];
+        List<Location> palaceMinorItemLocations = [.. possibleItemLocations
+            .Where(loc => loc.Palace != null)
+            .Where(l => l.GetShufflableCollectables()
+            .Any(c => c.IsMinorItem()))];
+        List<Location> minorItemLocationsJoined = [.. overworldMinorItemLocations, .. palaceMinorItemLocations];
 
-        //Add the auto pbag cave promotion
-        List<Location> promotableLocations = [westHyrule.pbagCave, eastHyrule.pbagCave1, eastHyrule.pbagCave2];
-        while (excessItems.Count > minorItemCount)
+        void PlaceExcessItems(int minorItemCount, List<Collectable> excessItems, List<Location> minorItemLocations)
         {
-            Location promotionLocation = promotableLocations.Sample(r)
-                ?? throw new Exception("Insufficient locations to place excess items. The validation should have caught this.");
-            Collectable replacementCollectable = excessItems.Sample(r);
-            promotionLocation.SetCollectables([replacementCollectable]);
-            excessItems.Remove(replacementCollectable);
-        }
-        Debug.Assert(excessItems.Count <= minorItemCount);
-        foreach(Collectable excessItem in excessItems)
-        {
-            Location minorItemLocation = minorItemLocations.Sample(r) ?? throw new ImpossibleException("No minor item to replace after promotion???");
-            Collectable minorItem = minorItemLocation.GetShufflableCollectables().Where(i => i.IsMinorItem()).ToList().Sample(r);
-            minorItemLocation.ReplaceCollectable(minorItem, excessItem, r);
-            if(!minorItemLocation.GetShufflableCollectables().Any(i => i.IsMinorItem()))
+            if (excessItems.Count > minorItemCount)
             {
-                minorItemLocations.Remove(minorItemLocation);
+                throw new Exception("Insufficient locations to place excess items. The validation should have caught this.");
             }
+            foreach (Collectable excessItem in excessItems)
+            {
+                Location minorItemLocation = minorItemLocations.Sample(r) ?? throw new ImpossibleException("No minor item to replace after promotion???");
+                Collectable minorItem = minorItemLocation.GetShufflableCollectables().Where(i => i.IsMinorItem()).ToList().Sample(r);
+                if (!minorItemLocation.ReplaceCollectable(minorItem, excessItem, r, shufflableOnly: true))
+                {
+                    throw new ImpossibleException("Selected shufflable minor item could not be replaced.");
+                }
+                if (!minorItemLocation.GetShufflableCollectables().Any(i => i.IsMinorItem()))
+                {
+                    minorItemLocations.Remove(minorItemLocation);
+                }
+            }
+        }
+
+        if (props.MixOverworldPalaceItems)
+        {
+            int minorItemCountJoined = overworldMinorItemCount + palaceMinorItemCount;
+            List<Collectable> excessItemsJoined = [.. overworldExcessItems, .. palaceExcessItems];
+            PlaceExcessItems(minorItemCountJoined, excessItemsJoined, minorItemLocationsJoined);
+        }
+        else
+        {
+            PlaceExcessItems(overworldMinorItemCount, overworldExcessItems, overworldMinorItemLocations);
+            PlaceExcessItems(palaceMinorItemCount, palaceExcessItems, palaceMinorItemLocations);
         }
 
         //If allow item duplicates is on, as many duplicates of these items will be added as possible, up to the number
@@ -1022,7 +1163,7 @@ public class Hyrule
             ];
 
             //Mario mode has different priority because the relative value of upgrades is very different
-            if(props.MarioMode)
+            if (props.MarioMode)
             {
                 importantItemsToDuplicate = [
                 Collectable.GLOVE,
@@ -1040,9 +1181,9 @@ public class Hyrule
                 ];
             }
 
-            importantItemsToDuplicate = importantItemsToDuplicate.Where(shufflableItems.Contains).ToList();
+            importantItemsToDuplicate = importantItemsToDuplicate.Where(c => shufflableItems.Contains(c) && !props.RemoveItems.Contains(c)).ToList();
 
-            minorItemLocations = duplicateItemPlacementCandidates.Where(i => i.GetShufflableCollectables().Any(c => c.IsMinorItem())).ToList();
+            var minorItemLocations = duplicateItemPlacementCandidates.Where(i => i.GetShufflableCollectables().Any(c => c.IsMinorItem())).ToList();
             int replaceableMinorItemCount = duplicateItemPlacementCandidates.Sum(l => l.GetShufflableCollectables().Count(c => c.IsMinorItem()));
             importantItemsToDuplicate = importantItemsToDuplicate.GetRange(0, int.Min(replaceableMinorItemCount, importantItemsToDuplicate.Count));
             importantItemsToDuplicate.FisherYatesShuffle(r);
@@ -1051,16 +1192,16 @@ public class Hyrule
             for (int itemIndex = 0; itemIndex < importantItemsToDuplicate.Count; itemIndex++)
             {
                 Location minorItemLocation = minorItemLocations.Sample(r)!;
-                List<Collectable> locationCollectables = minorItemLocation.GetAllCollectables();
-                List<int> collectableIndexes = Enumerable.Range(0, minorItemLocation.GetCollectableCount()).ToList();
+                List<Collectable> locationCollectables = minorItemLocation.GetShufflableCollectables();
+                List<int> collectableIndexes = Enumerable.Range(0, locationCollectables.Count).ToList();
                 collectableIndexes.FisherYatesShuffle(r);
-                foreach(int collectableIndex in collectableIndexes) 
-                    {
-                    if(locationCollectables[collectableIndex].IsMinorItem())
+                foreach (int collectableIndex in collectableIndexes)
+                {
+                    if (locationCollectables[collectableIndex].IsMinorItem())
                     {
                         locationCollectables[collectableIndex] = importantItemsToDuplicate[itemIndex];
-                        minorItemLocation.SetCollectables(locationCollectables);
-                        if(!locationCollectables.Any(c => c.IsMinorItem()))
+                        minorItemLocation.SetCollectables(locationCollectables, shufflableOnly: true);
+                        if (!locationCollectables.Any(c => c.IsMinorItem()))
                         {
                             minorItemLocations.Remove(minorItemLocation);
                         }
@@ -1074,20 +1215,48 @@ public class Hyrule
         {
             PreventSpellItemChains();
         }
+
+        if (props.KeyLogic == KeyLogicOption.KEYS_PER_PALACE_SOLVABLE)
+        {
+            var nonPalaceLocs = possibleItemLocations.Where(loc => loc.Palace == null);
+            // don't want to roll this for every ReplaceCollectable call
+            Collectable replacementItem = minorItemsMinusKey.Sample(r);
+            foreach (var loc in nonPalaceLocs)
+            {
+                while (true)
+                {
+                    if (loc.ReplaceCollectable(Collectable.KEY, replacementItem))
+                    {
+                        // we did a key replacement, roll next replacement
+                        replacementItem = minorItemsMinusKey.Sample(r);
+                    }
+                    else
+                    {
+                        break; // nothing to replace - next!
+                    }
+                }
+            }
+        }
     }
 
-    private void HandleStartingSpellItems(List<Location> possibleItemLocations)
+    private void ReplaceWithUnshuffledMinorItem(TownMap townMap)
+    {
+        townMap.Collectable = minorItems.Sample(r);
+        townMap.CollectableIsShufflable = false;
+    }
+
+    private void HandleStartingSpellItems(IList<Location> possibleItemLocations)
     {
         if (props.StartWithSpellItems)
         {
             foreach (Collectable spellItem in spellItems)
             {
-                Location? defaultLocation = possibleItemLocations.FirstOrDefault(i => i.GetAllCollectables().Contains(spellItem));
-                defaultLocation?.ReplaceCollectable(spellItem, minorItems.Sample(r));
-                ItemGet[spellItem] = true;
+                Location? defaultLocation = possibleItemLocations.FirstOrDefault(i => i.GetShufflableCollectables().Contains(spellItem));
+                defaultLocation?.ReplaceCollectable(spellItem, minorItems.Sample(r), shufflableOnly: true);
+                GettableItems[spellItem] = true;
             }
         }
-        else
+        else if (!props.IncludeSpellsInShuffle)
         {
             List<Location> spellItemTowns = [westHyrule.ruto, westHyrule.mido, eastHyrule.darunia];
             if (props.IncludeQuestItemsInShuffle)
@@ -1101,8 +1270,8 @@ public class Hyrule
                 Collectable wizardCollectable = (Collectable)spellItemTowns[i].Town!.GetWizard()!.Collectable!;
                 if (props.StartsWithCollectable(wizardCollectable))
                 {
-                    ItemGet[spellItems[i]] = true;
-                    Location? spellItemLocation = 
+                    GettableItems[spellItems[i]] = true;
+                    Location? spellItemLocation =
                         possibleItemLocations.FirstOrDefault(location => location.GetAllCollectables().Contains(spellItems[i]));
                     spellItemLocation?.ReplaceCollectable(spellItems[i], minorItems.Sample(r));
                 }
@@ -1115,18 +1284,19 @@ public class Hyrule
     private void PreventSpellItemChains()
     {
         //child, trophy, medicine, mirror, water
-        List<Location> locationsThatContainWizards = [eastHyrule.darunia, westHyrule.ruto, westHyrule.mido, westHyrule.sariaNorth, eastHyrule.nabooru];
-        if(!props.IncludeQuestItemsInShuffle)
+        List<Location> locationsThatContainWizards = [eastHyrule.darunia, westHyrule.ruto, westHyrule.mido];
+        if (props.IncludeQuestItemsInShuffle)
         {
-            locationsThatContainWizards.RemoveRange(3, 2);
+            locationsThatContainWizards.AddRange([westHyrule.sariaNorth, eastHyrule.nabooru]);
         }
 
         List<Location> possibleReplacementLocations = ItemLocations().ToList();
         foreach (Location wizardLocation in locationsThatContainWizards)
         {
             bool replaced = false;
-            Collectable wizardCollectable = (Collectable)wizardLocation.Town?.GetWizard()?.Collectable!;
-            if (!wizardCollectable.IsSpellItem())
+            TownMap wizard = wizardLocation.Town!.GetWizard()!;
+            Collectable wizardCollectable = wizard.Collectable!.Value;
+            if (!wizard.CollectableIsShufflable || !wizardCollectable.IsSpellItem())
             {
                 continue;
             }
@@ -1140,16 +1310,19 @@ public class Hyrule
                 {
                     if (!replacementCollectable.IsSpellItem())
                     {
-                        replacementLocation.ReplaceCollectable(replacementCollectable, wizardCollectable, r);
-                        wizardLocation.ReplaceCollectable(wizardCollectable, replacementCollectable, r);
+                        if (!replacementLocation.ReplaceCollectable(replacementCollectable, wizardCollectable, r, shufflableOnly: true))
+                        {
+                            throw new ImpossibleException("Selected shufflable item could not be swapped with a wizard.");
+                        }
+                        wizard.Collectable = replacementCollectable;
                         //WTB C# 15 labeled continue
                         replaced = true;
                         break;
                     }
                 }
-                if(replaced)
+                if (replaced)
                 {
-                            break;
+                    break;
                 }
             }
         }
@@ -1162,15 +1335,15 @@ public class Hyrule
 
         if (itemsToShuffle.Count != possibleItemPlacements)
         {
-            itemShuffleLocations.ForEach(i => Debug.WriteLine($"{i.Name} - {i.GetShufflableCollectables().Count}"));
-            itemsToShuffle.ForEach(i => Debug.WriteLine($"{i}"));
+            Diag.Block("items", string.Join("\n", itemShuffleLocations.Select(i => $"location={i.Name} slots={i.GetShufflableCollectables().Count}")));
+            Diag.Trace("items", $"placements={possibleItemPlacements} items=[{string.Join(",", itemsToShuffle)}]");
             throw new Exception("Item locations must match number of items");
         }
 
         itemsToShuffle.FisherYatesShuffle(r);
 
         int itemIndex = 0;
-        foreach(Location location in itemShuffleLocations)
+        foreach (Location location in itemShuffleLocations)
         {
             int collectableCount = location.GetCollectableCount(true);
             List<Collectable> newCollectables = itemsToShuffle.GetRange(itemIndex, collectableCount);
@@ -1179,294 +1352,8 @@ public class Hyrule
         }
     }
 
-    private async Task<bool> FillPalaceRooms(AsmModule sideviewModule)
-    {
-        //AssemblerCommon.AssemblerCommon validation_sideview_module = new();
-        //AssemblerCommon.AssemblerCommon validation_gp_sideview_module = new();
-
-        //This is an awful hack. We need to make a determination about whether the sideviews can fit in the available space,
-        //but there is (at present) no way to test whether that is possible without rendering the entire engine into an irrecoverably
-        //broken state, so we'll just run it twice. As long as this is the first modification that gets made on the engine, this is
-        //guaranteed to succeed iff running on the original engine would succeed.
-        //Jrowe feel free to engineer a less insane fix here.
-        using Assembler validationEngine = CreateAssemblyEngine();
-
-        int i = 0;
-        //If multiple palaces use the same item room, they'll get consolidated under a single sideview
-        //with multiple pointers, but then when the item update happens later, it will affect all the rooms,
-        //so do a first pass with distinct items so all item rooms are always separate sideviews
-        int itemRoomIndex = 0;
-        Collectable[] temporaryCollectables = Enum.GetValues<Collectable>().Where(i => !i.IsInternalUse() && !i.IsMinorItem()).ToArray();
-        foreach(Palace palace in palaces)
-        {
-            foreach(Room itemRoom in palace.ItemRooms)
-            {
-                while(((Collectable)itemRoomIndex).IsMinorItem())
-                {
-                    itemRoomIndex++;
-                }
-                itemRoom.UpdateSideviewItem(temporaryCollectables[itemRoomIndex++]);
-            }
-        }
-        //In Reconstructed, enemy pointers aren't separated between 125 and 346, they're just all in 1 big pile,
-        //so we just start at the 125 pointer address
-        // int enemyAddr = Enemies.NormalPalaceEnemyAddr;
-        Dictionary<byte[], List<Room>> sideviews = new(new Util.StandardByteArrayEqualityComparer());
-        Dictionary<byte[], List<Room>> sideviewsgp = new(new Util.StandardByteArrayEqualityComparer());
-        foreach (Room room in palaces.Where(palace => palace.Number < 7).SelectMany(palace => palace.AllRooms).Where(room => room.Enabled))
-        {
-            if (sideviews.TryGetValue(room.SideView, out var value))
-            {
-                value.Add(room);
-            }
-            else
-            {
-                sideviews.Add(room.SideView, [room]);
-            }
-        }
-        foreach (Room room in palaces.Where(palace => palace.Number == 7).SelectMany(palace => palace.AllRooms).Where(room => room.Enabled))
-        {
-            if (sideviewsgp.TryGetValue(room.SideView, out var value))
-            {
-                value.Add(room);
-            }
-            else
-            {
-                sideviewsgp.Add(room.SideView, [room]);
-            }
-        }
-
-        var palaceItemBits = new Dictionary<PalaceGrouping, byte[]>
-        {
-            [PalaceGrouping.Palace125] = ROMData.GetBytes(Room.Group1ItemGetStartAddress, 0x20),
-            [PalaceGrouping.Palace346] = ROMData.GetBytes(Room.Group2ItemGetStartAddress, 0x20),
-            [PalaceGrouping.PalaceGp] = ROMData.GetBytes(Room.Group3ItemGetStartAddress, 0x20),
-        };
-
-        int enemyAddr = Enemies.NormalPalaceEnemyAddr;
-        foreach (var sv in sideviews.Keys)
-        {
-            var name = "Sideview_" + i++;
-            sideviewModule.Segment(["PRG1C", "PRG1D"]);
-            sideviewModule.Reloc();
-            sideviewModule.Label(name);
-            sideviewModule.Byt(sv);
-            //var j = 0;
-            foreach (var room in sideviews[sv])
-            {
-                room.WriteSideViewPtr(sideviewModule, name);
-                room.UpdateItemGetBits(palaceItemBits);
-                enemyAddr += room.UpdateEnemies(sideviewModule, enemyAddr);
-                room.UpdateConnectionStartAddress();
-            }
-        }
-
-        i = 0;
-        enemyAddr = Enemies.GPEnemyAddr;
-        //GP Reconstructed
-        foreach (var sv in sideviewsgp.Keys)
-        {
-            var name = "SideviewGP_" + i++;
-            sideviewModule.Segment(["PRG1C", "PRG1D"]);
-            sideviewModule.Reloc();
-            sideviewModule.Label(name);
-            sideviewModule.Byt(sv);
-            //var j = 0;
-            foreach (var room in sideviewsgp[sv])
-            {
-                room.WriteSideViewPtr(sideviewModule, name);
-                room.UpdateItemGetBits(palaceItemBits);
-                enemyAddr += room.UpdateEnemies(sideviewModule, enemyAddr);
-                room.UpdateConnectionStartAddress();
-            }
-        }
-
-        // Add the palace item bits to the assembler
-        sideviewModule.Segment("PRG5");
-        foreach (var (palaceGroup, itemBits) in palaceItemBits)
-        {
-            sideviewModule.Org((ushort)(0xBB95 + ((byte)palaceGroup) * 0x20));
-            sideviewModule.Byt(itemBits);
-        }
-
-        /* this shouldn't be needed anymore
-        try
-        {
-            ROM testRom = new(ROMData);
-            Random testRng = new(SeedHash);
-            //This continues to get worse, the text is based on the palaces and asm patched, so it needs to
-            //be tested here, but we don't actually know what they will be until later, for now i'm just
-            //testing with the vanilla text, but this could be an issue down the line.
-            ApplyAsmPatches(props, validationEngine, testRng, ROMData.GetGameText(), testRom, new StatRandomizer(testRom, props));
-            validationEngine.Add(sideviewModule);
-            await testRom.ApplyAsm(validationEngine); //.Wait(ct);
-        }
-        catch (Exception e)
-        {
-            // Microsoft.ClearScript.ScriptEngine needs to be abstracted for browser
-            if (e.Message.Contains("Could not find space for"))
-            {
-                logger.Debug(e, "Room packing failed. Retrying.");
-                return false;
-            }
-            logger.Error(e, "Failed to build assembly patches");
-            throw;
-        }
-        */
-        return true;
-    }
-
-    private bool IsEverythingReachable(Dictionary<Collectable, bool> itemGet)
-    {
-        totalReachableCheck++;
-        int dm = 0;
-        int mi = 0;
-        int wh = 0;
-        int eh = 0;
-        int reachableLocationsCount = 1;
-        int previousReachableLocationsCount = 0;
-        int gettableItemsCount = 1;
-        int previousGettableItemsCount = 0;
-        debug++;
-
-        int totalLocationsCount = westHyrule.AllLocations.Count + eastHyrule.AllLocations.Count 
-            + deathMountain.AllLocations.Count + mazeIsland.AllLocations.Count;
-        //logger.Debug("Locations count: West-" + westHyrule.AllLocations.Count + " East-" + eastHyrule.AllLocations.Count +
-        //   " DM-" + deathMountain.AllLocations.Count + " MI-" + mazeIsland.AllLocations.Count + " Total-" + totalLocationsCount);
-        while (reachableLocationsCount != previousReachableLocationsCount || gettableItemsCount != previousGettableItemsCount)
-        {
-            previousReachableLocationsCount = reachableLocationsCount;
-            previousGettableItemsCount = gettableItemsCount;
-            gettableItemsCount = UpdateItemGets(props);
-            IReadOnlySet<RequirementType> requireables = GetRequireables(props);
-            westHyrule.UpdateVisit(requireables);
-            deathMountain.UpdateVisit(requireables);
-            eastHyrule.UpdateVisit(requireables);
-            mazeIsland.UpdateVisit(requireables);
-
-            foreach (World world in worlds)
-            {
-                if (world.raft != null && world.raft.Reachable && itemGet[Collectable.RAFT])
-                {
-                    worlds.ForEach(i => i.VisitRaft());
-                }
-
-                if (world.bridge != null && world.bridge.Reachable)
-                {
-                    worlds.ForEach(i => i.VisitBridge());
-                }
-
-                if (world.cave1 != null && world.cave1.Reachable)
-                {
-                    worlds.ForEach(i => i.VisitCave1());
-                }
-
-                if (world.cave2 != null && world.cave2.Reachable)
-                {
-                    worlds.ForEach(i => i.VisitCave2());
-                }
-            }
-            gettableItemsCount = UpdateItemGets(props);
-
-            //This 2nd pass is weird and may not need to exist, eventually I should run some stats on whether it helps or not
-            requireables = GetRequireables(props);
-            westHyrule.UpdateVisit(requireables);
-            deathMountain.UpdateVisit(requireables);
-            eastHyrule.UpdateVisit(requireables);
-            mazeIsland.UpdateVisit(requireables);
-
-            gettableItemsCount = UpdateItemGets(props);
-
-            reachableLocationsCount = 0;
-            dm = 0;
-            mi = 0;
-            wh = 0;
-            eh = 0;
-
-            wh = westHyrule.AllLocations.Count(i => i.Reachable);
-            eh = eastHyrule.AllLocations.Count(i => i.Reachable);
-            dm = deathMountain.AllLocations.Count(i => i.Reachable);
-            mi = mazeIsland.AllLocations.Count(i => i.Reachable);
-            reachableLocationsCount = wh + eh + dm + mi;
-
-            //logger.Debug("Starting reachable main loop(" + loopCount++ + ". prevCount:" + prevCount + " count:" + count
-            //+ " updateItemsResult:" + updateItemsResult + " updateSpellsResult:" + updateSpellsResult);
-        }
-
-        foreach(Collectable item in ItemGet.Keys)
-        {
-            if (ItemGet[item] == false && item.IsItemGetItem())
-            {
-                itemGetReachableFailures++;
-//#if UNSAFE_DEBUG
-                if (reachableLocationsCount >= DEBUG_THRESHOLD)
-                {
-                    Debug.WriteLine("Failed on collectables");
-                    PrintRoutingDebug(reachableLocationsCount, wh, eh, dm, mi);
-                    //Debug.WriteLine(GenerateSpoiler());
-                    //Debug.WriteLine(westHyrule.GetMapDebug());
-                    return false;
-                }
-//#endif
-                return false;
-            }
-        }
-        if (accessibleMagicContainers != props.MaxMagicContainers)
-        {
-            magicContainerReachableFailures++;
-            //PrintRoutingDebug(reachableLocationsCount, wh, eh, dm, mi);
-            return false;
-        }
-        if (accessibleHeartContainers < props.MaxHearts)
-        {
-            heartContainerReachableFailures++;
-            //PrintRoutingDebug(reachableLocationsCount, wh, eh, dm, mi);
-            return false;
-        }
-        if(accessibleHeartContainers > props.MaxHearts)
-        {
-            throw new Exception("More hearts found than should exist in the seed.");
-        }
-
-        bool retval =
-            CanGet(westHyrule.RequiredLocations(props.HiddenPalace, props.HiddenKasuto))
-            && CanGet(eastHyrule.RequiredLocations(props.HiddenPalace, props.HiddenKasuto))
-            && CanGet(deathMountain.RequiredLocations(props.HiddenPalace, props.HiddenKasuto))
-            && CanGet(mazeIsland.RequiredLocations(props.HiddenPalace, props.HiddenKasuto));
-        if (retval == false)
-        {
-            logicallyRequiredLocationsReachableFailures++;
-#if UNSAFE_DEBUG
-            List<Location> missingLocations =
-            [
-                .. westHyrule.RequiredLocations(props.HiddenPalace, props.HiddenKasuto).Where(i => !i.Reachable),
-                .. eastHyrule.RequiredLocations(props.HiddenPalace, props.HiddenKasuto).Where(i => !i.Reachable),
-                .. mazeIsland.RequiredLocations(props.HiddenPalace, props.HiddenKasuto).Where(i => !i.Reachable),
-            ];
-
-            List<Location> nonDmLocations = new(missingLocations);
-            missingLocations.AddRange(deathMountain.RequiredLocations(props.HiddenPalace, props.HiddenKasuto).Where(i => !i.Reachable));
-
-            Debug.WriteLine("Unreachable locations:");
-            Debug.WriteLine(string.Join("\n", missingLocations.Select(i => i.GetDebuggerDisplay())));
-
-            return false;
-#endif
-        }
-
-#if UNSAFE_DEBUG
-        if (retval)
-        {
-            //PrintRoutingDebug(reachableLocationsCount, wh, eh, dm, mi);
-        }
-#endif
-        return retval;
-    }
-
-    private bool CanGet(IEnumerable<Location> locations)
-    {
-        return locations.All(i => i.Reachable);
-    }
+    private bool IsEverythingReachable()
+        => reachability.IsEverythingReachable(worlds, props, GettableItems, ref isEverythingReachableFailures);
 
     private void ShortenWizards()
     {
@@ -1505,89 +1392,10 @@ public class Hyrule
 
         //upstab guy entrance is unchanged because you drop into it, but still change the exit to lead directly out
         ROMData.Put(RomMap.TOWN_NORMAL_CONNECTIONS_TABLE + 45 * 4, (16 << 2) + 3);
-        }
-
-    /// <summary>
-    /// 
-    /// </summary>
-    /// <returns>Whether any items were marked accessable</returns>
-    private int UpdateItemGets(RandomizerProperties props)
-    {
-        IReadOnlySet<RequirementType> requireables;
-        accessibleMagicContainers = props.StartMagicContainers;
-        accessibleHeartContainers = props.StartHearts;
-        Location newKasuto = eastHyrule.newKasuto;
-        List<Collectable> gottenItems = [], lastIterationGottenItems = [];
-        List<Location> locations = ItemLocations().ToList();
-        List<Location> heartContainerGetLocations = [], magicContainerGetLocations = [];
-        bool stalled = false;
-        //No more delayed evaluation because too many locations could give you containers or require containers.
-        //Just iterate until we find as many items as possible
-        do
-        {
-            accessibleHeartContainers = props.StartHearts + heartContainerGetLocations.Count;
-            accessibleMagicContainers = props.StartMagicContainers + magicContainerGetLocations.Count;
-            requireables = GetRequireables(props);
-            gottenItems = [];
-            foreach (Location location in ItemLocations().Where(i => i.Reachable))
-            {
-                List<Collectable> gettableItems = location.GetGettableItems(requireables);
-
-                foreach(Collectable item in gettableItems)
-                    {
-                    ItemGet[item] = true;
-                    gottenItems.Add(item);
-
-                    if (item == Collectable.HEART_CONTAINER && !heartContainerGetLocations.Contains(location))
-                    {
-                        heartContainerGetLocations.Add(location);
-                    }
-                    if (item == Collectable.MAGIC_CONTAINER && !magicContainerGetLocations.Contains(location))
-                    {
-                        magicContainerGetLocations.Add(location);
-                    }
-                }
-            }
-            stalled = lastIterationGottenItems.SequenceEqual(gottenItems);
-            lastIterationGottenItems = new(gottenItems);
-        } while (!stalled);
-
-        accessibleHeartContainers = props.StartHearts + heartContainerGetLocations.Count;
-        accessibleMagicContainers = props.StartMagicContainers + magicContainerGetLocations.Count;  
-        return gottenItems.Count;
     }
 
     public IReadOnlySet<RequirementType> GetRequireables(RandomizerProperties props)
-    {
-        HashSet<RequirementType> requireables = [];
-
-        foreach(Collectable item in ItemGet.Keys)
-        {
-            if (item.AsRequirement() != null && (ItemGet[item] || props.StartsWithCollectable(item)))
-            {
-                RequirementType? reqirement = item.AsRequirement();
-                if(reqirement != null)
-                {
-                    requireables.Add((RequirementType)reqirement);
-                }
-            }
-        }
-
-        //Mario always runs fast and jumps high, so assume he always has access to jump and dash
-        //(even though they aren't collectable)
-        //Also mario implicitly has upstab as a requirementType because it means "can break blocks upward"
-        //but not in itemget because he can still get the upstab upgrade, which lets him POW
-        if(props.MarioMode)
-        {
-            requireables.Add(RequirementType.JUMP);
-            requireables.Add(RequirementType.DASH);
-            requireables.Add(RequirementType.UPSTAB);
-        }
-
-        requireables.AddRange(RequirementTypeExtensions.UpToXContainers(accessibleMagicContainers));
-       
-        return requireables;
-    }
+        => reachability.GetRequireables(props, GettableItems);
 
     private async Task ProcessOverworld(Func<string, Task> progress, CancellationToken ct)
     {
@@ -1605,16 +1413,19 @@ public class Hyrule
         do //while (!EverythingReachable()) ;
         {
             totalReachabilityOverworldAttempts++;
+            Diag.Retry("overworld.retry", totalReachabilityOverworldAttempts, "event=begin loop=outer");
 
             //Generate a pathable set of continents
             do // } while (!AllContinentsHaveConnection(worlds));
             {
                 totalContinentConnectionOverworldAttempts++;
+                Diag.Retry("overworld.connections", totalContinentConnectionOverworldAttempts, $"event=begin outer={totalReachabilityOverworldAttempts}");
                 worlds = new List<World>();
                 westHyrule = new WestHyrule(props, r, ROMData);
                 deathMountain = new DeathMountain(props, r, ROMData);
                 eastHyrule = new EastHyrule(props, r, ROMData);
                 mazeIsland = new MazeIsland(props, r, ROMData);
+                // Reachability visits and indexes these worlds in Continent order.
                 worlds.Add(westHyrule);
                 worlds.Add(deathMountain);
                 worlds.Add(eastHyrule);
@@ -1675,7 +1486,7 @@ public class Hyrule
                     type = props.EastBiome.UsesVanillaMap() || props.MazeBiome.UsesVanillaMap() ? 2 : PickRandomType();
                     SetTransportation(2, 3, type);
                 }
-                else if(props.ContinentConnections == ContinentConnectionType.ANYTHING_GOES)
+                else if (props.ContinentConnections == ContinentConnectionType.ANYTHING_GOES)
                 {
                     Location l1, l2;
                     List<int> doNotPick = new List<int>();
@@ -1697,6 +1508,9 @@ public class Hyrule
                     }
 
                     int raftw1 = r.Next(worlds.Count);
+#if Z2R_DIAGNOSTICS
+                    long raftw1Attempts = 0;
+#endif
 
                     if (props.WestBiome.UsesVanillaMap())
                     {
@@ -1706,11 +1520,18 @@ public class Hyrule
                     {
                         while (doNotPick.Contains(raftw1))
                         {
+#if Z2R_DIAGNOSTICS
+                            if (Diag.IsSample(++raftw1Attempts))
+                                Diag.Trace("overworld.connector", $"attempt={raftw1Attempts} connector=raftw1 current={raftw1} excluded=[{string.Join(",", doNotPick)}]");
+#endif
                             raftw1 = r.Next(worlds.Count);
                         }
                     }
 
                     int raftw2 = r.Next(worlds.Count);
+#if Z2R_DIAGNOSTICS
+                    long raftw2Attempts = 0;
+#endif
                     if (props.EastBiome.UsesVanillaMap())
                     {
                         raftw2 = 2;
@@ -1719,6 +1540,10 @@ public class Hyrule
                     {
                         do
                         {
+#if Z2R_DIAGNOSTICS
+                            if (Diag.IsSample(++raftw2Attempts))
+                                Diag.Trace("overworld.connector", $"attempt={raftw2Attempts} connector=raftw2 current={raftw2} other={raftw1} excluded=[{string.Join(",", doNotPick)}]");
+#endif
                             raftw2 = r.Next(worlds.Count);
                         } while (raftw1 == raftw2 || doNotPick.Contains(raftw2));
                     }
@@ -1728,6 +1553,9 @@ public class Hyrule
                     connections[0] = (l1, l2);
 
                     int bridgew1 = r.Next(worlds.Count);
+#if Z2R_DIAGNOSTICS
+                    long bridgew1Attempts = 0;
+#endif
                     if (props.EastBiome.UsesVanillaMap())
                     {
                         bridgew1 = 2;
@@ -1736,10 +1564,17 @@ public class Hyrule
                     {
                         while (doNotPick.Contains(bridgew1))
                         {
+#if Z2R_DIAGNOSTICS
+                            if (Diag.IsSample(++bridgew1Attempts))
+                                Diag.Trace("overworld.connector", $"attempt={bridgew1Attempts} connector=bridgew1 current={bridgew1} excluded=[{string.Join(",", doNotPick)}]");
+#endif
                             bridgew1 = r.Next(worlds.Count);
                         }
                     }
                     int bridgew2 = r.Next(worlds.Count);
+#if Z2R_DIAGNOSTICS
+                    long bridgew2Attempts = 0;
+#endif
                     if (props.MazeBiome.UsesVanillaMap())
                     {
                         bridgew2 = 3;
@@ -1748,6 +1583,10 @@ public class Hyrule
                     {
                         do
                         {
+#if Z2R_DIAGNOSTICS
+                            if (Diag.IsSample(++bridgew2Attempts))
+                                Diag.Trace("overworld.connector", $"attempt={bridgew2Attempts} connector=bridgew2 current={bridgew2} other={bridgew1} excluded=[{string.Join(",", doNotPick)}]");
+#endif
                             bridgew2 = r.Next(worlds.Count);
                         } while (bridgew1 == bridgew2 || doNotPick.Contains(bridgew2));
                     }
@@ -1757,6 +1596,9 @@ public class Hyrule
                     connections[1] = (l1, l2);
 
                     int c1w1 = r.Next(worlds.Count);
+#if Z2R_DIAGNOSTICS
+                    long c1w1Attempts = 0;
+#endif
                     if (props.WestBiome.UsesVanillaMap())
                     {
                         c1w1 = 0;
@@ -1765,10 +1607,17 @@ public class Hyrule
                     {
                         while (doNotPick.Contains(c1w1))
                         {
+#if Z2R_DIAGNOSTICS
+                            if (Diag.IsSample(++c1w1Attempts))
+                                Diag.Trace("overworld.connector", $"attempt={c1w1Attempts} connector=c1w1 current={c1w1} excluded=[{string.Join(",", doNotPick)}]");
+#endif
                             c1w1 = r.Next(worlds.Count);
                         }
                     }
                     int c1w2 = r.Next(worlds.Count);
+#if Z2R_DIAGNOSTICS
+                    long c1w2Attempts = 0;
+#endif
                     if (props.DmBiome.UsesVanillaMap())
                     {
                         c1w2 = 1;
@@ -1777,6 +1626,10 @@ public class Hyrule
                     {
                         do
                         {
+#if Z2R_DIAGNOSTICS
+                            if (Diag.IsSample(++c1w2Attempts))
+                                Diag.Trace("overworld.connector", $"attempt={c1w2Attempts} connector=c1w2 current={c1w2} other={c1w1} excluded=[{string.Join(",", doNotPick)}]");
+#endif
                             c1w2 = r.Next(worlds.Count);
                         } while (c1w1 == c1w2 || doNotPick.Contains(c1w2));
                     }
@@ -1786,6 +1639,9 @@ public class Hyrule
                     connections[2] = (l1, l2);
 
                     int c2w1 = r.Next(worlds.Count);
+#if Z2R_DIAGNOSTICS
+                    long c2w1Attempts = 0;
+#endif
                     if (props.WestBiome.UsesVanillaMap())
                     {
                         c2w1 = 0;
@@ -1794,10 +1650,17 @@ public class Hyrule
                     {
                         while (doNotPick.Contains(c2w1))
                         {
+#if Z2R_DIAGNOSTICS
+                            if (Diag.IsSample(++c2w1Attempts))
+                                Diag.Trace("overworld.connector", $"attempt={c2w1Attempts} connector=c2w1 current={c2w1} excluded=[{string.Join(",", doNotPick)}]");
+#endif
                             c2w1 = r.Next(worlds.Count);
                         }
                     }
                     int c2w2 = r.Next(worlds.Count);
+#if Z2R_DIAGNOSTICS
+                    long c2w2Attempts = 0;
+#endif
                     if (props.DmBiome.UsesVanillaMap())
                     {
                         c2w2 = 1;
@@ -1806,6 +1669,10 @@ public class Hyrule
                     {
                         do
                         {
+#if Z2R_DIAGNOSTICS
+                            if (Diag.IsSample(++c2w2Attempts))
+                                Diag.Trace("overworld.connector", $"attempt={c2w2Attempts} connector=c2w2 current={c2w2} other={c2w1} excluded=[{string.Join(",", doNotPick)}]");
+#endif
                             c2w2 = r.Next(worlds.Count);
                         } while (c2w1 == c2w2 || doNotPick.Contains(c2w2));
                     }
@@ -1820,6 +1687,10 @@ public class Hyrule
                 }
             } while (!AllContinentsAreConnected(connections));
 
+            ShufflePalaces();
+            startLocation = DetermineStartingLocation();
+            GetWorld(startLocation!).SetStart(startLocation!);
+
             int nonContinentGenerationAttempts = 0;
             int nonTerrainShuffleAttempt = 0;
             DateTime timestamp;
@@ -1827,115 +1698,126 @@ public class Hyrule
             do //while (wtries < 10 && !EverythingReachable());
             {
                 //GENERATE WEST
-                if (ct.IsCancellationRequested) { return; }
+                if (ct.IsCancellationRequested) 
+                {
+                    Diag.Trace("seed", "event=cancelled");
+                    return;
+                }
                 UpdateProgress(progress, ProgressEnum.GENERATING_WEST_HYRULE);
                 nonContinentGenerationAttempts++;
+                Diag.Retry("overworld.terrain", nonContinentGenerationAttempts,
+                    $"outer={totalReachabilityOverworldAttempts} limit={NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT} "
+                    + $"west={westHyrule.AllReached} east={eastHyrule.AllReached} dm={deathMountain.AllReached} maze={mazeIsland.AllReached}");
                 timestamp = DateTime.Now;
                 if (!westHyrule.AllReached)
                 {
+                    Diag.Trace("terrain", $"event=begin world=westHyrule attempts={totalWestGenerationAttempts}");
                     while (!westHyrule.Terraform(props, ROMData))
-                    { 
+                    {
+                        Diag.Retry("terrain.retry", totalWestGenerationAttempts + 1, $"world=westHyrule limit={TERRAIN_GENERATION_ATTEMPT_LIMIT}");
                         if (++totalWestGenerationAttempts == TERRAIN_GENERATION_ATTEMPT_LIMIT)
                         {
                             throw new Exception("Failed to generate West Continent");
                         }
                     }
                     totalWestGenerationAttempts++;
+                    Diag.Trace("terrain", $"event=end world=westHyrule attempts={totalWestGenerationAttempts}");
                 }
                 westHyrule.ResetVisitabilityState();
                 timeSpentBuildingWest += (int)DateTime.Now.Subtract(timestamp).TotalMilliseconds;
 
                 //GENERATE DM
-                if (ct.IsCancellationRequested) { return; }
+                if (ct.IsCancellationRequested)
+                {
+                    Diag.Trace("seed", "event=cancelled");
+                    return;
+                }
                 UpdateProgress(progress, ProgressEnum.GENERATING_DEATH_MOUNTAIN);
                 timestamp = DateTime.Now;
                 if (!deathMountain.AllReached)
                 {
+                    Diag.Trace("terrain", $"event=begin world=deathMountain attempts={totalDeathMountainGenerationAttempts}");
                     while (!deathMountain.Terraform(props, ROMData))
-                    { 
+                    {
+                        Diag.Retry("terrain.retry", totalDeathMountainGenerationAttempts + 1, $"world=deathMountain limit={TERRAIN_GENERATION_ATTEMPT_LIMIT}");
                         if (++totalDeathMountainGenerationAttempts == TERRAIN_GENERATION_ATTEMPT_LIMIT)
                         {
                             throw new Exception("Failed to generate Death Mountain");
                         }
                     }
                     totalDeathMountainGenerationAttempts++;
+                    Diag.Trace("terrain", $"event=end world=deathMountain attempts={totalDeathMountainGenerationAttempts}");
                 }
                 deathMountain.ResetVisitabilityState();
                 timeSpentBuildingDM += (int)DateTime.Now.Subtract(timestamp).TotalMilliseconds;
 
                 //GENERATE EAST
-                if (ct.IsCancellationRequested) { return; }
+                if (ct.IsCancellationRequested)
+                {
+                    Diag.Trace("seed", "event=cancelled");
+                    return;
+                }
                 UpdateProgress(progress, ProgressEnum.GENERATING_EAST_HYRULE);
                 timestamp = DateTime.Now;
                 if (!eastHyrule.AllReached)
                 {
+                    Diag.Trace("terrain", $"event=begin world=eastHyrule attempts={totalEastGenerationAttempts}");
                     while (!eastHyrule.Terraform(props, ROMData))
-                    { 
+                    {
+                        Diag.Retry("terrain.retry", totalEastGenerationAttempts + 1, $"world=eastHyrule limit={TERRAIN_GENERATION_ATTEMPT_LIMIT}");
                         if (++totalEastGenerationAttempts == TERRAIN_GENERATION_ATTEMPT_LIMIT)
                         {
                             throw new Exception("Failed to generate East Continent");
                         }
                     }
                     totalEastGenerationAttempts++;
+                    Diag.Trace("terrain", $"event=end world=eastHyrule attempts={totalEastGenerationAttempts}");
                 }
                 eastHyrule.ResetVisitabilityState();
                 timeSpentBuildingEast += (int)DateTime.Now.Subtract(timestamp).TotalMilliseconds;
 
                 //GENERATE MAZE ISLAND
-                if (ct.IsCancellationRequested) { return; }
+                if (ct.IsCancellationRequested)
+                {
+                    Diag.Trace("seed", "event=cancelled");
+                    return;
+                }
                 UpdateProgress(progress, ProgressEnum.GENERATING_MAZE_ISLAND);
                 timestamp = DateTime.Now;
                 if (!mazeIsland.AllReached)
                 {
+                    Diag.Trace("terrain", $"event=begin world=mazeIsland attempts={totalMazeIslandGenerationAttempts}");
                     while (!mazeIsland.Terraform(props, ROMData))
                     {
+                        Diag.Retry("terrain.retry", totalMazeIslandGenerationAttempts + 1, $"world=mazeIsland limit={TERRAIN_GENERATION_ATTEMPT_LIMIT}");
                         if (++totalMazeIslandGenerationAttempts == TERRAIN_GENERATION_ATTEMPT_LIMIT)
                         {
                             throw new Exception("Failed to generate Maze Island");
                         }
                     }
                     totalMazeIslandGenerationAttempts++;
+                    Diag.Trace("terrain", $"event=end world=mazeIsland attempts={totalMazeIslandGenerationAttempts}");
                 }
                 mazeIsland.ResetVisitabilityState();
                 timeSpentBuildingMI += (int)DateTime.Now.Subtract(timestamp).TotalMilliseconds;
 
                 worlds.Where(i => i.biome == Biome.VANILLA_SHUFFLE).ToList().ForEach(i => i.DisableDisallowedPassthroughs());
 
-                if (ct.IsCancellationRequested) { return; }
+                if (ct.IsCancellationRequested)
+                {
+                    Diag.Trace("seed", "event=cancelled");
+                    return;
+                }
                 UpdateProgress(progress, ProgressEnum.SHUFFLING_ITEMS_AND_SPELLS);
 
                 //Then perform non-terrain shuffles looking for one that works.
                 nonTerrainShuffleAttempt = 0;
                 do
                 {
-                    foreach (Location location in westHyrule.AllLocations)
-                    {
-                        location.Reachable = false;
-                    }
-
-                    foreach (Location location in eastHyrule.AllLocations)
-                    {
-                        location.Reachable = false;
-                    }
-
-                    foreach (Location location in mazeIsland.AllLocations)
-                    {
-                        location.Reachable = false;
-                    }
-                    foreach (Location location in deathMountain.AllLocations)
-                    {
-                        location.Reachable = false;
-                    }
-
-                    worlds.ForEach(i => i.ResetVisitabilityState());
+                    worlds.ForEach(i => i.ResetVisitabilityState()); // Sets all locations as unreachable
                     worlds.ForEach(i => i.ResetCollectables(props));
 
-                    //There was a spooky extra call to LoadItemLocs that used to be here that shouldn't be needed, but be aware.
-                    westHyrule.SetStart();
-
-                    ShufflePalaces();
                     ShuffleItems();
-                    //Debug.WriteLine(GenerateSpoiler());
 
                     westHyrule.UpdateAllReached();
                     eastHyrule.UpdateAllReached();
@@ -1944,14 +1826,16 @@ public class Hyrule
                     deathMountain.UpdateAllReached();
 
                     nonTerrainShuffleAttempt++;
-                } while (nonTerrainShuffleAttempt < NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT && !IsEverythingReachable(ItemGet));
+                    Diag.Retry("overworld.items", nonTerrainShuffleAttempt,
+                        $"outer={totalReachabilityOverworldAttempts} terrain={nonContinentGenerationAttempts} limit={NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT}");
+                } while (nonTerrainShuffleAttempt < NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT && !IsEverythingReachable());
 
                 if (nonTerrainShuffleAttempt != NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT)
                 {
                     break;
                 }
             } while (nonContinentGenerationAttempts < NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT);
-        } while (!IsEverythingReachable(ItemGet));
+        } while (!IsEverythingReachable());
     }
 
     private async void UpdateProgress(Func<string, Task> progress, ProgressEnum v)
@@ -2036,7 +1920,7 @@ public class Hyrule
 
     private bool AllContinentsAreConnected((Location, Location)[] connections)
     {
-        if(connections.Length != 4)
+        if (connections.Length != 4)
         {
             throw new ImpossibleException("Too many connections!");
         }
@@ -2047,12 +1931,12 @@ public class Hyrule
         }
         HashSet<Continent> continentsFound = [Continent.WEST];
         bool progress = true;
-        while(progress == true)
+        while (progress == true)
         {
             progress = false;
             foreach ((Location, Location) connection in connections)
             {
-                if(continentsFound.Contains(connection.Item1.Continent) && !continentsFound.Contains(connection.Item2.Continent))
+                if (continentsFound.Contains(connection.Item1.Continent) && !continentsFound.Contains(connection.Item2.Continent))
                 {
                     continentsFound.Add(connection.Item2.Continent);
                     progress = true;
@@ -2065,6 +1949,29 @@ public class Hyrule
             }
         }
         return continentsFound.Count == 4;
+    }
+
+    private Location DetermineStartingLocation()
+    {
+        Location[] westPalaces = [westHyrule.locationAtPalace1, westHyrule.locationAtPalace2, westHyrule.locationAtPalace3];
+        Location[] westTowns = [westHyrule.rauru, westHyrule.ruto, westHyrule.sariaNorth, westHyrule.mido];
+        Location[] westAllEligible = [
+            .. westTowns,
+            .. westPalaces,
+            westHyrule.kingsTomb,
+        ];
+
+        return props.StartingLocation switch
+        {
+            StartingLocation.NORTH_PALACE => westHyrule.northPalace,
+            // Palace 4's Moa makes it unsuitable as a start.
+            StartingLocation.REGULAR_PALACE => westPalaces.Where(loc => loc.Palace!.Number is not (4 or 7)).ToArray().Sample(r)!,
+            // this relies on code in ShufflePalace making sure GP is in the west (if possible)
+            StartingLocation.GREAT_PALACE => westPalaces.FirstOrDefault(loc => loc.Palace!.Number == 7)
+                ?? throw new UserFacingException("Impossible Start Location", "Great Palace can not be in the West with the current settings."),
+            StartingLocation.RANDOM => westAllEligible.Sample(r)!,
+            _ => throw new NotImplementedException()
+        };
     }
 
     //ItemLocs is no longer a global reference (and probably shouldn't have been to begin with).
@@ -2115,7 +2022,7 @@ public class Hyrule
 
 
         //Quest item shuffle
-        if (props.IncludeQuestItemsInShuffle)
+        if (props.IncludeBagusNoteInShuffle)
         {
             itemLocs.Add(westHyrule.bagu);
         }
@@ -2160,15 +2067,7 @@ public class Hyrule
     /// <exception cref="Exception"></exception>
     private void ShuffleSpells()
     {
-        foreach(Collectable collectable in ItemGet.Keys)
-        {
-            if(collectable.IsSpell())// || collectable == Collectable.UPSTAB || collectable == Collectable.DOWNSTAB)
-            {
-                ItemGet[collectable] = false;
-            }
-        }
-
-        List<Location> unallocatedTowns = new List<Location> { westHyrule.rauru, westHyrule.ruto, westHyrule.sariaNorth, westHyrule.mido, 
+        List<Location> unallocatedTowns = new List<Location> { westHyrule.rauru, westHyrule.ruto, westHyrule.sariaNorth, westHyrule.mido,
             eastHyrule.nabooru, eastHyrule.darunia, eastHyrule.newKasuto, eastHyrule.oldKasuto };
 
         var filteredToJustSpells = Enum.GetValues<Collectable>().Cast<Collectable>().Where(i => i.IsSpell());
@@ -2221,15 +2120,11 @@ public class Hyrule
             List<int> enemies = [3, 4, 6, 7, 0x0E, 0x10, 0x11, 0x12, 0x18, 0x19, 0x1A];
             rom.Put(0x11ef, (byte)enemies[r.Next(enemies.Count)]);
         }
-        if (props.BossItem)
-        {
-            rom.HandleRandomBossDrop(a);
-        }
 
         //neither of these starting item handlings really belong here, but this is good enough.
 
         //Instead of patching out the checks for the spell items, actually update the default save data so you start with them.
-        if(props.StartsWithCollectable(Collectable.TROPHY) || props.StartsWithCollectable(westHyrule.ruto.GetAllCollectables()[0]))
+        if (props.StartsWithCollectable(Collectable.TROPHY) || props.StartsWithCollectable(westHyrule.ruto.GetAllCollectables()[0]))
         {
             rom.Put(0x17b14, 0x10); //Trophy
         }
@@ -2249,7 +2144,7 @@ public class Hyrule
         {
             rom.Put(0x17b17, 0x01); //Water
         }
-        if (props.StartsWithCollectable(Collectable.CHILD) 
+        if (props.StartsWithCollectable(Collectable.CHILD)
             || props.StartsWithCollectable(eastHyrule.darunia.Town!.GetTownMap(VanillaTownMap.DARUNIA_WIZARD)!.Collectable))
         {
             rom.Put(0x17b18, 0x20); //Child
@@ -2291,7 +2186,7 @@ public class Hyrule
 
             // Mario mode sprites and colors are too weird to allow changing it atm 
             // maybe after we fix the bugs with it...
-            rom.UpdateSprite(props.CharSprite, true, props.ChangeItemSprites);
+            rom.UpdateSprite(props.CharSprite, true, props.ChangeItemSprites, props.ChangeEnemySprites);
             rom.UpdateSpritePalette(props.TunicColor, props.SkinTone, props.OutlineColor, props.ShieldColor, props.BeamSprite);
         }
 
@@ -2338,10 +2233,18 @@ public class Hyrule
             var starSpriteTilePalette1 = starSpriteTile.ToArray();
             var starSpriteTilePalette2 = starSpriteTile.ToArray();
             starSpriteTilePalette1[3] = 0;
-            starSpriteTilePalette2[3+8] = 0;
+            starSpriteTilePalette2[3 + 8] = 0;
             rom.Put(ROM.ChrRomOffset + 0x0ea0, starSpriteTilePalette1);
             rom.Put(ROM.ChrRomOffset + 0x0ec0, starSpriteTilePalette2);
         }
+        else
+        {
+            if (props.FluteWarpMode != FluteWarpMode.NONE)
+            {
+                rom.Put(ROM.ChrRomOffset + 0x11b40, Util.ReadBinaryResource("Z2Randomizer.RandomizerCore.Asm.Graphics.whirlwind.chr"));
+            }
+        }
+        rom.AddMirroredDragonHead(a); // after sprite packs, which can change the dragon head
 
         if (props.ShuffleLifeRefill)
         {
@@ -2480,6 +2383,7 @@ public class Hyrule
         }
 
         // Copy heart and magic container sprite tiles to the new location.
+        /*
         for (int i = 0; i < 64; i++)
         {
             byte heartByte = ROMData.GetByte(ROM.ChrRomOffset + 0x7800 + i);
@@ -2491,12 +2395,14 @@ public class Hyrule
             ROMData.Put(ROM.ChrRomOffset + 0x17800 + i, heartByte);
             ROMData.Put(ROM.ChrRomOffset + 0x19800 + i, heartByte);
         }
+        */
 
         foreach (Palace palace in palaces)
         {
-            palace.AssertItemRoomsAreUnique(ROMData);
+            PalaceRoomRomWriter.AssertItemRoomsAreUnique(palace.ItemRooms, ROMData);
             palace.ValidateRoomConnections();
-            palace.WriteConnections(ROMData);
+            palace.MergeLinkedRooms();
+            PalaceRoomRomWriter.WriteConnections(palace.AllRooms, ROMData);
         }
 
         /*
@@ -2537,10 +2443,10 @@ public class Hyrule
             var idx = (int)loc.Palace!.Number! - 1;
             if (loc.Palace!.Number != 7)
             {
-                foreach(Room itemRoom in loc.Palace.ItemRooms)
+                foreach (Room itemRoom in loc.Palace.ItemRooms)
                 {
                     Debug.Assert(itemRoom.Collectable != null, $"Item room {itemRoom.Name} map {itemRoom.Map} in palace {loc.Palace.Number} is missing its item");
-                    ROMData.UpdateItem((Collectable)itemRoom.Collectable, itemRoom);
+                    PalaceRoomRomWriter.WriteItemRoomCollectable(itemRoom, (Collectable)itemRoom.Collectable, ROMData);
                 }
             }
 
@@ -2555,7 +2461,7 @@ public class Hyrule
         Collectable? collectable = (eastHyrule.newKasuto.Town!.GetTownMap(VanillaTownMap.SPELL_TOWER_INTERIOR)?.Collectable)
             ?? throw new Exception("Unable to find spell tower while setting collectables");
         ROMData.Put(RomMap.EAST_SPELL_TOWER_COLLECTABLE, ((Collectable)collectable).GetROMCollectableIndex());
-        collectable = eastHyrule.newKasuto.Town!.GetTownMap(VanillaTownMap.GRANNYS_BASEMENT)!.Collectable 
+        collectable = eastHyrule.newKasuto.Town!.GetTownMap(VanillaTownMap.GRANNYS_BASEMENT)!.Collectable
             ?? throw new Exception("Unable to find granny's basement while setting collectables");
         ROMData.Put(RomMap.EAST_NEW_KASUTO_BASEMENT_COLLECTABLE, ((Collectable)collectable).GetROMCollectableIndex());
 
@@ -2586,26 +2492,6 @@ public class Hyrule
             }
         }
 
-        firstRaft = false;
-        //Fix Maze Island Bridge music bug
-        foreach (World w in worlds)
-        {
-            if (w.bridge != null)
-            {
-                if (!firstRaft)
-                {
-                    ROMData.Put(0x565, (byte)w.bridge.Xpos);
-                    ROMData.Put(0x567, (byte)w.bridge.YRaw);
-                    firstRaft = true;
-                }
-                else
-                {
-                    ROMData.Put(0x564, (byte)w.bridge.Xpos);
-                    ROMData.Put(0x566, (byte)w.bridge.YRaw);
-                }
-            }
-        }
-
         //Update world check for p7
         if (westHyrule.locationAtPalace1.Palace!.Number == 7 || westHyrule.locationAtPalace2.Palace!.Number == 7 || westHyrule.locationAtPalace3.Palace!.Number == 7)
         {
@@ -2628,7 +2514,7 @@ public class Hyrule
         // Add marker for linked fire. Do this before old spell name shuffle so this gets shuffled in there too
         if (props.LinkedFireSpell != null)
         {
-            ROMData.Put(0x1c72, [..ROM.StringToZ2Bytes("FIRE"), 0xFC]);
+            ROMData.Put(0x1c72, [.. ROM.StringToZ2Bytes("FIRE"), 0xFC]);
         }
 
         // Use the vanilla spell order for the spells if the wizards aren't guaranteed to have a spell
@@ -2652,7 +2538,7 @@ public class Hyrule
                 .Where(l => l.Town?.GetWizard() != null && l != westHyrule.sariaSouth && l != westHyrule.bagu)
                 .Select(l => (Collectable)l.Town!.GetWizard()!.Collectable!).ToList();
             */
-            
+
             for (int i = 0; i < magFunction.Length; i++)
             {
                 magFunction[i] = ROMData.GetByte(functionBase + spellListOrder[i].VanillaSpellOrder());
@@ -2748,11 +2634,11 @@ public class Hyrule
                         Collectable collectable = (Collectable)item;
                         if (collectable.IsMinorItem())
                         {
-    #if UNSAFE_DEBUG
+#if UNSAFE_DEBUG
                             logger.Debug("Map: " + map);
                             logger.Debug("Item: " + item);
                             logger.Debug($"Address: {addr:X}");
-    #endif
+#endif
                             visited.Add(addr);
                             items.Add(item);
                         }
@@ -2771,62 +2657,6 @@ public class Hyrule
         {
             ROMData.Put(visited[i], (byte)items[i]);
         }
-    }
-
-    public void PrintDebugSpoiler(LogLevel logLevel)
-    {
-        //I didn't want to port this and we mostly use spoiler log for this now anyway so maybe this just dies.
-        throw new NotImplementedException();
-        /*
-        logger.Log(logLevel, "ITEMS:");
-        List<string> magicContainerLocations = [];
-        List<string> heartContainerLocations = [];
-
-        StringBuilder sb = new();
-
-        foreach (Collectable item in Enum.GetValues(typeof(Collectable)))
-        {
-            if (item.IsItemGetItem() && ItemGet.ContainsKey(item))
-            {
-                Location? location = AllLocationsForReal().Where(i => i.Collectables.Contains(item)).FirstOrDefault();
-                sb.AppendLine(item.ToString() + "(" + ItemGet[item] + ") : " + location?.Name);
-            }
-        }
-        foreach(Location location in AllLocationsForReal())
-        {
-            for(int i = 0; i < location.Collectables.Count; i++)
-            {
-                if (location.Collectables[i] == Collectable.HEART_CONTAINER)
-                {
-                    string locationName = location.Name;
-                    if(location.Collectables.Count > 1)
-                    {
-                        locationName += $"[{i}]";
-                    }
-                    heartContainerLocations.Add(locationName);
-                }
-                if (location.Collectables[i] == Collectable.MAGIC_CONTAINER)
-                {
-                    string locationName = location.Name;
-                    if (location.Collectables.Count > 1)
-                    {
-                        locationName += $"[{i}]";
-                    }
-                    magicContainerLocations.Add(locationName);
-                }
-            }
-
-        }
-        foreach (string locationName in heartContainerLocations)
-        {
-            sb.AppendLine(locationName);
-        }
-        foreach (string locationName in magicContainerLocations)
-        {
-            sb.AppendLine(locationName);
-        }
-        logger.Log(logLevel, sb.ToString());
-        */
     }
 
     public string GenerateSpoiler()
@@ -2848,9 +2678,28 @@ public class Hyrule
             //sb.AppendLine();
         }
 
-        for(int i = 0; i < 6; i++)
+        if (props.PalaceStyles.Any(style => style.IsCoordinateBased()))
         {
-            sb.AppendLine($"\nPalace {i+1}:\n");
+            sb.AppendLine("Palace map symbols");
+            sb.AppendLine("  E  Entrance");
+            sb.AppendLine("  B  Palace final boss");
+            sb.AppendLine("  b  Miniboss");
+            sb.AppendLine("  T  Thunderbird");
+            sb.AppendLine("  I  Item room");
+            sb.AppendLine("  i  Segmented item room");
+            sb.AppendLine("  X  Normal room");
+            sb.AppendLine("  x  Segmented normal room");
+            sb.AppendLine("  K  Room with a small key");
+            sb.AppendLine("  -  Horizontal passage");
+            sb.AppendLine("  |  Elevator");
+            sb.AppendLine("  #  A key is required to leave the room on this side");
+            sb.AppendLine("     A single door can block several exits");
+            sb.AppendLine("  v  Drop");
+        }
+
+        for (int i = 0; i < 6; i++)
+        {
+            sb.AppendLine($"\nPalace {i + 1}:\n");
             sb.AppendLine(palaces[i].GetLayoutDebug(props.PalaceStyles[i], false));
         }
 
@@ -2863,10 +2712,10 @@ public class Hyrule
         //Currently randomizedStats only exists if stats were randomized.
         //This should just be a characterStats object that holds the stats regardless of whether they
         //are randomized or not
-        if(randomizedStats != null)
+        if (randomizedStats != null)
         {
-        sb.AppendLine("\nSTATS:\n");
-        sb.AppendLine(randomizedStats.GenerateSpoiler());
+            sb.AppendLine("\nSTATS:\n");
+            sb.AppendLine(randomizedStats.GenerateSpoiler());
         }
 
         sb.AppendLine("\nDETAILS: ");
@@ -2947,77 +2796,33 @@ CustomFileSelectData:
     public IEnumerable<(string, int)> GetFullShuffleLocationCollectables()
     {
         return [
-            ("SHIELD_SPELL_ITEMLOC", (int)westHyrule.rauru.Town!.GetWizard()!.Collectable!),
-            ("JUMP_SPELL_ITEMLOC", (int)westHyrule.ruto.Town!.GetWizard()!.Collectable!),
-            ("LIFE_SPELL_ITEMLOC", (int)westHyrule.sariaNorth.Town!.GetWizard()!.Collectable!),
-            ("FAIRY_SPELL_ITEMLOC", (int)westHyrule.mido.Town!.GetWizard()!.Collectable!),
-            ("FIRE_SPELL_ITEMLOC", (int)eastHyrule.nabooru.Town!.GetWizard()!.Collectable!),
-            ("REFLECT_SPELL_ITEMLOC", (int)eastHyrule.darunia.Town!.GetWizard()!.Collectable!),
-            ("SPELL_SPELL_ITEMLOC", (int)eastHyrule.newKasuto.Town!.GetWizard()!.Collectable!),
-            ("THUNDER_SPELL_ITEMLOC", (int)eastHyrule.oldKasuto.Town!.GetWizard()!.Collectable!),
-            ("MIRROR_ITEMLOC", (int)westHyrule.sariaNorth.Town!.GetTownMap(VanillaTownMap.SARIA_TABLE)!.Collectable!),
-            ("BAGUS_NOTE_ITEMLOC", (int)westHyrule.bagu.Town!.GetTownMap(VanillaTownMap.BAGU_INDOORS)!.Collectable!),
-            ("WATER_ITEMLOC", (int)eastHyrule.nabooru.Town!.GetTownMap(VanillaTownMap.NABOORU_MID)!.Collectable!),
-            ("DOWNSTAB_ITEMLOC", (int)westHyrule.mido.Town!.GetTownMap(VanillaTownMap.MIDO_TRAINER)!.Collectable!),
-            ("UPSTAB_ITEMLOC", (int)eastHyrule.darunia.Town.GetTownMap(VanillaTownMap.DARUNIA_TRAINER)!.Collectable!),
+            ("SHIELD_SPELL_ITEMLOC", westHyrule.rauru.Town!.GetWizard()!.Collectable!.Value.GetROMCollectableIndex()),
+            ("JUMP_SPELL_ITEMLOC", westHyrule.ruto.Town!.GetWizard()!.Collectable!.Value.GetROMCollectableIndex()),
+            ("LIFE_SPELL_ITEMLOC", westHyrule.sariaNorth.Town!.GetWizard()!.Collectable!.Value.GetROMCollectableIndex()),
+            ("FAIRY_SPELL_ITEMLOC", westHyrule.mido.Town!.GetWizard()!.Collectable!.Value.GetROMCollectableIndex()),
+            ("FIRE_SPELL_ITEMLOC", eastHyrule.nabooru.Town!.GetWizard()!.Collectable!.Value.GetROMCollectableIndex()),
+            ("REFLECT_SPELL_ITEMLOC", eastHyrule.darunia.Town!.GetWizard()!.Collectable!.Value.GetROMCollectableIndex()),
+            ("SPELL_SPELL_ITEMLOC", eastHyrule.newKasuto.Town!.GetWizard()!.Collectable!.Value.GetROMCollectableIndex()),
+            ("THUNDER_SPELL_ITEMLOC", eastHyrule.oldKasuto.Town!.GetWizard()!.Collectable!.Value.GetROMCollectableIndex()),
+            ("MIRROR_ITEMLOC", westHyrule.sariaNorth.Town!.GetTownMap(VanillaTownMap.SARIA_TABLE)!.Collectable!.Value.GetROMCollectableIndex()),
+            ("BAGUS_NOTE_ITEMLOC", westHyrule.bagu.Town!.GetTownMap(VanillaTownMap.BAGU_INDOORS)!.Collectable!.Value.GetROMCollectableIndex()),
+            ("WATER_ITEMLOC", eastHyrule.nabooru.Town!.GetTownMap(VanillaTownMap.NABOORU_MID)!.Collectable!.Value.GetROMCollectableIndex()),
+            ("DOWNSTAB_ITEMLOC", westHyrule.mido.Town!.GetTownMap(VanillaTownMap.MIDO_TRAINER)!.Collectable!.Value.GetROMCollectableIndex()),
+            ("UPSTAB_ITEMLOC", eastHyrule.darunia.Town.GetTownMap(VanillaTownMap.DARUNIA_TRAINER)!.Collectable!.Value.GetROMCollectableIndex()),
         ];
     }
 
     public IEnumerable<Location> ItemLocations()
     {
         List<Location> possibleItemLocations = AllLocations().Where(i => i.GetCollectableCount() > 0).ToList();
+        if (!props.PbagItemShuffle)
+        {
+            possibleItemLocations.RemoveMany([westHyrule.pbagCave, eastHyrule.pbagCave1, eastHyrule.pbagCave2]);
+        }
         possibleItemLocations.Remove(westHyrule.sariaSouth);
         return possibleItemLocations;
     }
 
-
-    public void PrintRoutingDebug(int count, int wh, int eh, int dm, int mi)
-    {
-        StringBuilder sb = new StringBuilder();
-        sb.AppendLine("Number: " + debug);
-        sb.AppendLine("Reached: " + count);
-        sb.AppendLine("wh: " + wh + " / " + westHyrule.AllLocations.Count);
-        sb.AppendLine("eh: " + eh + " / " + eastHyrule.AllLocations.Count);
-        sb.AppendLine("dm: " + dm + " / " + deathMountain.AllLocations.Count);
-        sb.AppendLine("mi: " + mi + " / " + mazeIsland.AllLocations.Count);
-        sb.AppendLine();
-
-        sb.AppendLine("Missing Items:");
-        //Where(i => !i.ItemGet && !i.Collectable.IsInternalUse()
-        bool itemWasUnreachable = false, itemWasMissing = false;
-        foreach (Location location in ItemLocations().Where(l => l.GetAllCollectables().Any(i => !i.IsMinorItem() && !ItemGet[i])))
-        {
-            string name = location.Name + (location.Palace == null ? String.Empty : $"({location?.Palace?.Number})");
-            sb.AppendLine($"{name} / [{String.Join(", ", location!.GetAllCollectables()
-                .Where(i => !i.IsMinorItem() && !ItemGet[i])
-                .Select(i => Enum.GetName(i)))}]");
-            itemWasUnreachable = true;
-        }
-
-        if (!itemWasUnreachable)
-            {
-            sb.AppendLine("One or more items were in ItemGet but in no location!");
-            foreach (Collectable missingItem in ItemGet.Keys.Where(i => ItemGet[i] == false && !i.IsMinorItem()))
-                {
-                sb.AppendLine(missingItem.ToString());
-                itemWasMissing = true;
-                }
-            //Debug.WriteLine(GenerateSpoiler());
-            }
-
-        if(!itemWasMissing)
-        {
-            sb.AppendLine("Missing Non-Item locations (this should have been caught by ValidateBasicRouting!");
-            foreach (Location location in ItemLocations().Where(l => !l.Reachable))
-            {
-                sb.AppendLine(location.Name);
-        }
-        }
-        sb.AppendLine();
-
-
-        logger.Error(sb.ToString());
-    }
 
     private bool IsRaftAlwaysRequired(RandomizerProperties props)
     {
@@ -3072,48 +2877,15 @@ CustomFileSelectData:
             a.Label("ShuffledSpellList");
             a.Byt(spellBytes);
         }
-        a.Set("_REPLACE_FIRE_WITH_DASH", props.ReplaceFireWithDash ? 1 : 0);
         a.Set("_CHECK_WIZARD_MAGIC_CONTAINER", props.DisableMagicRecs ? 0 : 1);
         a.Set("_DO_SPELL_SHUFFLE_WIZARD_UPDATE", 1); // always on now, so starting spells can be replaced by minor items
         a.Set("SHUFFLED_SPELL_LIST", props.ShuffleSpellLocations ? 1 : 0);
         a.Assign("ENABLE_Z2_MARIO", props.MarioMode ? 1 : 0);
         a.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.FullItemShuffle.s"), "full_item_shuffle.s");
     }
-    
-    private void FixHelmetheadBossRoom(Assembler asm)
+
+    private static void RestartWithPalaceUpA(Assembler a)
     {
-        byte helmetRoom = (byte)palaces[1].BossRoom!.Map;
-
-        var a = asm.Module();
-        a.Assign("HelmetRoom", helmetRoom);
-        a.Code("""
-.include "z2r.inc"
-
-.segment "PRG4"
-
-.reloc
-HelmetHeadGoomaFix:
-    lda #<HelmetRoom
-    eor MapNumber
-    rts
-
-.org $bac3
-    jsr HelmetHeadGoomaFix
-.org $bc83
-    jsr HelmetHeadGoomaFix
-.org $bd75
-    jsr HelmetHeadGoomaFix
-
-.org $9b27
-; Also fix a key glitch
-    nop
-    nop
-    nop
-
-""", "helmethead_gooma_fix.s");
-    }
-
-    private static void RestartWithPalaceUpA(Assembler a) {
         a.Module().Code("""
 .include "z2r.inc"
 
@@ -3195,17 +2967,18 @@ FixSoftlock:
 +   rts
 """, "fix_softlock.s");
     }
-    
+
     public static void ExpandedPauseMenu(Assembler a)
     {
         a.Module().Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.ExpandedPauseMenu.s"), "expand_pause.s");
     }
-    
+
     public static void StandardizeDrops(Assembler a)
     {
         a.Module().Code("""
 .segment "PRG7"
-.org $e8ad
+DrawRngForDrop := $e8ad
+.org DrawRngForDrop
     jsr StandardizeDrops
 .reloc
 StandardizeDrops:
@@ -3272,9 +3045,21 @@ PalacePaletteOffset:
     }
     */
 
-    public static void FixContinentTransitions(Assembler asm)
+    public static void FixContinentTransitions(Assembler asm, Direction longBridgeAxis = Direction.NONE)
     {
+        // Match the direction bits in OverworldFacingDirection ($0562).
+        int longBridgeApproachMask = longBridgeAxis switch
+        {
+            Direction.NONE => 0,
+            Direction.HORIZONTAL_PASSTHROUGH => 0x03, // Right or left
+            Direction.VERTICAL_PASSTHROUGH => 0x0C,   // Down or up
+            _ => throw new ArgumentOutOfRangeException(nameof(longBridgeAxis), longBridgeAxis, "Expected a horizontal or vertical long bridge.")
+        };
+
         var a = asm.Module();
+        a.Assign("LONG_BRIDGE_FIRST_ENTRANCE_INDEX", LocationID.WEST_BRIDGE_AFTER_DM_WEST.GetIndex());
+        a.Assign("LONG_BRIDGE_SECOND_ENTRANCE_INDEX", LocationID.WEST_BRIDGE_AFTER_DM_EAST.GetIndex());
+        a.Assign("LONG_BRIDGE_APPROACH_MASK", longBridgeApproachMask);
         a.Code("""
 .include "z2r.inc"
 
@@ -3322,17 +3107,17 @@ FREE_UNTIL $C285
 ; one for World != 0, where the RegionNumber does not actually matter.
 .reloc
 bank7_Pointer_table_for_Item_Presence_World0_ByRegion:
-    .byte .lobyte($0600)  ; West Caves                           (Region 0)
-    .byte .lobyte($0620)  ; Death Mountain / Maze Island Caves   (Region 1)
-    .byte .lobyte($0640)  ; East Caves                           (Region 2)
-    .byte .lobyte($0620)  ; Death Mountain / Maze Island Caves   (Region 3)
+    .byte .lobyte(ItemPresenceBitsWest)  ; West Caves                           (Region 0)
+    .byte .lobyte(ItemPresenceBitsDmMi)  ; Death Mountain / Maze Island Caves   (Region 1)
+    .byte .lobyte(ItemPresenceBitsEast)  ; East Caves                           (Region 2)
+    .byte .lobyte(ItemPresenceBitsDmMi)  ; Death Mountain / Maze Island Caves   (Region 3)
 .reloc
 bank7_Pointer_table_for_Item_Presence_ByWorld: ; this is referenced as -1, as index 0 would use the table above
-    .byte .lobyte($0660)  ; Towns         (World 1)
-    .byte .lobyte($0660)  ; Towns         (World 2)
-    .byte .lobyte($0680)  ; Palace 125    (World 3)
-    .byte .lobyte($06A0)  ; Palace 346    (World 4)
-    .byte .lobyte($06C0)  ; Great Palace  (World 5)
+    .byte .lobyte(ItemPresenceBitsTowns)  ; Towns         (World 1)
+    .byte .lobyte(ItemPresenceBitsTowns)  ; Towns         (World 2)
+    .byte .lobyte(ItemPresenceBitsP125)   ; Palace 125    (World 3)
+    .byte .lobyte(ItemPresenceBitsP346)   ; Palace 346    (World 4)
+    .byte .lobyte(ItemPresenceBitsGP)     ; Great Palace  (World 5)
 
 .org $c2b3
 ; The vanilla index calculation was 5 * RegionNumber + WorldNumber, and was
@@ -3372,15 +3157,46 @@ World0:
 ; This is currently true for vanilla and Z2R
 RAFT_TILE_INDEX = $29
 
-.org $8528 ; we don't use this data anymore
-FREE_UNTIL $8553 ; remove unused data here
-; bridge connector coordinates are at $8553
+SetVariablesForRaftTravel = $85BD
+StartAreaTransition = $85EB
+EndTileComparisons = $8601
+ContinueLocationScan = $8594
+
+; Roaming encounters and keyed locations use the same transition. Continent
+; bridges use their location records for travel and restart music like caves.
+.org $83FA
+    jmp StartAreaTransition
+
+.org $8528 ; reclaim the vanilla raft and continent bridge coordinates
+.if LONG_BRIDGE_APPROACH_MASK
+; The side a passthrough location is entered from is based on the direction
+; Link was facing in the overworld. A perpendicular approach from the water
+; can put Link at the end that leads to the other room, so skip that match.
+; Keep both directions along the axis so Link still triggers the encounter
+; when approaching from the middle of the bridge after using Fairy Feet.
+CheckLongBridgeApproach:
+    lda RegionNumber
+    bne AcceptLocationMatch           ; Only West Hyrule has the long bridge
+    lda OverworldFacingDirection
+    and #LONG_BRIDGE_APPROACH_MASK
+    beq ContinueLocationScan
+    jmp AcceptLocationMatch
+.endif
+FREE_UNTIL $8558
 
 .org $8599
+.if LONG_BRIDGE_APPROACH_MASK
+.assert LONG_BRIDGE_SECOND_ENTRANCE_INDEX = LONG_BRIDGE_FIRST_ENTRANCE_INDEX + 1
+    cpx #LONG_BRIDGE_FIRST_ENTRANCE_INDEX
+    bcc AcceptLocationMatch
+    cpx #(LONG_BRIDGE_SECOND_ENTRANCE_INDEX + 1)
+    bcc CheckLongBridgeApproach
+.endif
+AcceptLocationMatch:
     stx LocationNumber  ; X stashed away like in the original code
     stx AreaEntranceIndex
     cpx #RAFT_TILE_INDEX
-    bne NotRaftTileProceed
+    bne StartAreaTransition
     lda HaveRaft
     beq EndTileComparisons  ; It's a raft tile and we don't have the raft
     ; Determine raft exit direction from our overworld position instead of the vanilla table
@@ -3391,9 +3207,10 @@ FREE_UNTIL $8553 ; remove unused data here
     ldx #2       ; raft going left
     bpl SetVariablesForRaftTravel
 FREE_UNTIL $85BD
-SetVariablesForRaftTravel = $85BD
-NotRaftTileProceed = $85D5
-EndTileComparisons = $8601
+
+; The old raft scan tail and bridge music-continuity check have no callers.
+.org $85D2
+FREE_UNTIL StartAreaTransition
 
 """, "fix_continent_transitions.s");
     }
@@ -3407,10 +3224,11 @@ EndTileComparisons = $8601
         // Update the pointers to the text tables
         a.Segment("PRG3");
         a.Org(0xB423);
-        a.Word(a.Symbol("Towns_in_West_Hyrule"));
-        a.Word(a.Symbol("Towns_in_East_Hyrule"));
+        a.Word(Symbol("Towns_in_West_Hyrule"));
+        a.Word(Symbol("Towns_in_East_Hyrule"));
 
-        for (var i = 0; i < hints.Count; i++) {
+        for (var i = 0; i < hints.Count; i++)
+        {
             var hint = hints[i];
             a.Reloc();
             a.Label($"HintText{i}");
@@ -3420,16 +3238,18 @@ EndTileComparisons = $8601
         a.Reloc();
         a.Label("Towns_in_West_Hyrule");
         // There are 52 texts in this first table
-        for (var i = 0; i < CustomTexts.WEST_TEXT_COUNT; i++) {
+        for (var i = 0; i < CustomTexts.WEST_TEXT_COUNT; i++)
+        {
             var hint = hints[i];
-            a.Word(a.Symbol($"HintText{i}"));
+            a.Word(Symbol($"HintText{i}"));
         }
         // and the rest are in this table
         a.Reloc();
         a.Label("Towns_in_East_Hyrule");
-        for (var i = CustomTexts.WEST_TEXT_COUNT; i < hints.Count; i++) {
+        for (var i = CustomTexts.WEST_TEXT_COUNT; i < hints.Count; i++)
+        {
             var hint = hints[i];
-            a.Word(a.Symbol($"HintText{i}"));
+            a.Word(Symbol($"HintText{i}"));
         }
     }
 
@@ -3438,7 +3258,7 @@ EndTileComparisons = $8601
         if (texts.Count == 0)
         {
             return;
-    }
+        }
         var a = asm.Module();
         a.Assign("MOVING_DIALOG_COUNT", texts.Count);
         a.Segment("PRG3");
@@ -3446,7 +3266,7 @@ EndTileComparisons = $8601
         a.Label("MovingDialogTable");
         for (var i = 0; i < texts.Count; i++)
         {
-            a.Word(a.Symbol($"MovingDialogText{i}"));
+            a.Word(Symbol($"MovingDialogText{i}"));
         }
         for (var i = 0; i < texts.Count; i++)
         {
@@ -3554,7 +3374,141 @@ CustomMovingNpcDialog:
         a.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.StatTracking.s"), "stat_tracking.s");
     }
 
-    public void CustomHud(Assembler asm, bool enabled)
+    public void KeysPerPalace(Assembler asm, bool enabled)
+    {
+        var a = asm.Module();
+
+        if (!enabled)
+        {
+            a.Code(/* lang=s */"""
+.include "z2r.inc"
+.import FlagHudUpdate
+
+.segment "PRG7"
+.org $d9e4
+    jsr DecreaseKeysUpdateHud
+
+.reloc
+DecreaseKeysUpdateHud:
+    dec Keys
+    jmp FlagHudUpdate
+
+.reloc
+GetKeysForCurrentPalace:
+    lda Keys
+    rts
+.export GetKeysForCurrentPalace
+
+IncKeysForCurrentPalace:
+    inc Keys
+    rts
+.export IncKeysForCurrentPalace
+
+""", "keys_per_palace_disabled.s");
+            return;
+        }
+
+        a.Code(/* lang=s */"""
+.include "z2r.inc"
+.import FlagHudUpdate
+
+.segment "PRG0"
+PauseMenuLoadKeys := $a150
+.org PauseMenuLoadKeys
+    jsr PauseMenuLoadKeysHook  ; was lda Keys
+
+.reloc
+; In a palace (WorldNumber >= 3): returns A = key count.
+; Not in a palace:                draw spaces over the menu key count
+; Clobbers X
+PauseMenuLoadKeysHook:
+    lda WorldNumber
+    cmp #$03
+    bcc @NotInPalace
+    jmp GetKeysForCurrentPalace
+@NotInPalace:
+    lda #$f4
+    sta $787f  ; blank out key symbol
+    sta $7880  ; blank out x symbol
+    lda #$24   ; will add up to $f4 as well
+    rts
+
+.segment "PRG7"
+
+LockedDoorLoadKeys := $d9df
+.org LockedDoorLoadKeys
+    jsr GetKeysForCurrentPalace
+
+LockedDoorDecKeys := $d9e4
+.org LockedDoorDecKeys
+    jsr DecKeysForCurrentPalace
+
+KeyStabbedIncKeys := $e7b5
+.org KeyStabbedIncKeys
+jsr IncKeysForCurrentPalace
+
+DropTable := $e870  ; bank7_Table_for_Probability_for_Item_given_by_killed_enemy
+LoadDropTableY := $e8b9
+.org LoadDropTableY
+    jsr GetEnemyDrop
+
+.reloc
+; In: Y = drop index (0-7 small pool / 8-15 large pool).
+; Out: A = drop item.
+; Outside of a palace a key drop ($88) becomes a small bag.
+; Clobbering Y is safe.
+GetEnemyDrop:
+    lda DropTable,y
+    cmp #$88                    ; SmallItem.KEY
+    bne @Done
+    ldy WorldNumber
+    cpy #$03
+    bcs @Done                   ; World 3, 4, 5 = palaces, where keys are ok
+    lda #$8a                    ; SmallItem.SMALL_BAG
+@Done:
+    rts
+
+.reloc
+; Sets A and Z from the current palace's key count.
+; X = PalaceNumber on return.
+; Callers must only reach this while in a palace (WorldNumber >= 3),
+; where PalaceNumber is a valid 1-7. (or you get garbage outputs)
+GetKeysForCurrentPalace:
+    ldx PalaceNumber
+    lda Palace1Keys-1,x
+    rts
+.export GetKeysForCurrentPalace
+
+.reloc
+; Input X must be PalaceNumber
+; Reloads X = EnemyIndex after
+; We can only spend keys inside palaces so this should always be safe.
+DecKeysForCurrentPalace:
+    dec Palace1Keys-1,x
+    ldx EnemyIndex
+    jmp FlagHudUpdate
+
+.reloc
+; IncKeysForCurrentPalace increments the current palace's key count.
+; Does nothing outside a palace, to make sure a key picked up outside does not corrupt random memory.
+IncKeysForCurrentPalace:
+;.if EXTRA_SAFE_KEYS  ; in the future there may be 0 chance of finding keys outside of palaces
+    ldx WorldNumber
+    cpx #$03
+    bcc @Skip
+;.endif
+    ldx PalaceNumber
+    inc Palace1Keys-1,x
+@Skip:
+    ldx EnemyIndex
+    rts
+.export IncKeysForCurrentPalace
+
+""", "keys_per_palace.s");
+    }
+
+
+    public void CustomHud(Assembler asm, bool enabled, bool keysPerPalace)
     {
         var a = asm.Module();
 
@@ -3637,6 +3591,7 @@ FlagHudUpdate:
         newHudCmd.Add(0xff);
 
         a.Assign("HUD_INCLUDES_KEYS", 1);
+        a.Assign("KEYS_PER_PALACE", keysPerPalace ? 1 : 0);
         a.Segment("PRG0");
         a.Reloc();
         a.Label("NewHudCmd");
@@ -3648,6 +3603,7 @@ FlagHudUpdate:
         a.Code(/* lang=s */"""
 .include "z2r.inc"
 .import GetItemReturn
+.import GetKeysForCurrentPalace
 
 .segment "PRG0"
 
@@ -3679,17 +3635,30 @@ UpdateNewHud:
         bne @CopyLoop
 
     lda Lives
-    adc #$d0 - 2              ; add offset for digit tile index. -1 since carry is guaranteed to be set from CPX and another -1 since we show remaining lives
+    adc #$d0 - 2                                 ; add offset for digit tile index. -1 since carry is guaranteed to be set from CPX and -1 since we show remaining lives
     sta $0302 - (NewHudLength - LivesIndex),y
 
 .if HUD_INCLUDES_KEYS
-    lda Keys
-    adc #$d0                  ; add offset for digit tile index
+    .if KEYS_PER_PALACE                              ; per-palace keys: only show inside a palace
+        lda WorldNumber
+        cmp #$03
+        bcs @DrawKeys
+        lda #$f6                                     ; minus sign
+        sta $0302 - (NewHudLength - KeyIndex),y
+        clc
+        bcc @DrawCrystals+1
+    .endif
+@DrawKeys:
+    clc
+    jsr GetKeysForCurrentPalace                  ; clobbers X
+    adc #$d0                                     ; add offset for digit tile index
     sta $0302 - (NewHudLength - KeyIndex),y
 .endif
 
+@DrawCrystals:
+    clc                                          ; clear just in case keys overflow
     lda Crystals
-    adc #$d0                  ; add offset for digit tile index
+    adc #$d0                                     ; add offset for digit tile index
     sta $0302 - (NewHudLength - CrystalIndex),y
 
 @Done:
@@ -3716,14 +3685,6 @@ FlagHudUpdate:
     UpdateHudGetItemReturn:
         jsr FlagHudUpdate
         jmp GetItemReturn
-
-    .org $d9e4  ; update hud when a key is used
-        jsr DecreaseKeysUpdateHud
-
-    .reloc
-    DecreaseKeysUpdateHud:
-        dec Keys
-        jmp FlagHudUpdate
 .endif
 """);
     }
@@ -3760,13 +3721,13 @@ FlagHudUpdate:
         {
             // New Zelda II Mario credit screens which comes after the z2 credits but before the
             // rando credits
-            byte[] marioRole1 = [.. CmdText(7,  2, "Z2M PROGRAMER"), 0xff];
+            byte[] marioRole1 = [.. CmdText(7, 2, "Z2M PROGRAMER"), 0xff];
             byte[] marioName1 = [.. CmdText(11, 4, "JROWEBOY"), 0xff];
-            byte[] marioRole2 = [.. CmdText(7,  2, "Z2M SOUND COMPOSER"), 0xff];
+            byte[] marioRole2 = [.. CmdText(7, 2, "Z2M SOUND COMPOSER"), 0xff];
             byte[] marioName2 = [.. CmdText(11, 4, "HEYDON  "), 0xff];
-            byte[] marioRole3 = [.. CmdText(7,  2, "SPECIAL THANKS    "), 0xff];
+            byte[] marioRole3 = [.. CmdText(7, 2, "SPECIAL THANKS    "), 0xff];
             byte[] marioName3 = [.. CmdText(11, 4, "STUDSX"), .. CmdText(11, 6, "QUANTAM"), 0xff];
-            byte[] marioRole4 = [.. CmdText(7,  2, "SPECIAL THANKS"), 0xff];
+            byte[] marioRole4 = [.. CmdText(7, 2, "SPECIAL THANKS"), 0xff];
             byte[] marioName4 = [.. CmdText(11, 4, "YOU   "), .. CmdText(11, 6, "       "), 0xff];
             a.Assign("ENABLE_Z2_MARIO", 1);
 
@@ -3788,13 +3749,13 @@ FlagHudUpdate:
         a.Word(vanillaEntries);
         if (props.MarioMode)
         {
-            a.Word(a.Symbol("MarioRole1")); a.Word(a.Symbol("MarioName1"));
-            a.Word(a.Symbol("MarioRole2")); a.Word(a.Symbol("MarioName2"));
-            a.Word(a.Symbol("MarioRole3")); a.Word(a.Symbol("MarioName3"));
-            a.Word(a.Symbol("MarioRole4")); a.Word(a.Symbol("MarioName4"));
+            a.Word(Symbol("MarioRole1")); a.Word(Symbol("MarioName1"));
+            a.Word(Symbol("MarioRole2")); a.Word(Symbol("MarioName2"));
+            a.Word(Symbol("MarioRole3")); a.Word(Symbol("MarioName3"));
+            a.Word(Symbol("MarioRole4")); a.Word(Symbol("MarioName4"));
         }
-        a.Word(a.Symbol("NewCreditsHeader"));
-        a.Word(a.Symbol("NewCreditsBody"));
+        a.Word(Symbol("NewCreditsHeader"));
+        a.Word(Symbol("NewCreditsBody"));
 
         a.Code($$"""
 .include "z2r.inc"
@@ -3830,10 +3791,10 @@ FlagHudUpdate:
         string[] modules = ["boss.s", "integration.s", "map.s", "mario.s", "metasprite.s", "sfx.s", "CustomTitleScreen.s"];
         foreach (var mod in modules)
         {
-        var a = asm.Module();
+            var a = asm.Module();
             a.Assign("ENABLE_Z2_MARIO", 1);
             a.Code(Util.ReadResource($"Z2Randomizer.RandomizerCore.Asm.z2mario.{mod}"), mod);
-    }
+        }
         // Rename JUMP to TANOOKI
         var m = asm.Module();
         m.Segment("PRG0");
@@ -3841,40 +3802,48 @@ FlagHudUpdate:
         m.Byt(Util.ToGameText("TANOOKI"));
     }
 
-    private void ApplyAsmPatches(RandomizerProperties props, Assembler engine, Random RNG, List<Text> texts, ROM rom, StatRandomizer randomizedStats)
+    private void ApplyAsmPatches(RandomizerProperties props, Assembler engine, Random RNG, List<Text> texts, ROM rom, StatRandomizer randomizedStats, Location startLocation)
     {
         bool randomizeMusic = !props.DisableMusic && props.RandomizeMusic;
 
         rom.ChangeMapperToMMC5(engine, GetPalaceOrder(), props.DisableHUDLag, randomizeMusic, props.MarioMode); // will make output vary with customize tab options
+        rom.ApplyHiddenLocationPatches(engine, eastHyrule.HiddenLocations, eastHyrule.biome, !props.LegacyVanillaShuffledLocations);
         // the second flag determines if we should add the "randomizer" text, but we don't have a "vanilla" option
         // right now, so this is just always off, except when i manually make an update
         rom.AddRandomizerToTitle(engine, props.MarioMode, IS_RANDOMIZED);
         AddCropGuideBoxesToFileSelect(engine);
+        rom.SetStartingLocation(engine, startLocation);
         rom.SetEncounterRate(engine, props, r);
-        FixHelmetheadBossRoom(engine);
         FullItemShuffle(engine, GetFullShuffleLocationCollectables());
         rom.DontCountExpDuringTalking(engine);
-        rom.ElevatorBossFix(engine, props.BossItem);
         rom.FixElevatorPositionInFallRooms(engine);
         rom.AllowForChangingDoorYPosition(engine);
+        var guardians = GuardianDoors.PlacedGuardians(palaces.SelectMany(palace => palace.AllRooms));
+        // Fairy must never pass a guardian door. Without the option it still passes the other locked doors.
+        if (props.LockedDoorsBlockFairy || guardians.Count > 0)
+        {
+            rom.BlockFairyThroughLockedDoors(engine, guardianDoorsOnly: !props.LockedDoorsBlockFairy);
+        }
+        if (guardians.Count > 0)
+        {
+            rom.AddGuardianDoors(engine, guardians);
+        }
         rom.AllowForChangingElevatorYPosition(engine);
         rom.InstantText(engine);
-        CustomHud(engine, props.UpdatedHud);
+        KeysPerPalace(engine, props.KeyLogic.UsesKeysPerPalace());
+        CustomHud(engine, props.UpdatedHud, props.KeyLogic.UsesKeysPerPalace());
         rom.ChangeLavaKillPosition(engine);
-        rom.FixItemPickup(engine);
-        rom.FixMinibossGlitchyAppearance(engine);
-        rom.FixBossKillPaletteGlitch(engine);
-        rom.ThunderbirdEnterLeftFix(engine);
-        rom.FixThunderbirdThunderDeath(engine);
-
-        if ( props.DarkenThunderbird ) {
-            rom.DarkenThunderbirdRoom(engine);
+        rom.FixItemPickup(engine, props.FastItemPickup);
+        rom.CollisionFixes(engine);
+        rom.FixSideviewTransitions(engine);
+        if (!randomizeMusic) // custom music already optimizes the overworld similarly
+        {
+            rom.OptimizeOverworldByteDecode(engine);
         }
-
         rom.FixBigBubbleSplit(engine, randomizedStats);
+        rom.ApplyBossPatches(engine, props, randomizedStats, palaces);
         StatTracking(props, engine);
         AddCredits(engine, props);
-        rom.SetBossHpBarDivisors(engine, randomizedStats);
 
         if (props.MarioMode)
         {
@@ -3937,19 +3906,14 @@ FlagHudUpdate:
             rom.BuffCarrock(engine);
         }
 
-        if (props.AggressiveTbird)
-        {
-            rom.AggressiveThunderbird();
-        }
-
         if (props.ReplaceFireWithDash)
         {
-            rom.DashSpell(engine);
+            rom.DashSpell(engine, props.FasterDashFairy);
         }
 
         if (props.FluteWarpMode != FluteWarpMode.NONE)
         {
-            ROM.FluteTwisterWarp(engine, props.FluteWarpMode, GetPalaceOrder());
+            ROM.FluteTwisterWarp(engine, props.FluteWarpMode, GetPalaceOrder(), props.MarioMode);
         }
 
         if (props.UpARestartsAtPalaces)
@@ -3972,14 +3936,14 @@ FlagHudUpdate:
             StandardizeDrops(engine);
         }
         FixSoftLock(engine);
-        
+
         RandomizeStartingValues(props, engine, r, rom);
         rom.FixStaleSaveSlotData(engine);
         rom.UseExtendedBanksForPalaceRooms(engine);
         rom.ExtendMapSize(engine);
         ExpandedPauseMenu(engine);
         //SetPalacePalettes(engine);
-        FixContinentTransitions(engine);
+        FixContinentTransitions(engine, westHyrule.GetLongBridgeAxis());
         PreventSideviewOutOfBounds(engine);
 
         // things that depend on customize tab options below
@@ -3993,50 +3957,18 @@ FlagHudUpdate:
             rom.UpAController1(engine);
         }
 
-        if (!props.DisableMusic && randomizeMusic)
+        if (randomizeMusic)
         {
-            rom.ApplyIps(
-                Util.ReadBinaryResource("Z2Randomizer.RandomizerCore.Asm.z2rndft.ips"));
-            // really hacky workaround but i don't want to recompile z2ft
-            // z2ft is compiled using an old address for NmiBankShadow8 and NmiBankShadowA so rather than
-            // recompile that, I'm just gonna patch it here...
-            const byte LDA_ABS = 0xAD;
-            const byte STA_ABS = 0x8D;
-            const byte LDX_ABS = 0xAE;
-            const byte STX_ABS = 0x8E;
+            engine.Module().Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.z2ft.js65.inc"), "z2ft/js65.inc");
+            var music = engine.Module();
+            // Doing MMC5 would tell bhop that we want to use the extra MMC5 channels which doesn't work with z2ft
+            music.Assign("MMC", 3);
+            music.Assign("Z2FT_PATCH_ONLY", 1);
+            music.Assign("Z2FT_COMPENSATING_DELAY", props.MarioMode ? 0 : 1);
+            music.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.z2ft.z2ft.s"), "z2ft/z2ft.s");
 
-            void PatchAddress(byte opcode, int before, int after)
-            {
-                var idx = 0;
-                var needle = new ReadOnlySpan<byte>([opcode, (byte)before, (byte)(before >> 8)]);
-                while (rom.rawdata.AsSpan(idx).IndexOf(needle) is var di and >= 0)
-                {
-                    rom.Put(idx + di, opcode, (byte)after, (byte)(after >> 8));
-                    idx += di + 1;
-                }
-            }
-
-            PatchAddress(LDA_ABS, 0x6380, 0x6340);
-            PatchAddress(LDA_ABS, 0x6381, 0x6341);
-            PatchAddress(STA_ABS, 0x6380, 0x6340);
-            PatchAddress(STA_ABS, 0x6381, 0x6341);
-            PatchAddress(LDX_ABS, 0x6380, 0x6340);
-            PatchAddress(LDX_ABS, 0x6381, 0x6341);
-            PatchAddress(STX_ABS, 0x6380, 0x6340);
-            PatchAddress(STX_ABS, 0x6381, 0x6341);
             var asm = engine.Module();
             asm.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.z2ft.s"), "z2ft.s");
-
-            if (props.MarioMode)
-            {
-                // There is a patch in z2ft to reduce offscreen enemy checking overhead
-                // but for the randomizer, it counters out its own lag reduction by adding
-                // additional forced lag to counterbalance the lag it removed.
-                // For z2mario, there's just so much more stuff going on, and people don't
-                // have the same expectations for the game, so this will "unpatch" the
-                // extra lag routine, so that it uses the lag reduction code.
-                rom.Put(0x1ffec, 0xb4, 0xf2);
-        }
         }
 
         UpdateMovingNpcDialog(engine, CustomTexts.BuildMovingNpcDialogPool(props));
@@ -4054,24 +3986,24 @@ FlagHudUpdate:
             (eastHyrule?.locationAtPalace6.Palace!.Number ?? 6),
             (eastHyrule?.locationAtGP.Palace!.Number ?? 7)
         ];
-        }
+    }
 
     private void AssignPalaceLocations()
-        {
+    {
         List<Location> palaceLocations = [westHyrule.locationAtPalace1, westHyrule.locationAtPalace2, westHyrule.locationAtPalace3,
                 mazeIsland.locationAtPalace4, eastHyrule.locationAtPalace5, eastHyrule.locationAtPalace6];
         if (props.PalacesCanSwapContinent)
         {
             if (props.P7shuffle)
-        {
+            {
                 palaceLocations.Add(eastHyrule.locationAtGP);
                 palaceLocations.FisherYatesShuffle(r);
-        }
-            else
-        {
+            }
+                else
+            {
                 palaceLocations.FisherYatesShuffle(r);
                 palaceLocations.Add(eastHyrule.locationAtGP);
-        }
+           }
         }
         else
         {
@@ -4081,6 +4013,46 @@ FlagHudUpdate:
         {
             palaceLocations[i].Palace = palaces[i];
         }
-        palaceLocations.ForEach(i => i.AccessRequirements = Requirements.DEFAULT_PALACE_REQUIREMENTS);
+        switch (props.KeyLogic)
+        {
+            case KeyLogicOption.KEYS_PER_PALACE_SOLVABLE:
+                foreach (var loc in palaceLocations)
+                {
+                    var palace = loc.Palace!;
+                    if (props.RequiresSmallKeyValidation(palace.Number))
+                    {
+                        loc.AccessRequirements = Requirements.NONE;
+                    }
+                    else if (palace.Number == 6)
+                    {
+                        // with vanilla palace blockers, Magic Key is in-logic for P6
+                        var p6 = palaceLocations.Single(loc => loc.Palace!.Number == 6);
+                        p6.AccessRequirements = new([RequirementType.MAGIC_KEY]);
+                    }
+                }
+                break;
+            case KeyLogicOption.FAIRY_OR_MAGICKEY:
+                palaceLocations.ForEach(loc => loc.AccessRequirements = props.LockedDoorsBlockFairy
+                    ? new Requirements([RequirementType.MAGIC_KEY])
+                    : Requirements.DEFAULT_PALACE_REQUIREMENTS);
+                break;
+        }
+    }
+
+    private World GetWorld(Location location)
+    {
+        switch (location.Continent)
+        {
+            case Continent.WEST:
+                return westHyrule;
+            case Continent.DM:
+                return deathMountain;
+            case Continent.EAST:
+                return eastHyrule;
+            case Continent.MAZE:
+                return mazeIsland;
+            default:
+                throw new Exception($"Location {location} is on unknown continent");
+}
     }
 }

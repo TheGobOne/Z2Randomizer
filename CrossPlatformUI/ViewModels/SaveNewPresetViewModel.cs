@@ -1,10 +1,11 @@
 using System;
 using System.Collections.ObjectModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DynamicData.Binding;
 using ReactiveUI;
+using ReactiveUI.Binding;
+using RUISG = ReactiveUI.SourceGenerators;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Disposables;
 using RxVoid = ReactiveUI.Primitives.RxVoid;
@@ -12,11 +13,10 @@ using Z2Randomizer.RandomizerCore;
 
 namespace CrossPlatformUI.ViewModels;
 
-public class CustomPreset : ReactiveObject
+public partial class CustomPreset : ReactiveObject
 {
-    /// name of preset
-    private string preset = "";
-    public string Preset { get => preset; set => this.RaiseAndSetIfChanged(ref preset, value); }
+    [RUISG.Reactive]
+    public partial string Preset { get; set; } = "";
 
     private RandomizerConfiguration? config;
 
@@ -25,27 +25,13 @@ public class CustomPreset : ReactiveObject
     // to avoid changing presets unexpectedly.
     [JsonPropertyName("Config")]
     public JsonElement? RawConfig { get; set; }
+
+    internal JsonElement? UnreadableRecord { get; init; }
+
     [JsonIgnore]
     public RandomizerConfiguration Config
     {
-        get
-        {
-            if (config == null)
-            {
-                if (RawConfig.HasValue)
-                {
-                    // Deserialize with safe options to handle modified Enums affecting presets
-                    var parsed = JsonSerializer.Deserialize<RandomizerConfiguration>(RawConfig.Value, SerializationContext.CreateSafeOptions());
-                    if (parsed != null)
-                    {
-                        config = parsed;
-                        return config;
-                    }
-                }
-                config = new RandomizerConfiguration();
-            }
-            return config;
-        }
+        get => config ??= ReadConfig() ?? new RandomizerConfiguration();
         set
         {
             RawConfig = JsonSerializer.SerializeToElement(value, SerializationContext.Default.RandomizerConfiguration);
@@ -53,10 +39,28 @@ public class CustomPreset : ReactiveObject
         }
     }
 
+    private RandomizerConfiguration? ReadConfig()
+    {
+        if (RawConfig is not { ValueKind: JsonValueKind.Object } json)
+            return null;
+
+        try
+        {
+            return json.Deserialize(SerializationContext.PresetReadTypeInfo);
+        }
+        catch (JsonException)
+        {
+            // Keep the original JSON so saving settings does not overwrite this preset.
+            return null;
+        }
+    }
+
+#pragma warning disable CS8618, CS9264
     /// empty constructor for serialization only
     public CustomPreset()
     {
     }
+#pragma warning restore CS8618, CS9264
 
     public CustomPreset(string preset, RandomizerConfiguration config)
     {
@@ -65,22 +69,22 @@ public class CustomPreset : ReactiveObject
     }
 }
 
-[RequiresUnreferencedCode("ReactiveUI uses reflection")]
-public class SaveNewPresetViewModel : ReactiveObject, IRoutableViewModel, IActivatableViewModel
+public partial class SaveNewPresetViewModel : ReactiveObject, IRoutableViewModel, IActivatableViewModel
 {
 
-#pragma warning disable CS8618
+#pragma warning disable CS8618, CS9264
     [JsonConstructor]
     public SaveNewPresetViewModel() {}
-#pragma warning restore CS8618
-    
+#pragma warning restore CS8618, CS9264
+
     public SaveNewPresetViewModel(MainViewModel main)
     {
         Main = main;
         HostScreen = Main;
         PresetName = string.Empty;
         Activator = new();
-        SavePreset = ReactiveCommand.Create(() => {
+        SavePreset = ReactiveCommand.Create(() =>
+        {
             Main.SaveNewPresetDialogOpen = false;
             // Setting the preset config through the flags creates a deep clone instead of a reference
             var preset = new CustomPreset(PresetName, new RandomizerConfiguration(Main.Config.SerializeFlags()));
@@ -100,19 +104,19 @@ public class SaveNewPresetViewModel : ReactiveObject, IRoutableViewModel, IActiv
             .StartWith(SavedPresets.Count > 0)
             .ToProperty(this, x => x.HasSavedPresets, out hasSavedPresets);
     }
-    
-    private ObservableCollection<CustomPreset> savedPresets = new ();
-    public ObservableCollection<CustomPreset> SavedPresets { get => savedPresets; set => this.RaiseAndSetIfChanged(ref savedPresets, value); }
+
+    [RUISG.Reactive]
+    public partial ObservableCollection<CustomPreset> SavedPresets { get; set; } = new();
 
     [JsonIgnore]
     private readonly ObservableAsPropertyHelper<bool> hasSavedPresets;
     [JsonIgnore]
     public bool HasSavedPresets => hasSavedPresets.Value;
 
-    private string presetName = "";
     [JsonIgnore]
-    public string PresetName { get => presetName; set => this.RaiseAndSetIfChanged(ref presetName, value); }
-    
+    [RUISG.Reactive]
+    public partial string PresetName { get; set; } = "";
+
     [JsonIgnore]
     private MainViewModel Main { get; }
     [JsonIgnore]

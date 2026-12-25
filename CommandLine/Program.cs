@@ -5,12 +5,10 @@ using Desktop.Common;
 using McMaster.Extensions.CommandLineUtils;
 using NLog;
 using Z2Randomizer.RandomizerCore;
-using Z2Randomizer.RandomizerCore.Sidescroll;
-using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
+using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 
 namespace Z2Randomizer.CommandLine;
 
-[RequiresUnreferencedCode("Newtonsoft.Json uses reflection")]
 public class Program
 {
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Program))]
@@ -52,7 +50,15 @@ public class Program
                 logger.Error("The flag string is required");
                 return -1;
             }
-            configuration = new RandomizerConfiguration(Flags);
+            try
+            {
+                configuration = new RandomizerConfiguration(Flags);
+            }
+            catch (Exception exception)
+            {
+                logger.Error($"The flag string does not work with this version: {exception.Message}");
+                return -1;
+            }
         }
         else
         {
@@ -63,14 +69,14 @@ public class Program
                 return -4;
             }
             string configurationString = File.ReadAllText(Configuration);
-            configuration = JsonSerializer.Deserialize(configurationString, SerializationContext.Default.RandomizerConfiguration);
+            configuration = JsonSerializer.Deserialize(configurationString, SerializationContext.ConfigurationReadTypeInfo);
         }
 
-        if (!Seed.HasValue) 
+        if (!Seed.HasValue)
         {
             var r = new System.Random();
             Seed = r.Next(1000000000);
-        } 
+        }
         configuration!.Seed = Seed.Value.ToString();
 
         if (string.IsNullOrEmpty(Rom))
@@ -112,7 +118,12 @@ public class Program
         logger.Info($"Rom: {Rom}");
         logger.Info($"Seed: {Seed}");
 
-        Randomize().Wait();
+        try { Randomize().GetAwaiter().GetResult(); }
+        catch (UserFacingException exception)
+        {
+            logger.Error(exception.Message);
+            return 1;
+        }
 
         return 0;
     }
@@ -132,10 +143,33 @@ public class Program
         // worker.RunWorkerAsync();
         var cts = new CancellationTokenSource();
         Hyrule.NewAssemblerFn createAsm = (opts, debug) => new DesktopJsEngine(opts, debug);
-        var roomsJson = RandomizerCore.Util.ReadAllTextFromFile("PalaceRooms.json");
-        var customJson = configuration!.UseCustomRooms ? RandomizerCore.Util.ReadAllTextFromFile("CustomRooms.json") : null;
-        var palaceRooms = new PalaceRooms(configuration!.UseCustomRooms ? customJson! : roomsJson, configuration!.UseCustomRooms);
-        var randomizer = new Hyrule(createAsm,palaceRooms);
+        var vanillaRoomData = new VanillaRoomData(vanillaRomData!);
+        bool useLegacyCustomRooms = configuration!.UseCustomRooms;
+        var roomFilename = useLegacyCustomRooms ? "CustomRooms.json" : "PalaceRooms.json";
+        var palaceRooms = new PalaceRooms(RandomizerCore.Util.ReadAllTextFromFile(roomFilename), useLegacyCustomRooms, vanillaRoomData);
+        RoomPoolSpec? roomPoolSpec = null;
+        if (configuration.RoomPoolOption == RoomPoolOption.CUSTOM)
+        {
+            // Only the file name is used, so the setting cannot point outside the RoomPools folder.
+            var specName = Path.GetFileName(configuration.CustomRoomPoolFile);
+            var specFile = Path.Combine(CustomRoomLoader.SpecFolder, specName);
+            if (!RandomizerCore.Util.FileExists(specFile)) { throw new UserFacingException("Custom Room Pool Issue", $"{specFile} is missing."); }
+            roomPoolSpec = RoomPoolSpecDeserializer.FromString(RandomizerCore.Util.ReadAllTextFromFile(specFile))
+                ?? throw new UserFacingException("Custom Room Pool Issue", $"{specFile} is empty.");
+            var folder = Path.Combine(AppContext.BaseDirectory, "Rooms");
+            logger.Info($"Custom rooms folder: {folder}");
+            var custom = await CustomRoomLoader.LoadAsync(palaceRooms, roomPoolSpec, folder,
+                () => Task.FromResult(Directory.EnumerateFiles(folder)), filename => File.ReadAllTextAsync(filename, cts.Token), cts.Token, vanillaRoomData, specName);
+            foreach (var warning in custom.Diagnostics.Where(diagnostic => diagnostic.Severity == RoomDiagnosticSeverity.Warning))
+            {
+                logger.Warn(warning.ToString());
+                if (warning.SuppressionLine is { } line) { logger.Info($"Suppress this warning with {line}"); }
+                if (warning.AllRoomWarningsSuppressionLine is { } all) { logger.Info($"Suppress all warnings for this room with {all}"); }
+            }
+            palaceRooms = custom.RequireRooms();
+        }
+
+        var randomizer = new Hyrule(createAsm, palaceRooms, roomPoolSpec);
         var rom = await randomizer.Randomize(vanillaRomData!, configuration, UpdateProgress, cts.Token);
 
         if (rom.success)
@@ -150,7 +184,7 @@ public class Program
                     ? filename[..filename.LastIndexOf(os_sep)]
                     : Directory.GetCurrentDirectory();
             }
-            string newFileName =  $"{outpath}/Z2_{Seed}_{Flags}.nes";
+            string newFileName = $"{outpath}/Z2_{Seed}_{Flags}.nes";
             await File.WriteAllBytesAsync(newFileName, rom.romdata!);
             logger.Info($"File {newFileName} has been created!");
             if (rom.debuginfo != null)
@@ -166,7 +200,7 @@ public class Program
             logger.Error(rom.messages!);
         }
     }
-    
+
     private async Task UpdateProgress(string str)
     {
         await Task.Run(() => logger.Info(str));

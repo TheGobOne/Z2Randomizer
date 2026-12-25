@@ -1,20 +1,26 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using NLog;
 using ReactiveUI;
+using ReactiveUI.Binding;
+using RUISG = ReactiveUI.SourceGenerators;
 using RxVoid = ReactiveUI.Primitives.RxVoid;
-using SD.Tools.BCLExtensions.CollectionsRelated;
+using SubscribeExtensions = ReactiveUI.Primitives.SubscribeExtensions;
+using Avalonia.Platform.Storage;
 using Z2Randomizer.RandomizerCore;
 using CrossPlatformUI.Services;
 
 namespace CrossPlatformUI.ViewModels;
 
-[RequiresUnreferencedCode("ReactiveUI uses reflection")]
-public class RomFileViewModel : ViewModelBase, IRoutableViewModel
+public delegate Task RomLoadedHandler(MainViewModel main, IStorageFile file);
+
+public partial class RomFileViewModel : ViewModelBase, IRoutableViewModel
 {
+    private static readonly Logger logger = LogManager.GetCurrentClassLogger();
+
     private byte[] romData = [];
     public byte[] RomData
     {
@@ -26,19 +32,15 @@ public class RomFileViewModel : ViewModelBase, IRoutableViewModel
         }
     }
 
-    private string message { get; set; } = "Select your Zelda 2 ROM to get started!";
     [JsonIgnore]
-    public string Message
-    {
-        get => message;
-        set { message = value; this.RaisePropertyChanged(); }
-    }
+    [RUISG.Reactive]
+    public partial string Message { get; set; } = "Select your Zelda 2 ROM to get started!";
 
     [JsonIgnore]
     public IObservable<byte[]> RomDataObservable => this.WhenAnyValue(x => x.RomData);
 
     [JsonIgnore]
-    public bool HasRomData => !RomData.IsNullOrEmpty();
+    public bool HasRomData => RomData is { Length: > 0 };
 
     [JsonIgnore]
     public IObservable<bool> HasRomDataObservable => this.WhenAnyValue(x => x.HasRomData);
@@ -52,13 +54,19 @@ public class RomFileViewModel : ViewModelBase, IRoutableViewModel
     {
         Main = main;
         OpenFileCommand = ReactiveCommand.CreateFromTask(OpenFileInternal);
+        SubscribeExtensions.Subscribe(OpenFileCommand.ThrownExceptions, exception =>
+        {
+            logger.Error(exception, "Unable to load the ROM.");
+            Message = "Unable to load the ROM.";
+        });
         HostScreen = Main;
     }
-    
+
 
     private async Task OpenFileInternal(CancellationToken token)
     {
-        var filesService = App.Current?.Services?.GetService<IFileDialogService>();
+        var services = App.Current?.Services;
+        var filesService = services?.GetService<IFileDialogService>();
         if (filesService is null) throw new NullReferenceException("Missing File Service instance.");
 
         var file = await filesService.OpenFileAsync();
@@ -80,18 +88,9 @@ public class RomFileViewModel : ViewModelBase, IRoutableViewModel
                 return;
             }
             RomData = fileData;
-            if (OperatingSystem.IsBrowser())
+            if (services?.GetService<RomLoadedHandler>() is { } onRomLoaded)
             {
-                // Manually save the state 
-                await App.PersistState();
-            }
-            else
-            {
-                // This part crashes if run in the browser build
-                if ((Main.OutputFilePath ?? "") == "")
-                {
-                    Main.OutputFilePath = new Uri(file.Path, ".").LocalPath;
-                }
+                await onRomLoaded(Main, file);
             }
             HostScreen.Router.NavigateBack.Execute().Subscribe();
         }
@@ -100,7 +99,7 @@ public class RomFileViewModel : ViewModelBase, IRoutableViewModel
             Message = "File exceeded 1MB limit. Please provide an unmodified Zelda 2 ROM (US release) with or without header.";
         }
     }
-    
+
     [JsonIgnore]
     public ReactiveCommand<RxVoid, RxVoid> OpenFileCommand { get; }
     [JsonIgnore]
