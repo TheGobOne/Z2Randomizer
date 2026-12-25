@@ -27,7 +27,7 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 ## Things to know
 
 - Flag strings from other versions do not load in this beta, and flag strings from this beta do not load in other versions.
-- The guardian options are greyed out when Normal Palace Style is Vanilla or Vanilla Shuffle. Reconstructed, Loopy and Chaos can use them in every palace. The other styles use them in some rooms only.
+- The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. Sequential, Random Walk, Vanilla-Weighted and Mirror get guardian rooms in only some palaces. Tower palaces never get a boss guardian.
 - Thunder still kills a guardian knight, and that opens the door.
 - There is no guardian room in the Great Palace.
 
