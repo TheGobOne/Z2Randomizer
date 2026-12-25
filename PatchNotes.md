@@ -5,7 +5,7 @@
 - Add aaron% room pool option with all current aaron2u2 rooms plus some resurrected ones.
 - Add Item Guardian and Boss Guardian options. The key door in front of a palace item, or
   behind a palace boss, becomes a red door that no key opens and Fairy cannot pass. It opens
-  when you kill the knight in front of it, or the boss.
+  when you kill the Guardian in front of it, or the boss.
 - Add a 50/50 Random/Dash choice to Fire Spell: Pair With Random or Replace With Dash, with an
   equal chance of each. Flag strings from earlier builds no longer work.
 - Tooltips of disabled checkboxes now show, so you can read what the option needs.
@@ -14,6 +14,7 @@
   palace rooms and the randomizer version, so seeds show a different code than before.
 - Fixed a bug from the original game where part of a window near the top of the screen could show
   the wrong colors after Link turned around or was knocked back.
+- Fixed a Guardian jumping to Link when Link touched the red door from the right.
 
 ## Custom Rooms
 

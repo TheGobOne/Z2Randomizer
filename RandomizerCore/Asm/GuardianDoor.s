@@ -20,6 +20,10 @@ TILE_DOOR_PLAIN = $74           ; the door's top and bottom tile. The middle til
 OPEN_LEFT = $10
 OPEN_RIGHT = $e0
 
+; The closed door stops Link 20 or more pixels short of its X when he comes from the left, but up to
+; 4 pixels past it when he comes from the right. Halfway between tells which side he is on.
+LINK_DOOR_MIDDLE = 11
+
 RoomDoorPosition := $0758       ; the room's locked door: page << 4 | tile. 0 = none
 
 ; Both take X = page and clobber A, Y, zp_00, zp_01.
@@ -170,18 +174,27 @@ GuardianDoorDraw:
 ; Enemies walk through locked doors. While the door is closed, a guardian that ends up behind it
 ; is put back in the doorway, where Link can reach him.
 @Closed:
-    ldx #0
-    jsr SideOfDoor
-    ror zp_01                   ; bit 7 = Link's side
+    lda LinkXPosition
+    sec
+    sbc Enemy1XPositionLo
+    tay
+    lda LinkXPositionHi
+    sbc Enemy1XPositionHi
+    cpy #<-LINK_DOOR_MIDDLE
+    adc #0
+    sta zp_01                   ; bit 7 set when Link is left of the door
     ldx #6
 @Next:
     lda Enemy0Type - 1,x        ; X counts from Link: 1 = enemy slot 0
     cmp GuardianId
     bne @Skip
-    jsr SideOfDoor
-    ror
+    lda LinkXPosition,x
+    cmp Enemy1XPositionLo
+    lda LinkXPositionHi,x
+    sbc Enemy1XPositionHi
+    ror                         ; bit 7 set when he is at or right of the door
     eor zp_01
-    bpl @Skip
+    bmi @Skip
     lda Enemy1XPositionLo
     sta LinkXPosition,x
     lda Enemy1XPositionHi
@@ -195,11 +208,4 @@ GuardianDoorDraw:
     lda #SPRITE_PALETTE_RED
 @Store:
     sta SpriteAttributes,y
-    rts
-; In: X = 0 for Link, 1 to 6 for an enemy. Out: carry set when it is at or right of the door.
-SideOfDoor:
-    lda LinkXPosition,x
-    cmp Enemy1XPositionLo
-    lda LinkXPositionHi,x
-    sbc Enemy1XPositionHi
     rts

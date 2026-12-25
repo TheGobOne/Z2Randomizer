@@ -16,6 +16,7 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 - Tooltips of disabled checkboxes now show, so you can read what the option needs.
 - Fixed a crash on start when there is no settings file.
 - Fixed a bug from the original game where part of a window near the top of the screen could show the wrong colors.
+- Fixed a Guardian jumping to Link when Link touched the red door from the right.
 
 ## Please test
 
