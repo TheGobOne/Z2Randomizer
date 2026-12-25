@@ -61,10 +61,10 @@ MoveSinWaveWifiShot:
         lda ProjectileEnemyData,x
         and #$01
         tay
-        lda Enemy0YVelocity,x
+        lda ProjectileSinWaveVelocity,x
         clc
         adc SinWaveVelocityIncrement,y
-        sta Enemy0YVelocity,x
+        sta ProjectileSinWaveVelocity,x
         cmp SinWaveMaxVelocityExtant,y
         bne @NotAtMaxVelocity
             inc ProjectileEnemyData,x
@@ -109,7 +109,7 @@ RandomizeWifiShotType:
     @HiPositionShot:
         sta ProjectileEnemyData,y
         lda #0
-        sta Enemy0YVelocity,y
+        sta ProjectileSinWaveVelocity,y
         lda ProjectileEnemyData,y
         ora #$b0
         ; Firing a sin wave shot, so set the flag for sin wave and then follow through setting up the position

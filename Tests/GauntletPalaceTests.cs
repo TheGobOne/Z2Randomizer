@@ -94,6 +94,9 @@ public class GauntletPalaceTests
         byte[] bank4 = await rom.HarderCarockBank4(engine);
 
         Assert.AreEqual(0x4C, bank4[0x2EC4]); // jmp ChooseNewCarrockXPosition, in place of lda $051B,x
+        // Beams must not use $057E, the Y velocity of the enemy in the same slot: in an item room that is the item.
+        static int EnemyYVelocityUses(byte[] bank) => bank.Zip(bank.Skip(1)).Count(pair => pair == (0x7E, 0x05));
+        Assert.AreEqual(EnemyYVelocityUses(vanilla[0x10010..0x14010]), EnemyYVelocityUses(bank4));
         CollectionAssert.AreEqual(vanilla[0x10010..0x14010], rom.GetBytes(0x10010, 0x4000));
     }
 

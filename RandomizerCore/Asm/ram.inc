@@ -538,6 +538,7 @@ ContinuesUsed := $079f
 
 ; New variables that use free memory
 ProjectileEnemyData := $07c0              ; [Z2R] 6 bytes for Hard Carock projectile type
+ProjectileSinWaveVelocity := $07c6        ; [Z2R] 6 bytes for Hard Carock projectile Y velocity. Enemy0YVelocity belongs to the enemy in the same slot
 Z2Noise_SfxLenCounter := $07f5
 Z2Squ2_SfxLenCounter := $07f7
 Z2Squ1_SfxLenCounter := $07f9
