@@ -162,6 +162,10 @@ public class Palaces
             {
                 palace.Entrance!.AdjustEntrance(props.PalaceItemRoomCounts[palace.Number - 1], r);
             }
+            if (currentPalace == 6)
+            {
+                palace.Entrance!.AddDragonHeadStatue();
+            }
 
             if (palace.PalaceGroup == PalaceGrouping.Palace125)
             {

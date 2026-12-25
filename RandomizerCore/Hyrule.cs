@@ -2235,6 +2235,7 @@ public class Hyrule
                 rom.Put(ROM.ChrRomOffset + 0x11b40, Util.ReadBinaryResource("Z2Randomizer.RandomizerCore.Asm.Graphics.whirlwind.chr"));
             }
         }
+        rom.AddMirroredDragonHead(a); // after sprite packs, which can change the dragon head
 
         if (props.ShuffleLifeRefill)
         {

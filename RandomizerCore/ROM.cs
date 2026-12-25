@@ -1350,7 +1350,7 @@ KeyDoorYPosition = $075e ; just a piece of unused ram afaict
 .segment "PRG4"
 .org $813D
 .word KeyDoorCustomPositionPRG4
-.word KeyDoorCustomPositionPRG4 ; its in the item table twice for reasons i don't know
+; $813F is a duplicate door entry. AddMirroredDragonHead uses it.
 
 .segment "PRG4", "PRG7"
 .reloc
@@ -1401,6 +1401,43 @@ LoadDoorYPosition:
     sta $30
     rts
 """, "change_door_position.s");
+    }
+
+    /// <summary>
+    /// Adds PalaceObject.DRAGON_HEAD_MIRRORED: the dragon head facing left, with nothing drawn below it.
+    /// Its tiles only exist in palace 6's graphics.
+    /// </summary>
+    public void AddMirroredDragonHead(Assembler a)
+    {
+        const int palace6BgTiles = ChrRomOffset + 0x19000;
+        byte[] MirroredTiles(int tile) => [.. GetBytes(palace6BgTiles + tile * 16, 32).Select(MirrorBits)];
+        // The dragon head is tiles $34-$37: top left, bottom left, top right, bottom right.
+        // $C0-$C3 are free here: no palace background uses them, and sprites get them from item_sprites.chr.
+        Put(palace6BgTiles + 0xC0 * 16, MirroredTiles(0x36));
+        Put(palace6BgTiles + 0xC2 * 16, MirroredTiles(0x34));
+
+        a.Module().Code("""
+.segment "PRG4"
+.org $813F ; object $06, a second locked door that no palace 1-6 room uses
+.word DrawMirroredDragonHead
+
+.org $8341 ; metatile $41, unused
+.byte $C0,$C1,$C2,$C3
+
+.reloc
+DrawMirroredDragonHead:
+    jsr $C944 ; point ($0E),y at the object's position in the level map
+    lda #$41
+    sta ($0E),y
+    rts
+""", "mirrored_dragon_head.s");
+    }
+
+    internal static byte MirrorBits(byte row)
+    {
+        int mirrored = 0;
+        for (int bit = 0; bit < 8; bit++) { mirrored |= ((row >> bit) & 1) << (7 - bit); }
+        return (byte)mirrored;
     }
 
     public void AllowForChangingElevatorYPosition(Assembler a)

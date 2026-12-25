@@ -318,6 +318,22 @@ public class RoomValidatorTests
     }
 
     [TestMethod]
+    [DataRow(null, "InvalidRoomLayout")]
+    [DataRow(6, "InvalidRoomLayout")]
+    [DataRow(7, null)] // a second locked door in the Great Palace
+    public void MirroredDragonHeadIsReservedForTheRandomizer(int? palaceNumber, string? expectedError)
+    {
+        var room = CreateRoom();
+        room.TargetPalaceNumber = palaceNumber;
+        room.SideView = [6, 0x60, 0x0F, 0x48, 0x85, 0x06];
+
+        var errors = RoomValidator.Validate([new(room, "head.json")])
+            .Where(diagnostic => diagnostic.Severity == RoomDiagnosticSeverity.Error)
+            .Select(diagnostic => diagnostic.Id).ToArray();
+        CollectionAssert.AreEqual(expectedError is null ? Array.Empty<string>() : new[] { expectedError }, errors);
+    }
+
+    [TestMethod]
     public void GreatPalaceChecksRetainLockedDoorRequirementWarning()
     {
         var room = CreateRoom();

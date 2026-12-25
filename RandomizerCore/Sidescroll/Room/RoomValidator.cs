@@ -443,6 +443,11 @@ public static class RoomValidator
             var ee = new EnemiesEditable<U>(primaryRoom.Enemies ?? [1]);
             bool greatPalace = primaryRoom.TargetPalaceNumber == 7;
             bool isPrimaryRoom = room == primaryRoom;
+            if (sv.Find(o => o.Y < 13 && o.Id is PalaceObject.DRAGON_HEAD_MIRRORED) != null)
+            {
+                Error("InvalidRoomLayout", "Object 06 is reserved for the dragon head at Palace 6's entrance. Use 05 for a locked door.");
+                return false;
+            }
             if (!isMirrored && room.Enabled && room.EnemyShuffle is { } layout)
             {
                 int maximumCount = layout.MaximumCount;
