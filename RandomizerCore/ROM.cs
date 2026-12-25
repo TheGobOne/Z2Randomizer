@@ -2502,6 +2502,8 @@ SelectHorizontalExitSlot:
         a.Assign("THUNDERBIRD_SPIT_MASK", gauntlet ? 0x07 : 0x0F);
         a.Assign("DARKEN_TBIRD_ROOM", props.DarkenThunderbird ? 1 : 0);
         a.Assign("GAUNTLET", gauntlet ? 1 : 0);
+        // Not in one-hit-KO mode: half damage would take two hits.
+        a.Assign("GAUNTLET_TBIRD_OVERHEALTH", gauntlet && props.AttackEffectiveness != AttackEffectiveness.OHKO ? 1 : 0);
         a.Assign("HORIZONTAL_BOSS_BARS_GP", props.HorizontalBossBarsGP ? 1 : 0);
         a.Code(Util.ReadResource($"Z2Randomizer.RandomizerCore.Asm.Bosses.s"), "Bosses.s");
     }
@@ -2536,6 +2538,7 @@ SelectHorizontalExitSlot:
             GAUNTLET_ROOM_COUNT = {rooms.Count}
             GAUNTLET_HORSEHEAD_ROW = {rooms.FindIndex(room => room.Boss == Boss.HORSEHEAD) + 1}
             GAUNTLET_HELMETHEAD_ROW = {rooms.FindIndex(room => room.Boss == Boss.HELMETHEAD) + 1}
+            GAUNTLET_CAROCK_ROW = {rooms.FindIndex(room => room.Boss == Boss.CAROCK) + 1}
             GAUNTLET_REBONACK_ROW = {rooms.FindIndex(room => room.Boss == Boss.REBONACK) + 1}
 
             """ + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Gauntlet.s") + $"""
@@ -2603,10 +2606,19 @@ SelectHorizontalExitSlot:
         Edit(0x11DD0, [0x3F], [0x1F]);
 
         // Helmethead walks with Horsehead's table above.
-        // The flying heads come out when the fight starts, not after the first hit: drop the "was hit" test.
+        // The helmets come off when the fight starts, not after the first hit: drop the "was hit" test.
         // The wait before the second one is 16 frames instead of 64.
         Edit(0x13B13, [0xF0, 0x4F], [0xEA, 0xEA]);
         Edit(0x13B1B, [0xA9, 0x10], [0xA9, 0x04]);
+        // A flying head used to arc away from Link, bounce off the screen and come back seconds later.
+        // Now it hangs over Helmethead for a moment, climbs and flies to Link, so it joins the fight after a second.
+        // $BB37: the head waits (timer $0504, counted down in the game loop) instead of being launched upward.
+        const byte headWait = 0x1E;
+        Edit(0x13B47, [0x99, 0xAF, 0x00, 0xA9, 0xD0, 0x99, 0x7E, 0x05, 0x99, 0xC2, 0x00],
+            [0xA9, headWait, 0x99, 0x04, 0x05, 0xA9, 0xD0, 0x99, 0xC2, 0x00, 0xEA]);
+        Edit(0x13B55, [0xBD, 0xC0, 0xBA], [0xBD, 0xE7, 0xBC]); // it drifts toward Link at its flying speed (table 06 FA), not away at 16
+        Edit(0x13D0F, [0xC0, 0x03], [0xC0, 0x00]);             // no arc and bounces: straight to the climb
+        Edit(0x13D3F, [0x95, 0x71], [0xEA, 0xEA]);             // keep the drift while it climbs
         // Helmethead and Gooma are both enemy $21. A routine tells them apart by the room's map number.
         int mapCall = 0x13AD3 + copy;
         if (GetByte(mapCall) != 0x20) { throw new ImpossibleException("The Gauntlet found no call to the Helmethead check."); }

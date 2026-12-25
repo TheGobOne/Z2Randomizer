@@ -7,7 +7,7 @@
 .import IncKeysForCurrentPalace
 .export CheckToOverwriteChrBank
 .if GAUNTLET
-    .import IsGauntletRoom
+    .import IsGauntletRoom, IsNotThunderbird
 .endif
 
 ; Palace 1/2/5
@@ -219,6 +219,76 @@ CheckThunderbirdFrame := $a407
 FREE_UNTIL CheckThunderbirdFrame
 .endif
 
+; The Gauntlet's Thunderbird moves 50% faster: his movement code ($a436 to $a46b) runs once on even frames and twice on
+; odd ones. That code changes his vertical speed every 4th frame and picks a sideways speed every 32nd. It has to count
+; its own runs for that, not frames, or he swings wider. Then he flies the vanilla path in two thirds of the time.
+.if GAUNTLET
+.org $a436
+    jmp GauntletThunderbirdMove
+ThunderbirdMoveVertical := $a439
+.org $a43c
+    lda zp_03           ; was $12, the frame counter
+.org $a45d
+    lda zp_03
+.reloc
+GauntletThunderbirdMove:
+    lda $12
+    lsr
+    php                 ; carry: odd frame
+    clc
+    adc $12
+    sta zp_03           ; frame * 1.5 = the number of this run
+    plp
+    bcc @Move
+    jsr @Move
+    inc zp_03
+@Move:
+    jsr $deb8           ; the call replaced by the hook
+    jmp ThunderbirdMoveVertical
+.endif
+
+; The Gauntlet's Thunderbird has double health. His health is one byte and starts at 192, so it can't be doubled.
+; He takes half damage, rounded up so a hit never does nothing, and each bar segment is worth 12 health, not 24.
+.if GAUNTLET_TBIRD_OVERHEALTH
+.org $a3f5
+    lda #12
+    jsr ThunderbirdHealthBar
+.reloc
+ThunderbirdHealthBar:
+    jsr $a4e9           ; draws the bar. Y = the segments left over after 8 full ones
+    dey
+    bmi @Exit
+    ldx #$1c
+    lda #$c5            ; the overhealth tile, see HandleOverHP
+@Segment:
+    sta $02c1,x
+    dex
+    dex
+    dex
+    dex
+    dey
+    bpl @Segment
+    ldx $10
+@Exit:
+    rts
+
+.segment "PRG7"
+.org $e72f              ; every hit on an enemy, from the sword or a spell. $e66c is the damage table
+    jsr InvertedEnemyDamage
+    sec
+    adc $c2,x           ; health - damage, with the same flags as sbc
+.reloc
+InvertedEnemyDamage:
+    jsr IsNotThunderbird
+    lda $e66c,y
+    bcs @Full
+    lsr
+    adc #0
+@Full:
+    eor #$ff
+    rts
+.endif
+
 
 ; UpdateAllBossHpDivisor (author jroweboy)
 ; =========================================
@@ -393,6 +463,10 @@ TbirdDeathFlag := EnemySizeCodesRamCopy + THUNDERBIRD
 
 .reloc
 FixedTbirdExplosionHandler:
+.if GAUNTLET
+    jsr IsNotThunderbird
+    bcs @Explosion
+.else
     lda WorldNumber
     cmp #$05
     bne @Explosion
@@ -400,11 +474,6 @@ FixedTbirdExplosionHandler:
     lda EnemyType,x
     cmp #THUNDERBIRD
     bne @Explosion
-
-.if GAUNTLET
-    ; Carock and the flying heads are type $22 too.
-    jsr IsGauntletRoom
-    bcs @Explosion
 .endif
 
     ; let an in-progress tbird death sequence continue

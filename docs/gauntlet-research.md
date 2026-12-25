@@ -90,7 +90,8 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 | Horsehead, Helmethead | Move 2x | `0x13A64`: `08 F8 08` to `10 F0 10` | 1023 to 2046 px, 357 to 713 px |
 | Horsehead | Swing 2x | `0x13C36`: `0F` to `07`, `0x13BD1`: `10` to `08`, `0x13BF1` and `0x13C11`: `07` to `03` | See below |
 | Helmethead | Spit 3x (2x, then 50% more after playtesting) | `0x13AED`: `A5 12 29 7F` to `jsr HelmetSpit` and `EA` | Every 43 frames instead of 128 |
-| Helmethead | Flying heads out at the start | `0x13B13`: `F0 4F` to `EA EA`, `0x13B1B`: `A9 10` to `A9 04` | Both out 15 frames after he starts to move |
+| Helmethead | Helmets off at the start | `0x13B13`: `F0 4F` to `EA EA`, `0x13B1B`: `A9 10` to `A9 04` | First helmet at the start, second 16 frames later |
+| Flying heads | Join the fight about 1 second after release | `0x13B47` (wait `$1E` in `$0504` instead of the launch), `0x13B55` (drift toward Link, table `$BCE7`), `0x13D0F` (`C0 03` to `C0 00`), `0x13D3F` (`95 71` to `EA EA`) | Flying 58 to 60 frames after release, on screen the whole time |
 | Flying heads | Spit 2x | `0x13D79`: `BD 01 04` to `jsr HeadSpit` | A chance to spit every 64 frames instead of 128 |
 | Gooma | Move 2x | `0x130BA`: `08 F8 08` to `10 F0 10` | 858 to 1711 px |
 | Gooma | Mace 2x | `0x1352E` `2F` to `18`, `0x13562` `0F` to `08`, `0x1355E` `20` to `10`, `0x13631` and `0x136AD` `4A` to `EA` | 61 to 117 mace steps |
@@ -104,6 +105,12 @@ image. The flying-head, Carock and Barba cycle results were measured separately.
 
 Horsehead needs the three timer edits. In Mesen, with only the speed and `0x13C36` changed, he stepped out of his own
 reach and swung 0.74x as often. With all of them he moved 2.2x as far and swung 2.1x as often (5 runs of 4,000 frames).
+A flying head used to arc away from Link, bounce three times off the right edge of the screen, wait, climb and then fly in from
+the edge at 0.4 px per frame. It was on screen for about 70 frames, then absent for 4 to 5 seconds (measured: released at frame 502,
+back on screen at 792). Now it appears over Helmethead, waits 30 frames, climbs 2 px per frame and
+starts its sine flight about 58 frames after release (measured 560 for a release at 502; the second head follows 16 frames later).
+It drifts toward Link at 0.4 px per frame while it waits and climbs, and stays on screen. The old bounce states are skipped, not removed.
+
 Helmethead uses the same walking code. His speed doubles (8 to 16) but he covers only 1.4x the distance
 (681 to 954 px in about 3,100 frames), because the shared walk-length edit makes each walk shorter.
 
@@ -176,6 +183,9 @@ DamageLookup:            ProjectileDamage:
 Simulated at Life levels 1, 4 and 8: Horsehead 48/32/12 became 96/64/24, both kinds of spit doubled exactly, and
 Helmethead's body contact did not change. Horsehead's body and mace share one damage value, so both double.
 
+In Carock's room (`GAUNTLET_CAROCK_ROW`) the same projectile mark gives 1.5x: damage + damage / 2, capped at 255. His body
+contact is not changed. In Mesen at Life 7, his beams hit for 42 where they hit for 28, and a touch still took 28.
+
 ## Full health and overhealth
 
 The boss bar has 8 segments, and vanilla health fills it. The overhealth code recolors those same 8 segments, so
@@ -190,8 +200,16 @@ double health is the most the bar can show.
 | Carock | 16 | 32 | 8 |
 | Gooma | 144 | 255 (limit) | about 6 |
 | Barba | 192 | 255 (limit) | about 2 |
+| Thunderbird | 192 | 192, and he takes half damage | 8 |
 
 Health is one byte, so 255 is the limit. Rebonack's value must also pass `FixRebonackHorseKillBug`.
+
+Thunderbird can't get more health: 192 (`$C0`) or more also means that he can't be hit until Link casts Thunder. So he
+takes half damage, rounded up, and his bar counts 12 health per segment, not 24. The hook is in bank 7 at `$E72F`, where
+all damage to enemies is subtracted. Carock and the flying heads share his enemy type `$22`, so the hook skips gauntlet
+boss rooms. One-hit-KO mode keeps his vanilla damage and bar. In Mesen at Attack 8 a hit took 12 where it took 24, the bar
+went from 8 overhealth segments through 8 normal ones to empty, and he died at 0 and dropped his key. Hits on Horsehead,
+Helmethead and Carock (reflected beams) did the same damage as before.
 
 Measured in Mesen over about 3,100 frames, vanilla speeds against gauntlet speeds:
 
@@ -207,8 +225,14 @@ Measured in Mesen over about 3,100 frames, vanilla speeds against gauntlet speed
 | Barba | Fireballs | 48 | 90 |
 
 Damage at Life 1: Horsehead contact 48 to 96. Helmethead's spit is 192 against 96 for the same class in Carock's room,
-and his body contact stays 48. Carock and Rebonack hits are 96. Gooma's hit is 224 and is not doubled, because the
+and his body contact stays 48. Rebonack hits are 96. Carock's beams were 96 and are now 144 (calculated from the Life 7 measurement, not measured at Life 1). Gooma's hit is 224 and is not doubled, because the
 double-damage table only covers Horsehead and Helmethead's spit. Barba's fireball hits for 224 and is not doubled.
+
+## Known limit
+
+Mario mode with a flute warp option and the Gauntlet does not build: bank 7 runs out of space. The assembler could not
+place about 210 bytes even without Thunderbird's overhealth (seed 1, Visited Towns). The rest of 32 combinations of Mario mode,
+custom music, guardians, keys per palace and flute warp build.
 
 ## Choices this note makes
 
@@ -216,12 +240,18 @@ double-damage table only covers Horsehead and Helmethead's spit. Barba's firebal
   fast. In 32 simulated tests of Carock's doubled beam, it skipped Link's shield 6 times when he walked into it.
 - Carock fires three beams each time he appears. The alternative is a cycle that is twice as fast, which also halves
   the time he can be hit.
+- Carock's beams do 1.5x damage, as asked. The alternative is 2x, as with Helmethead's spit.
 - Barba's fireballs come twice as often at vanilla speed. Doubling their speed overflows; 1.25x to 1.4x is possible.
-- Gauntlet boss health is always 2x vanilla, even when the boss health option is on.
+- The six gauntlet bosses always have 2x vanilla health, even when the boss health option is on.
 - Dark Link keeps the seed's normal behavior and health. Thunderbird is always aggressive (as with the Aggressive
   Thunderbird option) and spits twice as fast: his spit mask in bank 5 at `$A3FA` is `$07`, not `$0F`, so he tries
   every 8 frames, not every 16. He skips a try when all the shot slots are in use. In the same 224 frames in Mesen, with
   Link mid-screen, he spat 18 times in 27 tries. The aggressive option gave 14 and his normal first phase gave 7.
+  He also moves 50% faster (2x was too fast in playtesting). His movement code, `$A436` to `$A46B`, runs once on even
+  frames and twice on odd ones. It changes his vertical speed every 4th frame and picks a sideways speed every 32nd, so
+  it now counts its own runs (frame * 1.5, kept in `$03`) and not frames. He flies the vanilla path in two thirds of
+  the time. In Mesen he covered 2.14 px a frame against 1.45 (1.48x), in the same area (x `$1AA` to `$210`, y `$29` to
+  `$69`; vanilla speed `$1AC` to `$210`).
 
 ## Work needed
 

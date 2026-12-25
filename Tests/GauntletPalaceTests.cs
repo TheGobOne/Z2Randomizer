@@ -1,5 +1,6 @@
 using System.Reflection;
 using Desktop.Common;
+using CrossPlatformUI.Presets;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Enemy;
 using Z2Randomizer.RandomizerCore.Sidescroll;
@@ -232,6 +233,31 @@ public class GauntletPalaceTests
         var gauntletRooms = rooms.RoomsInInputOrder.Where(room => room.Name.StartsWith("Gauntlet ")).ToList();
         Assert.AreEqual(9, gauntletRooms.Count);
         Assert.IsTrue(gauntletRooms.All(room => room.Group == RoomGroup.NONE), "room pools pick rooms by group");
+    }
+
+    /// Uses a build with little free space in the fixed rom bank. Mario mode with a flute warp option does not fit.
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [DataRow(AttackEffectiveness.AVERAGE)]
+    [DataRow(AttackEffectiveness.OHKO)] // half damage would take two hits
+    public async Task ThunderbirdHasOverhealthUnlessOneHitKills(AttackEffectiveness attack)
+    {
+        var vanilla = VanillaRomTestInputs.ReadBaseRom();
+        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug),
+            new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(vanilla)), null!);
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            Seed = "7", NormalPalaceStyle = PalaceStyle.RANDOM_WALK, GpStyle = PalaceStyle.GAUNTLET, AttackEffectiveness = attack,
+            LockedDoorsBlockFairy = false, ItemGuardian = true, BossGuardian = true, ShareSeedAcrossDifficulty = true,
+            MarioMode = true, RandomizeMusic = true, KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, FluteWarpMode = FluteWarpMode.NONE,
+        };
+
+        var result = await hyrule.Randomize(vanilla, config, _ => Task.CompletedTask, CancellationToken.None);
+
+        Assert.IsTrue(result.success, result.messages);
+        bool overhealth = attack != AttackEffectiveness.OHKO;
+        Assert.AreEqual(overhealth ? 0x20 : 0xB5, result.romdata![0x1C010 + 0xE72F - 0xC000]); // jsr SubtractEnemyDamage, or lda $C2,x
+        Assert.AreEqual(overhealth ? 12 : 24, result.romdata[0x16406]); // health for each bar segment
     }
 
     [TestMethod]

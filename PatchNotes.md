@@ -12,8 +12,9 @@
   The six bosses are faster, hit harder and have the most health the bar can show.
   Rebonack can't be downstabbed, except by Mario's stomp in Mario mode. Normal
   palaces keep the vanilla bosses.
-  Carock fires Harder Carock's straight and weaving beams, three per attack and always at the fast speed.
-  Thunderbird is always aggressive and spits fire up to twice as fast as in his aggressive phase.
+  Helmethead's helmets come off when the fight starts. About a second later the two flying helmets rise above him and fly at Link.
+  Carock fires Harder Carock's straight and weaving beams, three per attack and always at the fast speed. His beams do 50% more damage.
+  Thunderbird is always aggressive and spits fire up to twice as fast as in his aggressive phase, and moves 50% faster. He takes half damage and has overhealth, except with one-hit kills.
   The statue in each hub always drops the red jar. The hub elevator starts level with the upper floor.
 
 ## Custom Rooms

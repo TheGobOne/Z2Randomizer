@@ -4,8 +4,8 @@
 ; puts a harder copy of bank 4 in GAUNTLET_PRG_BANK. While a gauntlet boss room spawns and
 ; runs its enemies, that copy is mapped. All other code still sees bank 5.
 ;
-; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW, GAUNTLET_HELMETHEAD_ROW
-; and GAUNTLET_REBONACK_ROW, and DARK_LINK_MAP when Dark Link fights before Thunderbird.
+; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW, GAUNTLET_HELMETHEAD_ROW,
+; GAUNTLET_CAROCK_ROW and GAUNTLET_REBONACK_ROW, and DARK_LINK_MAP when Dark Link fights before Thunderbird.
 ; It appends three lists. Row 1 is the first gauntlet boss room, row 0 is any other room:
 ; GauntletMaps: the room's map number (starts at row 1)
 ; GauntletSpriteBanks: the boss palace's sprite bank 4, the first of the boss's two 1 KB banks (starts at row 1)
@@ -14,7 +14,7 @@
 .include "z2r.inc"
 .import SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank
 .export LoadGauntletSpriteBanks
-.export IsGauntletRoom
+.export IsGauntletRoom, IsNotThunderbird
 .export GauntletMaps
 
 SpawnEnemy := $d625
@@ -43,9 +43,19 @@ FindGauntletRow:
     tya
     rts
 
-; Carry set in a gauntlet boss room. Keeps A, X and Y.
-; Bosses.s uses this where enemy type $22 means Thunderbird, because Carock and the flying heads are $22 too.
+; Carry clear when enemy X is Thunderbird. Keeps X and Y. Carock and the flying heads are type $22 too.
 .reloc
+IsNotThunderbird:
+    lda WorldNumber
+    cmp #5
+    bne @Other
+    lda EnemyType,x
+    cmp #$22
+    beq IsGauntletRoom
+@Other:
+    sec
+    rts
+; Carry set in a gauntlet boss room. Keeps A, X and Y.
 IsGauntletRoom:
     pha
     tya
@@ -167,6 +177,7 @@ SparksInGreatPalace:
     jmp SparksPRG4
 
 ; Horsehead does double damage. In Helmethead's room, so do projectiles (his spit and the flying heads').
+; In Carock's room, projectiles (his beams) do 1.5x damage.
 .org $e326
     jsr LoadDamage
 .reloc
@@ -176,6 +187,8 @@ LoadDamage:
     jsr FindGauntletRow
     cmp #GAUNTLET_HORSEHEAD_ROW
     beq @Double
+    cmp #GAUNTLET_CAROCK_ROW
+    beq @Carock
     cmp #GAUNTLET_HELMETHEAD_ROW
     bne @Normal
     lda $0c             ; bit 7 is set for a projectile, see ProjectileDamage
@@ -189,6 +202,17 @@ LoadDamage:
     rts
 @Normal:
     pla
+    rts
+@Carock:
+    lda $0c
+    bpl @Normal
+    pla
+    sta $0c             ; free to use: the caller stores the final damage there
+    lsr
+    clc
+    adc $0c             ; damage + damage / 2
+    bcc @Done
+    lda #$ff
     rts
 
 ; The damage routine at $e30d is shared by contact and projectile hits. It keeps the damage class in $0c
