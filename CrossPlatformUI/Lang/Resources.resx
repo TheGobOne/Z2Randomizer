@@ -891,9 +891,14 @@ instead.</value>
 (Vanilla and Shuffled palace styles always use vanilla rooms.)
 
   • Other — Choose room groups and filters using the checkboxes below.
-  • Custom — Load room selections and overrides from CustomRoomPool.yaml.
+  • Custom — Load room selections and overrides from the pool file chosen below.
 
 Select another room pool to see its description.</value>
+	</data>
+	<data name="CustomRoomPoolFileToolTip" xml:space="preserve">
+<value>Chooses which pool file the Custom room pool reads. Every .yaml file in a RoomPools
+folder is listed. The folder is in the Z2Randomizer settings folder or beside the program, and
+a file in the settings folder replaces a program file with the same name.</value>
 	</data>
 	<data name="UseCustomRoomsToolTip" xml:space="preserve">
 <value>If selected, rooms will be based on the file CustomRooms.json instead of PalaceRooms.json

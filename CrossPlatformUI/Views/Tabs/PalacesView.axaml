@@ -29,6 +29,15 @@
                 <TextBlock Text="Room Pool" Classes="SectionHeader" Margin="0,12,0,-7" />
                 <z:Z2ComboBox Flag="RoomPoolOption" />
 
+                <v:FlexColumnOption Margin="0"
+                    IsVisible="{Binding Config.RoomPoolOption, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static core:RoomPoolOption.CUSTOM}}">
+                    <z:Z2SelectionBox Label="Pool File"
+                                      ItemsSource="{Binding RandomizerViewModel.RoomPoolFiles}"
+                                      SelectedItem="{Binding RandomizerViewModel.SelectedRoomPoolFile}">
+                        <ToolTip.Tip><TextBlock Text="{x:Static lang:Resources.CustomRoomPoolFileToolTip}" /></ToolTip.Tip>
+                    </z:Z2SelectionBox>
+                </v:FlexColumnOption>
+
                 <v:FlexColumnOption
                     IsVisible="{Binding RandomizerViewModel.RoomPoolText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <Border BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1"

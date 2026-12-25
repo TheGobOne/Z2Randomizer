@@ -75,7 +75,7 @@
         <ItemGroup>
             <!-- Define the external source items -->
             <ExternalSprites Include="..\RandomizerCore\Sprites\**" />
-            <ExternalJson Include="..\RandomizerCore\CustomRoomPool.yaml" />
+            <ExternalJson Include="..\RandomizerCore\RoomPools\CustomRoomPool.yaml" />
             <!-- Tell Visual Studio to watch them for changes -->
             <UpToDateCheckInput Include="@(ExternalSprites);@(ExternalJson)" />
         </ItemGroup>

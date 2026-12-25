@@ -16,6 +16,10 @@ all the custom rooms will be tested in a validator, reporting
 any easily found errors - to save some time testing.
 (Do not rely on this fully, it is far from foolproof.)
 
+Custom room pool files are now .yaml files in a RoomPools/ folder
+(beside the program, or in the settings folder). When Custom is
+selected, a Pool File drop-down on the Palaces tab picks which one to use.
+
 ### Changes
 
 - Add option to block Fairy from going through locked doors.

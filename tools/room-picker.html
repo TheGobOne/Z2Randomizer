@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<!-- Open this file in a browser. It loads the Z2R-Rooms gallery, lets you click rooms to pick them,
+     and saves the picks as a room pool .yaml for the randomizer. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Z2R room picker</title>
+  <base href="https://initsu.github.io/Z2R-Rooms/">
+  <link rel="stylesheet" href="index.css">
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@5.6.1/dist/browser/js-yaml.umd.min.js"
+          integrity="sha256-fs/9bQGZmH5vv7jd94llVEuBvy3FvKjDqSDlOxsFjnU=" crossorigin="anonymous" defer></script>
+  <style>
+    body { padding-bottom: 10rem; }
+    .room { cursor: pointer; outline: 4px solid transparent; }
+    .room:hover { outline-color: #888; }
+    .room[aria-checked="true"] { outline-color: #4caf50; background: #1f3a21; }
+    .room:focus-visible { outline: 4px dashed #ffd54f; }
+    #picker-bar {
+      position: fixed; inset: auto 0 0 0; padding: .6rem 1rem; z-index: 1;
+      background: #222; color: #fff; border-top: 2px solid #4caf50; font: 1rem/1.5 monospace;
+    }
+    #picker-bar button { font: inherit; padding: .25rem .75rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <p id="loading" role="status">Loading rooms...</p>
+  <div id="picker-bar" hidden>
+    <div id="counts" role="status"></div>
+    <label>Description <input id="description" type="text" size="70" placeholder="Shown in the app under Pool File when this pool is picked"></label>
+    <button id="pick-shown">Pick all shown</button>
+    <button id="clear-shown">Clear all shown</button>
+    <button id="load">Load YAML...</button>
+    <input id="load-file" type="file" accept=".yaml,.yml" hidden>
+    <button id="save">Save as...</button>
+    <div id="file-status" role="status"></div>
+    <div>Save it in the RoomPools folder next to Z2Randomizer.exe (Chrome blocks saving under AppData). In the app, choose Palaces &gt; Room Pool &gt; Custom, then pick it under Pool File. Reload Rooms finds new files.</div>
+  </div>
+  <script>
+    (async () => {
+      const byId = id => document.getElementById(id);
+      try {
+        const response = await fetch(document.baseURI);
+        if (!response.ok) { throw new Error(`HTTP ${response.status}`); }
+        const gallery = new DOMParser().parseFromString(await response.text(), 'text/html');
+        byId('loading').replaceWith(
+          ...gallery.querySelectorAll('#room-group-dynamic-style, #room-group-toggles, .rooms'));
+      } catch (error) {
+        byId('loading').textContent = `Could not load ${document.baseURI} (${error.message}). Check your connection and reload.`;
+        return;
+      }
+      // The gallery's own script builds the filter buttons.
+      document.body.append(Object.assign(document.createElement('script'), { src: 'index.js' }));
+
+      const cards = [...document.querySelectorAll('.room')];
+      const nameOf = card => card.querySelector('.room-name').textContent;
+      // Both halves of a segmented room share one image. They have to be picked together,
+      // because the app ignores a pick of the disabled half on its own.
+      const imageOf = card => card.querySelector('img').getAttribute('src');
+      const picked = new Set(JSON.parse(localStorage.getItem('z2r-room-picks') ?? '[]'));
+      let poolName = 'My Room Pool';
+      let fileName = 'CustomRoomPool.yaml';
+      const descriptionBox = byId('description');
+      descriptionBox.value = localStorage.getItem('z2r-room-description') ?? '';
+      descriptionBox.addEventListener('input', () => localStorage.setItem('z2r-room-description', descriptionBox.value));
+
+      // The app reads only the enabled half of a segmented room, which the page lists first.
+      const seenImages = new Set();
+      const mainRooms = cards.filter(card => !seenImages.has(imageOf(card)) && seenImages.add(imageOf(card)));
+
+      // Works out which rooms a pool file uses, following RoomPool.cs. A rule with a condition counts as used.
+      function applyRules(pool) {
+        const list = key => [].concat(pool[key] || []);
+        const isOn = rule => !/^(false|no|n|off)$/i.test(rule.enabled ?? '');
+        const names = rules => rules.map(rule => rule.name);
+        const offGroups = names(list('groups').filter(rule => !isOn(rule) && !rule.condition));
+        const groups = [...list('groups_include').filter(name => !offGroups.includes(name)), ...names(list('groups').filter(isOn))];
+        const wanted = new Set([...list('rooms_include'), ...names(list('rooms').filter(isOn))]);
+        const removed = new Set([...list('rooms_exclude'), ...names(list('rooms').filter(rule => !isOn(rule)))]);
+        const wantedImages = new Set(cards.filter(card => wanted.has(nameOf(card))).map(imageOf));
+        const inGroup = (card, name) => card.classList.contains(`RoomGroup-${name}`);
+        // As in the app, exclusions come last, so they also remove rooms that were included by name.
+        const rooms = mainRooms.filter(card =>
+          (wantedImages.has(imageOf(card)) || groups.some(name => inGroup(card, name))) &&
+          !removed.has(nameOf(card)) && !list('tags_exclude').some(tag => card.classList.contains(`Tag-${tag}`)));
+
+        const known = new Set(cards.map(nameOf));
+        const missing = [...wanted].filter(name => !known.has(name));
+        const emptyGroups = groups.filter(name => !cards.some(card => inGroup(card, name)));
+        const unused = ['author', 'tags', 'tags_include'].filter(key => list(key).length);
+        const rules = [...list('groups'), ...list('rooms')];
+        const lost = new Set([
+          ...rules.filter(rule => rule.condition).map(rule => `the condition on ${rule.name}`),
+          ...rules.flatMap(Object.keys).filter(key => !['name', 'enabled', 'condition'].includes(key))]);
+        const notes = [];
+        if (missing.length) {
+          notes.push(`${missing.length} not on this page, so left out: ${missing.slice(0, 5).join(', ')}` +
+            `${missing.length > 5 ? `, and ${missing.length - 5} more` : ''}.`);
+        }
+        if (emptyGroups.length) { notes.push(`Groups with no rooms on this page: ${emptyGroups.join(', ')}.`); }
+        if (unused.length) { notes.push(`Rules this page cannot apply: ${unused.join(', ')}.`); }
+        if (lost.size) { notes.push(`Save as writes a plain list of rooms, without: ${[...lost].join(', ')}.`); }
+        return { rooms, notes };
+      }
+
+      function setPicked(targets, on) {
+        const images = new Set(targets.map(imageOf));
+        for (const card of cards.filter(card => images.has(imageOf(card)))) {
+          picked[on ? 'add' : 'delete'](nameOf(card));
+        }
+        localStorage.setItem('z2r-room-picks', JSON.stringify([...picked]));
+        render();
+      }
+
+      function render() {
+        for (const card of cards) { card.setAttribute('aria-checked', picked.has(nameOf(card))); }
+        const chosen = cards.filter(card => picked.has(nameOf(card)));
+        const count = test => chosen.filter(test).length;
+        const great = card => card.classList.contains('Palace-GreatPalace');
+        byId('counts').textContent = `Picked ${chosen.length} rooms. ` +
+          `Palaces 1-6: ${count(card => !great(card))}, with ` +
+          `${count(card => !great(card) && card.classList.contains('RoomType-ItemRoom'))} item rooms (need 1 or more). ` +
+          `Great Palace: ${count(great)}, with ` +
+          `${count(card => /thunderbird|tbird/i.test(nameOf(card)))} Thunderbird rooms (need 1 or more unless Remove Thunderbird is on).`;
+        byId('save').disabled = chosen.length === 0;
+      }
+
+      for (const card of cards) {
+        card.tabIndex = 0;
+        card.setAttribute('role', 'checkbox');
+        card.setAttribute('aria-label', nameOf(card));
+        card.addEventListener('click', () => setPicked([card], !picked.has(nameOf(card))));
+        card.addEventListener('keydown', event => {
+          if (event.key !== ' ' && event.key !== 'Enter') { return; }
+          event.preventDefault();
+          card.click();
+        });
+      }
+      const shown = () => cards.filter(card => card.getClientRects().length > 0);
+      byId('pick-shown').addEventListener('click', () => setPicked(shown(), true));
+      byId('clear-shown').addEventListener('click', () => setPicked(shown(), false));
+      byId('load').addEventListener('click', () => byId('load-file').click());
+      byId('load-file').addEventListener('change', async event => {
+        const file = event.target.files[0];
+        event.target.value = ''; // lets the same file be loaded again
+        if (!file) { return; }
+        const status = byId('file-status');
+        let pool, result;
+        try {
+          // This schema keeps every value as text, so a room name like "8" stays a name.
+          pool = jsyaml.load(await file.text(), { schema: jsyaml.FAILSAFE_SCHEMA }) ?? {};
+          result = applyRules(pool);
+        } catch (error) { status.textContent = `Could not read ${file.name} (${error.message}).`; return; }
+        if (!result.rooms.length) {
+          status.textContent = [`${file.name} has no rooms that this page can pick, so nothing was loaded.`, ...result.notes].join(' ');
+          return;
+        }
+        // Saving over a file that has group rules would lose them, so only a plain room list keeps its file name.
+        const isPlainList = Object.keys(pool).every(key => ['name', 'description', 'version', 'rooms_include'].includes(key));
+        fileName = isPlainList ? file.name : 'CustomRoomPool.yaml';
+        if (pool.name) { poolName = pool.name; }
+        descriptionBox.value = (pool.description ?? '').replace(/\s+/g, ' ').trim();
+        localStorage.setItem('z2r-room-description', descriptionBox.value);
+        picked.clear();
+        setPicked(result.rooms, true);
+        status.textContent = [`Loaded ${file.name}: ${picked.size} rooms picked, replacing the earlier picks.`, ...result.notes].join(' ');
+      });
+      byId('save').addEventListener('click', async () => {
+        // A JSON string is also a valid double-quoted YAML string.
+        const names = cards.map(nameOf).filter(name => picked.has(name)).map(name => `- ${JSON.stringify(name)}\n`);
+        const description = descriptionBox.value.trim();
+        const yaml = `name: ${JSON.stringify(poolName)}\n` +
+          (description ? `description: ${JSON.stringify(description)}\n` : '') +
+          `rooms_include:\n${names.join('')}`;
+        if (!window.showSaveFilePicker) {
+          // Firefox and Safari have no Save as dialog for pages, so they get a normal download.
+          const url = URL.createObjectURL(new Blob([yaml], { type: 'application/yaml' }));
+          Object.assign(document.createElement('a'), { href: url, download: fileName }).click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          return;
+        }
+        const status = byId('file-status');
+        try {
+          const handle = await showSaveFilePicker({
+            id: 'z2r-room-pools', // the browser reopens the last folder used with this id
+            suggestedName: fileName,
+            types: [{ description: 'Room pool', accept: { 'application/yaml': ['.yaml', '.yml'] } }],
+          });
+          const writer = await handle.createWritable();
+          await writer.write(yaml);
+          await writer.close();
+          fileName = handle.name;
+          status.textContent = `Saved ${handle.name}. Rooms: ${names.length}.`;
+        } catch (error) {
+          // AbortError means the dialog was cancelled.
+          if (error.name !== 'AbortError') { status.textContent = `Could not save the file (${error.message}).`; }
+        }
+      });
+      byId('picker-bar').hidden = false;
+      render();
+    })();
+  </script>
+</body>
+</html>

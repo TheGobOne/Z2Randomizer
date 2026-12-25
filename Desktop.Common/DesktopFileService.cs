@@ -10,6 +10,9 @@ public class DesktopFileService : IFileSystemService
     private string SettingsBasePath { get; init; }
     private string PalacesBasePath { get; init; }
     private string OSBasePath { get; init; }
+    private string UserRoomPoolsPath => Path.Combine(SettingsBasePath, RoomPoolsFolder);
+    private string BundledRoomPoolsPath => Path.Combine(PalacesBasePath, RoomPoolsFolder);
+    private const string RoomPoolsFolder = "RoomPools";
 
     public DesktopFileService()
     {
@@ -45,6 +48,17 @@ public class DesktopFileService : IFileSystemService
         Directory.CreateDirectory(SpriteBasePath);
         Directory.CreateDirectory(SettingsBasePath);
         Directory.CreateDirectory(PalacesBasePath);
+        Directory.CreateDirectory(UserRoomPoolsPath);
+
+        // Older versions read a single pool file directly from the settings folder.
+        var oldPool = Path.Combine(SettingsBasePath, "CustomRoomPool.yaml");
+        var newPool = Path.Combine(UserRoomPoolsPath, "CustomRoomPool.yaml");
+        if (File.Exists(oldPool) && !File.Exists(newPool))
+        {
+            // A locked file must not stop the app from starting. The next start tries again.
+            try { File.Move(oldPool, newPool); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     private string FullPath(IFileSystemService.RandomizerPath path, string filename) =>
@@ -59,8 +73,8 @@ public class DesktopFileService : IFileSystemService
         };
     private string RoomPoolPath(string filename)
     {
-        var userPath = Path.Combine(SettingsBasePath, filename);
-        return Path.Exists(userPath) ? userPath : Path.Combine(PalacesBasePath, filename);
+        var userPath = Path.Combine(UserRoomPoolsPath, filename);
+        return Path.Exists(userPath) ? userPath : Path.Combine(BundledRoomPoolsPath, filename);
     }
 
     public Task<string> OpenFile(IFileSystemService.RandomizerPath path, string filename)
@@ -88,6 +102,16 @@ public class DesktopFileService : IFileSystemService
 
     public Task<IEnumerable<string>> ListLocalFiles(IFileSystemService.RandomizerPath path)
     {
+        if (path == IFileSystemService.RandomizerPath.RoomPool)
+        {
+            // A pool in the settings folder replaces a bundled pool with the same name.
+            var pools = new[] { UserRoomPoolsPath, BundledRoomPoolsPath }
+                .Where(Directory.Exists)
+                .SelectMany(folder => Directory.GetFiles(folder))
+                .GroupBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First());
+            return Task.FromResult(pools);
+        }
         return Task.FromResult(Directory.GetFiles(FullPath(path, "")).AsEnumerable());
     }
 
