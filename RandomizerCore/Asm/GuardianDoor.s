@@ -5,7 +5,8 @@
 ; The randomizer defines GUARDIAN_ROOM_COUNT and appends two lists with one byte per guardian room,
 ; once for each palace bank:
 ; GuardianRoomKeys: (world - 3) << 6 | map
-; GuardianRoomIds: the guardian's enemy id, or BOSS_ID when the room's boss is the guardian.
+; GuardianRoomIds: $ff for every other room, then the guardian's enemy id, or BOSS_ID when the
+; room's boss is the guardian.
 ; Link never enters from behind the door, so only the guardian's side is handled.
 ; Banks 0 and 7 are nearly full in Mario mode, so everything that can live in the palace banks does.
 
@@ -22,8 +23,8 @@ OPEN_RIGHT = $e0
 RoomDoorPosition := $0758       ; the room's locked door: page << 4 | tile. 0 = none
 
 ; Both take X = page and clobber A, Y, zp_00, zp_01.
-bank7_Clear_Item_Presence_Bit := $c295
-bank7_Test_Item_Presence_Bit := $c2a6   ; Z set when the bit is clear
+ClearItemPresenceBitXInRoom := $c295
+CheckItemPresenceBitXInRoom := $c2a6    ; Z set when the bit is clear
 
 ; Runs when the room data's locked door is read. Looks the room up and sets GuardianId.
 .macro FIND_GUARDIAN RoomKeys, RoomIds
@@ -41,12 +42,8 @@ Find:
     beq Found
     dex
     bne Find
-    dex
-    stx GuardianId              ; $ff: keys open this door
-    lda $010a
-    rts
 Found:
-    lda RoomIds - 1,x
+    lda RoomIds,x               ; X = 0 when the room is not listed
     sta GuardianId
     lda $010a
     rts
@@ -118,7 +115,7 @@ GuardianDied:
     lsr
     lsr
     tax
-    jsr bank7_Clear_Item_Presence_Bit
+    jsr ClearItemPresenceBitXInRoom
     ldx EnemyIndex
 GuardianRts:
     rts
@@ -149,14 +146,15 @@ GuardianBossDefeated:
 ; Out: A = palette (the two stores that follow use it).
 ; The game always puts a locked door in slot 1.
 GuardianDoorDraw:
-    lda GuardianId
-    bmi @Gold
+    lda #SPRITE_PALETTE_GOLD
+    bit GuardianId
+    bmi @Store
     lda #TILE_DOOR_PLAIN
     sta SpriteTilenumber,y
     tya
     pha
     ldx Enemy1XPositionHi
-    jsr bank7_Test_Item_Presence_Bit
+    jsr CheckItemPresenceBitXInRoom
     bne @Closed
     lda Enemy1State2
     bne @Red                    ; already opening
@@ -195,9 +193,6 @@ GuardianDoorDraw:
     pla
     tay
     lda #SPRITE_PALETTE_RED
-    bne @Store
-@Gold:
-    lda #SPRITE_PALETTE_GOLD
 @Store:
     sta SpriteAttributes,y
     rts

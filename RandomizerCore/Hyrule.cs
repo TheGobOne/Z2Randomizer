@@ -400,13 +400,12 @@ public class Hyrule
 #if Z2R_DIAGNOSTICS
             diagnostics.Stage("difficulty");
 #endif
-            byte[]? sharedRngState = null;
-            byte[]? sharedRomHash = null;
+            byte[]? sharedHash = null;
             if (shareSeedAcrossDifficulty)
             {
-                sharedRomHash = CalculateRomHash();
-                sharedRngState = new byte[32];
+                byte[] sharedRngState = new byte[32];
                 r.NextBytes(sharedRngState);
+                sharedHash = CalculateHash(sharedSeedFlags, SeedHash, CalculateRomHash(), sharedRngState);
 
                 config.ApplyDifficultyOnlySettings(props, difficultyRng!);
                 ReplaceDifficultyStartingItemsInWorld(difficultyRng!);
@@ -523,10 +522,8 @@ public class Hyrule
             UpdateRom();
 
             byte[] z2Hash;
-            if (shareSeedAcrossDifficulty)
+            if (sharedHash != null)
             {
-                byte[] sharedHash = CalculateHash(sharedSeedFlags, SeedHash, sharedRomHash!, sharedRngState!);
-
                 byte[] difficultyRngState = new byte[32];
                 difficultyRng!.NextBytes(difficultyRngState);
                 byte[] finalHash = CalculateHash(Flags, SeedHash, randoRomHash, difficultyRngState);
@@ -3821,15 +3818,15 @@ FlagHudUpdate:
         rom.DontCountExpDuringTalking(engine);
         rom.FixElevatorPositionInFallRooms(engine);
         rom.AllowForChangingDoorYPosition(engine);
-        var guardianRoomTable = GuardianDoors.BuildTable(palaces.SelectMany(palace => palace.AllRooms));
+        var guardians = GuardianDoors.PlacedGuardians(palaces.SelectMany(palace => palace.AllRooms));
         // Fairy must never pass a guardian door. Without the option it still passes the other locked doors.
-        if (props.LockedDoorsBlockFairy || guardianRoomTable != null)
+        if (props.LockedDoorsBlockFairy || guardians.Count > 0)
         {
             rom.BlockFairyThroughLockedDoors(engine, guardianDoorsOnly: !props.LockedDoorsBlockFairy);
         }
-        if (guardianRoomTable != null)
+        if (guardians.Count > 0)
         {
-            rom.AddGuardianDoors(engine, guardianRoomTable);
+            rom.AddGuardianDoors(engine, guardians);
         }
         rom.AllowForChangingElevatorYPosition(engine);
         rom.InstantText(engine);

@@ -20,7 +20,7 @@ public class GuardianDoorTests
         return (rooms, rooms.GetRoomByName(HallName)!);
     }
 
-    private static Room Placed(Room hall, int palaceNumber, byte map)
+    internal static Room Placed(Room hall, int palaceNumber, byte map)
     {
         var room = new Room(hall) { Enabled = true, FinalPalaceNumber = palaceNumber, Map = map };
         room.GeneratedEnemies = new GeneratedEnemyData(room.Enemies!);
@@ -67,21 +67,9 @@ public class GuardianDoorTests
     public void DefaultPoolsNeverHoldGuardianRooms()
     {
         var rooms = TestRoomFiles.LoadBundledWithSyntheticRom();
-        var props = new RandomizerProperties
-        {
-            PalaceStyles = Enumerable.Repeat(PalaceStyle.RECONSTRUCTED, 7).ToArray(),
-            RemoveItems = [],
-            BlockersAnywhere = true,
-            ReplaceFireWithDash = true,
-            KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY,
-            MarioMode = false,
-            LockedDoorsBlockFairy = true,
-            AllowVanillaRooms = true,
-            AllowV4Rooms = true,
-            AllowV5_0Rooms = true,
-            RemoveLongDeadEnds = false,
-            IncludeExpertRooms = true,
-        };
+        var props = GuardianOptionTests.PoolProps();
+        props.AllowVanillaRooms = props.AllowV4Rooms = props.AllowV5_0Rooms = props.IncludeExpertRooms = true;
+        props.RemoveLongDeadEnds = props.ItemGuardian = props.BossGuardian = false;
         foreach (int palace in new[] { 1, 4, 7 })
         {
             Assert.IsFalse(new RoomPool(rooms, palace, props).NormalRooms.Any(GuardianDoors.IsGuardianRoom));
@@ -102,19 +90,16 @@ public class GuardianDoorTests
     public void EnemyShuffleKeepsTheGuardian()
     {
         var (_, hall) = LoadHall();
-        var guardian = new Room(hall) { FinalPalaceNumber = 1 };
         var ordinary = new Room(hall) { FinalPalaceNumber = 1, Tags = [] };
         bool ordinaryLostIt = false;
         for (int seed = 0; seed < 40; seed++)
         {
-            var kept = PalaceEnemyShuffler.Shuffle(guardian, true, true, new Random(seed));
-            Assert.AreEqual(1, new EnemiesEditable(kept).Enemies.Count(e => e.IdByte == GuardianDoors.GuardianEnemyId && e.X == 10 && e.Page == 0));
             foreach (int palace in new[] { 1, 4, 7 })
             {
                 foreach (bool mix in new[] { false, true })
                 {
                     var other = PalaceEnemyShuffler.Shuffle(new Room(hall) { FinalPalaceNumber = palace }, true, mix, new Random(seed));
-                    Assert.AreEqual(1, new EnemiesEditable(other).Enemies.Count(e => e.IdByte == GuardianDoors.GuardianEnemyId), $"palace {palace}, mix {mix}, seed {seed}");
+                    Assert.AreEqual(1, new EnemiesEditable(other).Enemies.Count(e => e.IdByte == Knight && e.X == 10), $"palace {palace}, mix {mix}, seed {seed}");
                 }
             }
             ordinaryLostIt |= new EnemiesEditable(PalaceEnemyShuffler.Shuffle(ordinary, true, true, new Random(seed)))
@@ -127,13 +112,8 @@ public class GuardianDoorTests
     public void TableHasOneRowPerGuardianRoomInItsPalaceGroup()
     {
         var (_, hall) = LoadHall();
-        Assert.IsNull(GuardianDoors.BuildTable([]));
-        var table = GuardianDoors.BuildTable([Placed(hall, 1, 5), Placed(hall, 3, 9), Placed(hall, 7, 63)])!;
-        Assert.AreEqual(192, table.Length);
-        Assert.AreEqual(Knight, table[5]);
-        Assert.AreEqual(Knight, table[64 + 9]);
-        Assert.AreEqual(Knight, table[128 + 63]);
-        Assert.AreEqual(3, table.Count(row => row != 0));
+        CollectionAssert.AreEqual(new (byte, byte)[] { (5, Knight), (64 + 9, Knight), (128 + 63, Knight) },
+            GuardianDoors.PlacedGuardians([Placed(hall, 1, 5), Placed(hall, 3, 9), Placed(hall, 7, 63)]));
     }
 
     [TestMethod]
@@ -142,27 +122,15 @@ public class GuardianDoorTests
         var (_, hall) = LoadHall();
         var room = Placed(hall, 1, 5);
         room.GeneratedEnemies = new GeneratedEnemyData([0x03, 0x0F, 0x0B]);
-        Assert.Throws<ImpossibleException>(() => GuardianDoors.BuildTable([room]));
+        Assert.Throws<ImpossibleException>(() => GuardianDoors.PlacedGuardians([room]));
     }
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void RoomPoolHoldsGuardianRoomsWithOrWithoutTheFairyBlock(bool blocksFairy)
+    public void RoomPoolHoldsGuardianRooms()
     {
         var rooms = TestRoomFiles.LoadBundledWithSyntheticRom();
         var spec = RoomPoolSpecDeserializer.FromString($"groups_include: [VANILLA, V4_0, V5_0]\nrooms_include: [\"{HallName}\"]")!;
-        var props = new RandomizerProperties
-        {
-            PalaceStyles = Enumerable.Repeat(PalaceStyle.RECONSTRUCTED, 7).ToArray(),
-            RemoveItems = [],
-            BlockersAnywhere = true,
-            ReplaceFireWithDash = true,
-            KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY,
-            MarioMode = false,
-            LockedDoorsBlockFairy = blocksFairy,
-        };
-        var pool = new RoomPool(rooms, 1, props, spec);
+        var pool = new RoomPool(rooms, 1, GuardianOptionTests.PoolProps(), spec);
         Assert.IsTrue(pool.NormalRooms.Any(room => room.Name == HallName));
     }
 
@@ -174,7 +142,7 @@ public class GuardianDoorTests
         var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), null!, null) { ROMData = rom };
         var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, null)!;
         var (_, hall) = LoadHall();
-        rom.AddGuardianDoors(engine, GuardianDoors.BuildTable([Placed(hall, 1, 5), Placed(hall, 3, 9), Placed(hall, 7, 63)])!);
+        rom.AddGuardianDoors(engine, GuardianDoors.PlacedGuardians([Placed(hall, 1, 5), Placed(hall, 3, 9), Placed(hall, 7, 63)]));
 
         var result = await rom.ApplyAsm(engine);
 

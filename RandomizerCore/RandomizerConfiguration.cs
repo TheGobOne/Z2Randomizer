@@ -924,8 +924,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private bool shareSeedAcrossDifficulty = false;
 
     // Only palaces 1 to 6 change, and Vanilla and Vanilla Shuffle palaces use their own rooms.
-    private bool guardiansIncluded() =>
-        normalPalaceStyle is not (PalaceStyle.VANILLA or PalaceStyle.SHUFFLED);
+    private bool guardiansIncluded() => !normalPalaceStyle.UsesVanillaRoomPool();
 
     [Reactive]
     [ConditionallyIncludeInFlags]

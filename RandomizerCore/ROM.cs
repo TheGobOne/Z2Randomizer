@@ -1314,30 +1314,26 @@ CheckController1ForUpAMagic:
 
     public void BlockFairyThroughLockedDoors(Assembler asm, bool guardianDoorsOnly)
     {
-        asm.Module().Code((guardianDoorsOnly ? "GUARDIAN_DOORS_ONLY = 1\n" : "") + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.LockedDoorsBlockFairy.s"), "locked_doors_block_fairy.s");
+        var a = asm.Module();
+        if (guardianDoorsOnly) { a.Assign("GUARDIAN_DOORS_ONLY", 1); }
+        a.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.LockedDoorsBlockFairy.s"), "locked_doors_block_fairy.s");
     }
 
-    public void AddGuardianDoors(Assembler asm, byte[] roomTable)
+    public void AddGuardianDoors(Assembler asm, IReadOnlyCollection<(byte Key, byte Id)> rows)
     {
-        // The rom gets only the guardian rooms: their table index and their guardian.
-        var rows = roomTable.Select((id, index) => (Id: id, Index: (byte)index)).Where(entry => entry.Id != 0).ToList();
-        static string Bytes(IEnumerable<byte> values) => string.Join(",", values.Select(value => "$" + value.ToString("X2")));
-        string Lists(string bank) => $"""
-
-            .segment "{bank}"
-            .reloc
-            GuardianRoomKeys{bank}:
-                .byte {Bytes(rows.Select(entry => entry.Index))}
-            .reloc
-            GuardianRoomIds{bank}:
-                .byte {Bytes(rows.Select(entry => entry.Id))}
-
-            """;
-        asm.Module().Code(
-            $"GUARDIAN_ROOM_COUNT = {rows.Count}\n" +
-            Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.GuardianDoor.s") +
-            Lists("PRG4") + Lists("PRG5"),
-            "guardian_door.s");
+        var a = asm.Module();
+        a.Assign("GUARDIAN_ROOM_COUNT", rows.Count);
+        a.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.GuardianDoor.s"), "guardian_door.s");
+        foreach (string bank in new[] { "PRG4", "PRG5" })
+        {
+            a.Segment(bank);
+            a.Reloc();
+            a.Label("GuardianRoomKeys" + bank);
+            a.Byt(rows.Select(row => row.Key).ToArray());
+            a.Reloc();
+            a.Label("GuardianRoomIds" + bank);
+            a.Byt([0xFF, .. rows.Select(row => row.Id)]); // $ff: keys open this door
+        }
     }
 
     public void AllowForChangingDoorYPosition(Assembler a)
@@ -1410,7 +1406,7 @@ LoadDoorYPosition:
     public void AddMirroredDragonHead(Assembler a)
     {
         const int palace6BgTiles = ChrRomOffset + 0x19000;
-        byte[] MirroredTiles(int tile) => [.. GetBytes(palace6BgTiles + tile * 16, 32).Select(MirrorBits)];
+        byte[] MirroredTiles(int tile) => [.. GetBytes(palace6BgTiles + tile * 16, 32).Select(Util.ReverseByte)];
         // The dragon head is tiles $34-$37: top left, bottom left, top right, bottom right.
         // $C0-$C3 are free here: no palace background uses them, and sprites get them from item_sprites.chr.
         Put(palace6BgTiles + 0xC0 * 16, MirroredTiles(0x36));
@@ -1431,13 +1427,6 @@ DrawMirroredDragonHead:
     sta ($0E),y
     rts
 """, "mirrored_dragon_head.s");
-    }
-
-    internal static byte MirrorBits(byte row)
-    {
-        int mirrored = 0;
-        for (int bit = 0; bit < 8; bit++) { mirrored |= ((row >> bit) & 1) << (7 - bit); }
-        return (byte)mirrored;
     }
 
     public void AllowForChangingElevatorYPosition(Assembler a)

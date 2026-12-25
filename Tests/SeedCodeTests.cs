@@ -13,15 +13,8 @@ public class SeedCodeTests
 {
     private static RandomizerConfiguration Config() => new(StandardPreset.Preset.SerializeFlags()) { Seed = "1" };
 
-    private static async Task<Hyrule> Generate(RandomizerConfiguration config, string? roomJson = null)
-    {
-        var vanilla = VanillaRomTestInputs.ReadBaseRom();
-        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug),
-            new PalaceRooms(roomJson ?? TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(vanilla)), null!);
-        var result = await hyrule.Randomize(vanilla, config, _ => Task.CompletedTask, CancellationToken.None);
-        result.success.Should().BeTrue();
-        return hyrule;
-    }
+    private static async Task<Hyrule> Generate(RandomizerConfiguration config, string? roomJson = null) =>
+        (await VanillaRomTestInputs.Generate(config, roomJson)).Hyrule;
 
     [TestMethod]
     public async Task RoomChangeChangesTheCode()

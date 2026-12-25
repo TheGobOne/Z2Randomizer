@@ -19,8 +19,6 @@ internal static class GuardianDoors
     /// <summary>Blue Iron Knuckle in palaces 1 to 6, Blue Fokka in the Great Palace.</summary>
     internal const byte GuardianEnemyId = 0x1A;
 
-    internal const int MapsPerGroup = 64;
-
     /// <summary>The table id for "the room's boss is the guardian" (BOSS_ID in GuardianDoor.s). It matches no enemy.</summary>
     internal const byte BossRowId = 0x3F;
 
@@ -60,13 +58,12 @@ internal static class GuardianDoors
     }
 
     /// <summary>
-    /// The table GuardianDoor.s reads: one byte per map for each palace group (1/2/5, 3/4/6, Great Palace).
-    /// 0 = ordinary room, otherwise the guardian's enemy id (BossRowId for a boss).
-    /// Returns null when no placed room is a guardian room.
+    /// The rows GuardianDoor.s searches, one per placed guardian room: its palace group and map,
+    /// and the guardian's enemy id (BossRowId for a boss).
     /// </summary>
-    internal static byte[]? BuildTable(IEnumerable<Room> placedRooms)
+    internal static List<(byte Key, byte Id)> PlacedGuardians(IEnumerable<Room> placedRooms)
     {
-        byte[]? table = null;
+        List<(byte Key, byte Id)> rows = [];
         foreach (Room room in placedRooms.Where(room => room.Enabled && IsGuardianRoom(room)))
         {
             int guardians = new EnemiesEditable(room.GeneratedEnemies!.Bytes).Enemies.Count(enemy => IsGuardian(room, enemy.IdByte));
@@ -74,17 +71,11 @@ internal static class GuardianDoors
             {
                 throw new ImpossibleException($"Guardian room {room.Name} has {guardians} guardians, not 1.");
             }
-            int group = room.PalaceGroup switch
-            {
-                PalaceGrouping.Palace125 => 0,
-                PalaceGrouping.Palace346 => 1,
-                PalaceGrouping.PalaceGp => 2,
-                _ => throw new ImpossibleException($"Guardian room {room.Name} has no palace group."),
-            };
-            table ??= new byte[3 * MapsPerGroup];
-            table[group * MapsPerGroup + room.Map] = room.HasTag(BossTag) ? BossRowId : GuardianEnemyId;
+            var group = room.PalaceGroup ?? throw new ImpossibleException($"Guardian room {room.Name} has no palace group.");
+            rows.Add(((byte)((int)group << 6 | room.Map), room.HasTag(BossTag) ? BossRowId : GuardianEnemyId));
         }
-        return table;
+        rows.Sort();
+        return rows;
     }
 
     /// <summary>
@@ -99,17 +90,11 @@ internal static class GuardianDoors
         bool item = items && room.HasItem && room.Boss == Boss.NONE;
         bool boss = bosses && room.IsBossRoom && room.Boss is >= Boss.HORSEHEAD and <= Boss.BARBA;
         if (!(item || boss) || IsGuardianRoom(room) || room.MirrorSideView != null || room.LinkedRoomName != null
-            || room.IsStub || room.SideView.Length == 0 || room.Enemies == null
-            // Link could fall in, or start, behind the door.
-            || room.IsDropZone || room.IsEntrance
+            || room.SideView.Length == 0 || room.Enemies == null
+            // Link could come in behind the door.
+            || !room.IsDeadEnd || !(room.HasLeftExit || room.HasRightExit) || room.IsDropZone || room.IsEntrance
             // A generic boss room gets its enemies later, from the palace's own boss.
             || (boss && room.TargetPalaceNumber == null))
-        {
-            return null;
-        }
-        bool exitLeft = room.HasLeftExit;
-        if ((exitLeft ? 1 : 0) + (room.HasRightExit ? 1 : 0) + (room.HasUpExit ? 1 : 0) + (room.HasDownExit ? 1 : 0) != 1
-            || !(exitLeft || room.HasRightExit))
         {
             return null;
         }
@@ -121,6 +106,7 @@ internal static class GuardianDoors
         // The door's page must exist (bit set), hold no collectable, and not be page 0, which a boss uses to record its defeat.
         if (!room.GetItemBit(door.Page) || door.Page == 0 || sv.Commands.Any(cmd => cmd.HasExtra() && cmd.Page == door.Page)) { return null; }
 
+        bool exitLeft = room.HasLeftExit;
         bool InFront(int x) => exitLeft ? x < door.AbsX : x > door.AbsX;
         var converted = new Room(room);
         if (boss)
@@ -132,7 +118,7 @@ internal static class GuardianDoors
         else
         {
             var items_ = sv.Commands.Where(cmd => cmd.IsItem()).ToList();
-            if (items_.Count == 0 || items_.Any(cmd => InFront(cmd.AbsX) || cmd.Page == door.Page)) { return null; }
+            if (items_.Count == 0 || items_.Any(cmd => InFront(cmd.AbsX))) { return null; }
             if (FindKnightSpot(sv, door.AbsX, exitLeft) is not (int x, int y)) { return null; }
             var knight = new EnemyEntry { X = x, Y = y, IdByte = GuardianEnemyId };
             // The red jar statue shares its page's item-presence bit, so it cannot stand on the door's or the item's page.

@@ -68,19 +68,12 @@ public class EntranceDragonHeadTests
     [TestMethod]
     public async Task GeneratedSeed_HasTheHeadOnlyAtPalace6()
     {
-        var vanilla = VanillaRomTestInputs.ReadBaseRom();
-        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug),
-            new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(vanilla)), null!);
-        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags()) { Seed = "1" };
+        var (hyrule, rom) = await VanillaRomTestInputs.Generate(new(StandardPreset.Preset.SerializeFlags()) { Seed = "1" });
 
-        var result = await hyrule.Randomize(vanilla, config, _ => Task.CompletedTask, CancellationToken.None);
-
-        result.success.Should().BeTrue();
         hyrule.palaces.Where(palace => palace.Number != 7).SelectMany(palace => palace.AllRooms)
             .Where(room => Objects(room).Any(o => o.Id == PalaceObject.DRAGON_HEAD_MIRRORED))
             .Should().Equal(hyrule.palaces[5].Entrance!);
 
-        var rom = result.romdata!;
         int Bank4(int address) => 0x10010 + address - 0x8000;
         int drawHead = Bank4(rom[Bank4(0x813F)] | rom[Bank4(0x8140)] << 8);
         // jsr $C944, lda #$41, sta ($0E),y, rts: one cell, nothing below it
@@ -93,13 +86,13 @@ public class EntranceDragonHeadTests
         var mirrored = Metatile(0x41);
         for (int i = 0; i < 4; i++)
         {
-            Tile(mirrored[i]).Should().Equal(Tile(head[i ^ 2]).Select(ROM.MirrorBits), "left and right swap");
+            Tile(mirrored[i]).Should().Equal(Tile(head[i ^ 2]).Select(Util.ReverseByte), "left and right swap");
         }
     }
 
     [TestMethod]
-    public void MirrorBits_ReversesOneTileRow()
+    public void ReverseByte_ReversesOneTileRow()
     {
-        ROM.MirrorBits(0b1100_0010).Should().Be(0b0100_0011);
+        Util.ReverseByte(0b1100_0010).Should().Be(0b0100_0011);
     }
 }

@@ -1822,8 +1822,7 @@ on Controller 1</value>
 	<data name="LockedDoorsBlockFairyToolTip" xml:space="preserve">
 	<value>Prevent Fairy from slipping through locked palace doors without a key.
 With Fairy or Magic Key logic, palaces require Magic Key instead of Fairy.
-Removing Magic Key requires Keys Per Palace Solvable key logic and disables Blockers Anywhere.
-Item Guardian and Boss Guardian on the Palaces tab need this option checked.</value>
+Removing Magic Key requires Keys Per Palace Solvable key logic and disables Blockers Anywhere.</value>
 	</data>
 	<data name="RemoveMagicKey" xml:space="preserve">
 		<value>Remove Magic Key</value>
