@@ -1,7 +1,9 @@
+using CrossPlatformUI.Presets;
 using FluentAssertions;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
+using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
 
 namespace Z2Randomizer.Tests;
 
@@ -16,7 +18,7 @@ public class PalaceTests
         (PalaceLengthOption.SHORT, false,  [9, 10, 9, 10, 12, 12, 28],   [11, 14, 12, 14, 16, 16, 36]),
         (PalaceLengthOption.MEDIUM, false, [10, 13, 10, 13, 16, 15, 33], [13, 17, 13, 17, 21, 20, 44]),
         (PalaceLengthOption.FULL, false,   [12, 18, 13, 18, 24, 23, 47], [16, 24, 17, 24, 23, 22, 61]),
-        (PalaceLengthOption.RANDOM, false, [8, 10, 8, 10, 14, 14, 28],   [16, 24, 17, 24, 23, 22, 61]),
+        (PalaceLengthOption.RANDOM, false, [7, 10, 8, 10, 14, 14, 28],   [16, 24, 17, 24, 23, 22, 61]),
     ];
 
     [TestMethod]
@@ -41,6 +43,46 @@ public class PalaceTests
 
             sizes.Should().Equal(max, $"{option} pool={vanillaPool}");
         }
+    }
+
+    [TestMethod]
+    [DataRow(PalaceItemRoomCount.ZERO, 8)]
+    [DataRow(PalaceItemRoomCount.ONE, 8)]
+    [DataRow(PalaceItemRoomCount.TWO, 10)]
+    public async Task ShortestMirrorPalaceFitsItsItemRooms(PalaceItemRoomCount itemRooms, int expectedLength)
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            NormalPalaceStyle = PalaceStyle.MIRROR,
+            NormalPalaceLength = PalaceLengthOption.RANDOM,
+            PalaceItemRoomCount = itemRooms,
+            BossRoomsExitType = BossRoomsExitType.OVERWORLD,
+            RoomPoolOption = RoomPoolOption.V5_0,
+        };
+        if (itemRooms == PalaceItemRoomCount.ZERO)
+        {
+            // Standard has only three spare overworld slots for the six displaced palace items.
+            config.StartWithCandle = config.StartWithGlove = config.StartWithRaft = true;
+        }
+        var r = new Random(1);
+        var props = config.Export(r);
+        using (props.AllowRewrites())
+        {
+            props.PalaceLengths = Palaces.RollPalaceLengths(config, props, new MockRandomMinRoll());
+        }
+        props.PalaceLengths[0].Should().Be(expectedLength);
+        var pool = new RoomPool(TestRoomFiles.LoadBundledWithBaseRom(), 1, props, RoomPoolConfigs.Get(RoomPoolOption.V5_0));
+
+        for (int attempt = 0; attempt < 1000; attempt++)
+        {
+            var palace = await new MirrorPalaceGenerator().GeneratePalace(props, pool, r, props.PalaceLengths[0], 1, attempt);
+            if (palace.IsValid)
+            {
+                palace.ItemRooms.Should().HaveCount((int)itemRooms);
+                return;
+            }
+        }
+        Assert.Fail($"No valid palace with {props.PalaceLengths[0]} rooms");
     }
 
     private static RandomizerConfiguration BuildConfig(PalaceLengthOption option) => new()
