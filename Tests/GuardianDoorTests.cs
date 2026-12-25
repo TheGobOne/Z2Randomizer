@@ -79,6 +79,8 @@ public class GuardianDoorTests
             AllowVanillaRooms = true,
             AllowV4Rooms = true,
             AllowV5_0Rooms = true,
+            RemoveLongDeadEnds = false,
+            IncludeExpertRooms = true,
         };
         foreach (int palace in new[] { 1, 4, 7 })
         {
