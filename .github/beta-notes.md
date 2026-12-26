@@ -5,7 +5,7 @@ Gob Stuff beta 2 is a test build of Zelda II Randomizer. It adds the Gauntlet Gr
 1. Download `Z2Randomizer-gob-stuff-beta-2-Windows.zip` below and unzip it to a normal folder, not Program Files.
 2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-2]`. If Windows SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
 
-The beta keeps its settings in a `Settings` folder beside the program, so it does not change your normal Z2R settings. To keep your beta 1 settings, copy the `Settings` folder from beta 1 into the new folder. The beta does not check for updates. To update, download the next beta.
+The beta keeps its settings in a `Settings` folder beside the program, so it does not change your normal Z2R settings. To keep your beta 1 settings, copy the `Settings` folder from beta 1 into the new folder. Also copy your own files from `RoomPools`, `Rooms` and `Music`. The beta does not check for updates. To update, download the next beta.
 
 ## New since beta 1
 
@@ -21,6 +21,13 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 
 - Several kinds of seeds that never finished generating, such as short Mirror palaces with more than one item room.
 - The Random% preset, which always failed.
+- Option mixes that never finished, such as a Chaos Great Palace, or Swap Continents without an item shuffle. Mixes that cannot work now stop with an error.
+- A crash with Bagu's Letter in the shuffle and the other quest items out of it.
+- Seeds that could not be beaten, because the Palace 6 Magic Key rule stayed behind when palaces swapped continents.
+- A custom room pool that cannot fill a palace now starts the seed over, up to five times, before it reports an error.
+- Reconstructed palaces that got only one side of a two-part room.
+- Link's hurt sound and the laugh at game over, which played wrong data. Some Mario Mode seeds keep the wrong hurt sound.
+- A settings file that cannot be read is now kept as a `.bad` file, and the program tells you.
 - Long tooltips now wrap.
 - A Guardian jumping to Link when Link touched the red door from the right.
 - Wrong pictures for the trophy, medicine and child on the spoiler map.
@@ -44,7 +51,7 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 
 - Flag strings from beta 1 load in beta 2, but the same seed and flags can give a different game. Flag strings from other Z2R versions may load with different options, so do not use them.
 - The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
-- Gauntlet and Mario Mode do not fit in the game together with Flute Warp, Restart at Palaces on Game Over, Randomize Knockback, or Encounter Rate on Random. Mario Mode, Flute Warp and both guardians do not fit with Randomize Knockback or Encounter Rate on Random. The seed fails, and the program tells you which options you can turn off.
+- Gauntlet and Mario Mode do not fit in the game together with Flute Warp, Restart at Palaces on Game Over, Randomize Knockback, or Encounter Rate on Random. Mario Mode, Flute Warp and a guardian option often do not fit with Randomize Knockback or Encounter Rate on Random. The seed fails, and the program tells you which options you can turn off.
 - With Item Rooms Per Palace on Random (Include Zero), some seeds take more than a minute to generate.
 
 ## Report a bug

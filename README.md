@@ -8,7 +8,7 @@ Original source is at https://bitbucket.org/digshake/z2randomizer/src/master/
 
 [Beta download](https://github.com/TheGobOne/Z2Randomizer/releases) - Get the newest `gob-stuff-beta-N` zip. Unzip it to a normal folder, then run `Z2Randomizer.exe`.
 
-[Official download](https://github.com/Ellendar/Z2Randomizer/releases/download/5.2.4/Z2Randomizer-5.2.4-Windows-Installer.msi) - Download the latest version of the official randomizer.
+[Official download](https://github.com/Ellendar/Z2Randomizer/releases/latest) - Download the latest version of the official randomizer.
 
 [Discord](https://discord.com/invite/BsK47Nsrde) - Questions? Requests? Memes? Come visit our discord server.
 

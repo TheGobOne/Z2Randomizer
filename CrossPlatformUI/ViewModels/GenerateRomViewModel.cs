@@ -184,7 +184,7 @@ Seed: {config.Seed}
                         if (System.Diagnostics.Debugger.IsAttached) { throw; }
 #endif
                         errorHeading = "Error Generating Seed";
-                        errorBody = "Please report this on the discord";
+                        errorBody = "Please report this at https://github.com/TheGobOne/Z2Randomizer/issues";
                     }
                     await UpdateProgress(errorHeading, errorBody);
                 }

@@ -215,7 +215,7 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
             var topLevel = TopLevel.GetTopLevel(control);
             if (topLevel is not null)
             {
-                await topLevel.Launcher.LaunchUriAsync(new Uri("https://github.com/Ellendar/Z2Randomizer/THIRD-PARTY-NOTICES.md"));
+                await topLevel.Launcher.LaunchUriAsync(new Uri("https://github.com/TheGobOne/Z2Randomizer/blob/main/THIRD-PARTY-NOTICES.md"));
             }
         });
 

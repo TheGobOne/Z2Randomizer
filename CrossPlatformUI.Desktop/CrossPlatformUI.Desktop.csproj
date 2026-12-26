@@ -52,6 +52,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <None Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
       <None Update="WinSparkle_0_8_0_x32.dll">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
