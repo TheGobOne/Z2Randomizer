@@ -55,6 +55,8 @@ public class Palaces
     public static Dictionary<RoomExitType, int> itemRoomCounts = [];
 
     internal const int CustomPoolAttemptLimit = 1000;
+    // A long Random Walk Great Palace needs about 15,000 attempts with the vanilla rooms.
+    internal const int BuiltInPoolAttemptLimit = 30000;
 
     internal static string PalaceName(int palaceNumber) => palaceNumber == 7 ? "Great Palace" : $"Palace {palaceNumber}";
 
@@ -125,7 +127,8 @@ public class Palaces
             }
             Palace palace;
             int attempts = 0;
-            int attemptLimit = palaceGenerator is ReconstructedPalaceGenerator
+            int attemptLimit = !usesCustomPool ? BuiltInPoolAttemptLimit
+                : palaceGenerator is ReconstructedPalaceGenerator
                 ? ReconstructedPalaceGenerator.GetCustomPoolAttemptLimit(palaceSize)
                 : CustomPoolAttemptLimit;
             RoomExitType? unfilledRoomShape = null;
@@ -147,8 +150,13 @@ public class Palaces
                 }
                 Diag.Retry("palace.generate", attempts, $"event=end palace={currentPalace} valid={palace.IsValid} rooms={palace.AllRooms.Count}");
                 unfilledRoomShape = palace.UnfilledRoomShape ?? unfilledRoomShape;
-                if (usesCustomPool && !palace.IsValid && attempts >= attemptLimit)
+                if (!palace.IsValid && attempts >= attemptLimit)
                 {
+                    if (!usesCustomPool)
+                    {
+                        throw new PalaceGenerationException("Palace Generation Failed", $"Could not build {PalaceName(currentPalace)} after {attempts} attempts.\n\n"
+                            + (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview ? "Try without No Duplicate Rooms." : "Try another palace style, room pool or palace length."));
+                    }
                     var message = $"Could not generate {PalaceName(currentPalace)} with the custom room pool after {attempts} attempts.";
                     if (unfilledRoomShape is { } shape)
                     {

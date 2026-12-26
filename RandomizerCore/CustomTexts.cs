@@ -801,7 +801,7 @@ public class CustomTexts
                 }
                 return GenerateNonSpellTownsfolkText(collectable, r, useCommunityText);
             case CollectableTextType.BAGU:
-                return GenerateBaguText(collectable, r, useCommunityText, includeQuestItemsInShuffle)
+                return GenerateBaguText(collectable, r, useCommunityText, townMap.CollectableIsShufflable)
                     ?? new Text(texts[baguTextIndex].RawText);
             case CollectableTextType.TABLE:
                 return GenerateMirrorTableText(collectable, r, useCommunityText, includeQuestItemsInShuffle)
@@ -814,9 +814,9 @@ public class CustomTexts
         }
     }
 
-    private static Text? GenerateBaguText(Collectable baguItem, Random r, bool useCommunityText, bool includeQuestItemsInShuffle)
+    private static Text? GenerateBaguText(Collectable baguItem, Random r, bool useCommunityText, bool noteIsShuffled)
     {
-        if (includeQuestItemsInShuffle)
+        if (noteIsShuffled)
         {
             return GenerateNonSpellTownsfolkText(baguItem, r, useCommunityText);
         }

@@ -83,6 +83,20 @@ public class StartingSpellItemTests
     }
 
     [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    public void BagusNoteShufflesWithoutTheOtherQuestItems(bool shuffleNote, bool mixedPools)
+    {
+        var baguItems = Enumerable.Range(0, 16).Select(seed => ShuffleItems(seed, false, mixedPools, false,
+                includeQuestItems: !shuffleNote, configure: props => props.IncludeBagusNoteInShuffle = shuffleNote))
+            .Select(hyrule => hyrule.westHyrule.bagu.Town!.GetTownMap(VanillaTownMap.BAGU_INDOORS)!.Collectable);
+
+        baguItems.All(item => item == Collectable.BAGUS_NOTE).Should().Be(!shuffleNote);
+    }
+
+    [TestMethod]
     [DataRow(false, false)]
     [DataRow(false, true)]
     [DataRow(true, false)]

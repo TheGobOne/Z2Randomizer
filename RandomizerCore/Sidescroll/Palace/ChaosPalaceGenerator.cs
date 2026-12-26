@@ -13,8 +13,9 @@ using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 /// <remarks>
 /// Each exit independently chooses a compatible destination, allowing
 /// one-way links and multiple exits to lead to the same room. The
-/// generator then tries to redirect exits from reachable rooms to
-/// rooms the entrance cannot reach. It validates the resulting graph
+/// generator then redirects exits from reachable rooms to rooms the
+/// entrance cannot reach, and undoes a redirect that cuts off more
+/// rooms than it adds. It validates the resulting graph
 /// with backtracking allowed. Selects special rooms and samples
 /// normal rooms before assigning exits.
 /// </remarks>
@@ -22,7 +23,7 @@ internal class ChaosPalaceGenerator : PalaceGenerator
 {
     protected static readonly Logger logger = LogManager.GetCurrentClassLogger();
 
-    private const int CONNECTION_ATTEMPT_LIMIT = 200;
+    private const int CONNECTION_ATTEMPT_LIMIT = 5000;
     private static int debug = 0;
 
     internal override async Task<Palace> GeneratePalace(RandomizerProperties props, RoomPool rooms, Random r, int roomCount, int palaceNumber, int attempt)
@@ -153,23 +154,28 @@ internal class ChaosPalaceGenerator : PalaceGenerator
                 }
             }
         }
-        // With the boss rules on, one guardian room without a way in makes every other room count as unreachable,
-        // and the loop below never finishes. AllReachable applies the boss rules at the end.
-        bool ignoreBosses = palace.AllRooms.Any(GuardianDoors.IsGuardianRoom);
-        List<Room> reachableRooms = palace.GetReachableRooms(ignoreBosses: ignoreBosses).ToList();
-        List<Room> unreachableRooms = palace.AllRooms.Except(reachableRooms).ToList();
+        // Bosses are ignored here: one broken boss rule would make every other room count as unreachable.
+        // AllReachable applies the boss rules at the end.
+        HashSet<Room> reachableRooms = [.. palace.GetReachableRooms(ignoreBosses: true)];
         int connectionCount = 0;
-        while (unreachableRooms.Count > 0 && connectionCount++ < CONNECTION_ATTEMPT_LIMIT)
+        while (reachableRooms.Count < palace.AllRooms.Count && connectionCount++ < CONNECTION_ATTEMPT_LIMIT)
         {
             await Task.Yield();
-            unreachableRooms.FisherYatesShuffle(r);
-            foreach (Room unreachableRoom in unreachableRooms)
+            Room from = reachableRooms.ToList().Sample(r)!;
+            Room to = palace.AllRooms.Where(room => !reachableRooms.Contains(room)).ToList().Sample(r)!;
+            var (left, right, up, down) = (from.Left, from.Right, from.Up, from.Down);
+            if (!from.ConnectRandomly(to, r)) { continue; }
+
+            HashSet<Room> nowReachable = [.. palace.GetReachableRooms(ignoreBosses: true)];
+            if (nowReachable.Count >= reachableRooms.Count)
             {
-                Room reachableRoom = reachableRooms.Sample(r) ?? throw new Exception("No reachable rooms remain)");
-                reachableRoom.ConnectRandomly(unreachableRoom, r);
+                reachableRooms = nowReachable;
             }
-            reachableRooms = palace.GetReachableRooms(ignoreBosses: ignoreBosses).ToList();
-            unreachableRooms = palace.AllRooms.Except(reachableRooms).ToList();
+            else
+            {
+                // The old exit was the only way to some other rooms
+                (from.Left, from.Right, from.Up, from.Down) = (left, right, up, down);
+            }
         }
 
         //Chaos palaces do not check for inescapable drops. They are inherently insane and not remotely beginner-friendly.

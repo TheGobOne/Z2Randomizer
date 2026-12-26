@@ -9,7 +9,7 @@
     <Grid RowDefinitions="*, Auto">
         <StackPanel HorizontalAlignment="Center"
                     VerticalAlignment="Center">
-            <TextBlock Text="{Binding Message}" />
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
             <Button Command="{Binding OpenFileCommand}">Choose ROM</Button>
         </StackPanel>
         <StackPanel Grid.Row="1" HorizontalAlignment="Right">

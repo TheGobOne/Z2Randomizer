@@ -72,6 +72,7 @@ public sealed partial class App : Application // , IDisposable
     public static TopLevel? TopLevel { get; private set; }
 
     private MainViewModel? main;
+    private bool keepOldSettings;
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -81,22 +82,29 @@ public sealed partial class App : Application // , IDisposable
         ServiceContainer.AddSingleton(services => new SpriteLoaderService(services.GetRequiredService<IFileSystemService>()));
         Services = ServiceContainer.BuildServiceProvider();
         var files = FileSystemService!;
+        string? json = null;
         try
         {
-            var json = files.OpenFileSync(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME);
+            json = files.OpenFileSync(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME);
             main = JsonSerializer.Deserialize(json, SerializationContext.SettingsReadTypeInfo)!;
         }
         catch (System.IO.FileNotFoundException) { /* No settings file exists */ }
+        catch (Exception) when (json == "") { /* No settings in the browser yet */ }
         catch (Exception)
         {
-            // Could not load settings, so just use the default instead
-            // TODO: We need to do something to try and recover if the settings failed so we don't lose the rom data
 #if DEBUG
             if (System.Diagnostics.Debugger.IsAttached) { throw; }
 #endif
+            keepOldSettings = true;
         }
 
         main ??= new MainViewModel();
+        if (keepOldSettings)
+        {
+            // The ROM was in the settings too, so the app opens on the ROM screen.
+            main.RomFileViewModel.Message = $"Your settings file could not be read, so the app uses the default settings.\n"
+                + $"The old file will be kept as {SETTINGS_FILENAME}.bad.\n\n{main.RomFileViewModel.Message}";
+        }
 
         Bind(RequestedThemeVariantProperty, main.RandomizerViewModel.WhenAnyValue(vm => vm.ThemeVariantName)
             .Select(name => name switch
@@ -171,6 +179,13 @@ public sealed partial class App : Application // , IDisposable
         return Task.Run(async () =>
         {
             var files = Current?.Services?.GetService<IFileSystemService>()!;
+            if (keepOldSettings)
+            {
+                // If the copy fails, the old file must stay as it is.
+                var oldSettings = await files.OpenFile(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME);
+                await files.SaveFile(IFileSystemService.RandomizerPath.Settings, $"{SETTINGS_FILENAME}.bad", oldSettings);
+                keepOldSettings = false;
+            }
             var json = JsonSerializer.Serialize(main!, SerializationContext.SettingsWriter.MainViewModel);
             await files.SaveFile(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME, json);
         });

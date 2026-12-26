@@ -58,15 +58,20 @@ public class Hyrule
     //It will also increase the number of seeds that have more arcane solutions, where only a specific item route works.
     //This was originally set to 10, but increasing it to 100 massively reduces the number of extremely degenerate caldera and mountain generation times
     private const int NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT = 100;
+    // Without an item shuffle, only the containers and minor items change between attempts.
+    private const int FIXED_ITEMS_ATTEMPT_LIMIT = 10;
 
-    private const int NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT = 10;
+    // New terrain rarely saves a palace placement that failed, so give up on it early.
+    private const int NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT = 2;
 
     private const int TERRAIN_GENERATION_ATTEMPT_LIMIT = 50000;
     // Most seeds that work need at most three palace sets and one overworld round (up to 1000 item shuffles).
     private const int PALACE_SET_ATTEMPT_LIMIT = 10;
     private const int OVERWORLD_ROUND_LIMIT = 2;
-    // A custom room pool that cannot fill one set of palaces can usually fill the next one.
-    private const int CUSTOM_POOL_RESTART_LIMIT = 5;
+    // A room pool that cannot fill one set of palaces can usually fill the next one.
+    private const int PALACE_RESTART_LIMIT = 5;
+    // Mixes with few working palace placements needed up to 6 restarts in tests.
+    private const int RESTART_LIMIT = 15;
 
     private static readonly Logger logger = LogManager.GetCurrentClassLogger();
 
@@ -191,10 +196,11 @@ public class Hyrule
     }
     public async Task<RandomizerResult> Randomize(byte[] vanillaRomData, RandomizerConfiguration config, Func<string, Task> progress, CancellationToken ct)
     {
-        for (int restarts = 0; ; restarts++)
+        for (int restarts = 0; restarts <= RESTART_LIMIT; restarts++)
         {
             if (await TryRandomize(vanillaRomData, config, progress, restarts, ct) is { } result) { return result; }
         }
+        throw new UserFacingException("Seed Generation Failed", $"No beatable seed found after {RESTART_LIMIT + 1} tries. Some of the chosen options may not work together.\n\nTry another seed, or shuffle both the overworld items and the palace items.");
     }
 
     /// <returns>Null if the rolled palaces seem unable to hold the items the player needs, so the seed has to start over.</returns>
@@ -282,7 +288,7 @@ public class Hyrule
                 {
                     palaces = await palaceGenerator.CreatePalaces(r, props, palaceRooms, roomPool, raftIsRequired, ct);
                 }
-                catch (CustomPoolException) when (restarts < CUSTOM_POOL_RESTART_LIMIT)
+                catch (PalaceGenerationException) when (restarts < PALACE_RESTART_LIMIT)
                 {
                     return null;
                 }
@@ -770,6 +776,13 @@ public class Hyrule
 
     private void ShufflePalaces()
     {
+        // The Magic Key rule belongs to the palace, so it moves with it.
+        static void Swap(Location a, Location b)
+        {
+            (a.Palace, b.Palace) = (b.Palace, a.Palace);
+            (a.AccessRequirements, b.AccessRequirements) = (b.AccessRequirements, a.AccessRequirements);
+        }
+
         if (!props.PalacesCanSwapContinent)
             return;
 
@@ -790,7 +803,7 @@ public class Hyrule
                 {
                     var gpSwapLocation = westPalaces[r.Next(westPalaces.Count)];
                     palaces.Remove(gpSwapLocation);
-                    (gpLocation.Palace, gpSwapLocation.Palace) = (gpSwapLocation.Palace, gpLocation.Palace);
+                    Swap(gpLocation, gpSwapLocation);
                 }
             }
         }
@@ -798,7 +811,7 @@ public class Hyrule
         for (int i = palaces.Count - 1; i > 0; i--)
         {
             int swap = r.Next(i + 1);
-            (palaces[i].Palace, palaces[swap].Palace) = (palaces[swap].Palace, palaces[i].Palace);
+            Swap(palaces[i], palaces[swap]);
         }
     }
 
@@ -1876,6 +1889,8 @@ public class Hyrule
 
                 //Then perform non-terrain shuffles looking for one that works.
                 nonTerrainShuffleAttempt = 0;
+                int itemShuffleLimit = props.ShuffleOverworldItems || props.ShufflePalaceItems || props.ShuffleSpellLocations
+                    ? NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT : FIXED_ITEMS_ATTEMPT_LIMIT;
                 do
                 {
                     worlds.ForEach(i => i.ResetVisitabilityState()); // Sets all locations as unreachable
@@ -1891,10 +1906,10 @@ public class Hyrule
 
                     nonTerrainShuffleAttempt++;
                     Diag.Retry("overworld.items", nonTerrainShuffleAttempt,
-                        $"outer={totalReachabilityOverworldAttempts} terrain={nonContinentGenerationAttempts} limit={NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT}");
-                } while (nonTerrainShuffleAttempt < NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT && !IsEverythingReachable());
+                        $"outer={totalReachabilityOverworldAttempts} terrain={nonContinentGenerationAttempts} limit={itemShuffleLimit}");
+                } while (nonTerrainShuffleAttempt < itemShuffleLimit && !IsEverythingReachable());
 
-                if (nonTerrainShuffleAttempt != NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT)
+                if (nonTerrainShuffleAttempt != itemShuffleLimit)
                 {
                     break;
                 }
@@ -2092,7 +2107,7 @@ public class Hyrule
         {
             itemLocs.Add(westHyrule.bagu);
         }
-        westHyrule.bagu.Town!.GetTownMap(VanillaTownMap.BAGU_INDOORS)!.CollectableIsShufflable = props.IncludeQuestItemsInShuffle;
+        westHyrule.bagu.Town!.GetTownMap(VanillaTownMap.BAGU_INDOORS)!.CollectableIsShufflable = props.IncludeBagusNoteInShuffle;
         westHyrule.sariaNorth.Town!.GetTownMap(VanillaTownMap.SARIA_TABLE)!.CollectableIsShufflable = props.IncludeQuestItemsInShuffle;
         eastHyrule.nabooru.Town!.GetTownMap(VanillaTownMap.NABOORU_MID)!.CollectableIsShufflable = props.IncludeQuestItemsInShuffle;
 

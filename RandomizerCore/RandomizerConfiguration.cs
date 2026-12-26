@@ -1042,13 +1042,12 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         ResolveStartingTechniques(properties, r, includeDifficulty);
 
         //Properties that can affect available minor item replacements
-        bool retryItemAllocation = false;
-#if Z2R_DIAGNOSTICS
-        long initialAllocationFailures = 0;
-#endif
+        // Mixes with few working rolls needed up to about 6,500 attempts in tests.
+        const int itemAllocationAttemptLimit = 100_000;
+        int itemAllocationFailures = 0;
         while (true)
         {
-            using var rewrites = retryItemAllocation ? properties.AllowRewrites() : null;
+            using var rewrites = itemAllocationFailures > 0 ? properties.AllowRewrites() : null;
             //Start Configuration
             ShuffleStartingCollectables(includeDifficulty ? POSSIBLE_STARTING_ITEMS : POSSIBLE_SHARED_STARTING_ITEMS,
                 startItemsLimit, shuffleStartingItems, properties, r);
@@ -1153,9 +1152,12 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
             if (properties.HasEnoughSpaceToAllocateItems())
                 break;
-            retryItemAllocation = true;
+            if (++itemAllocationFailures == itemAllocationAttemptLimit)
+            {
+                throw new UserFacingException("Impossible Item Flags", "Not enough possible item locations for the items.\n\nAllow more starting items, more starting Heart/Magic containers or more palace items.");
+            }
 #if Z2R_DIAGNOSTICS
-            TraceItemAllocationRetry(++initialAllocationFailures, "initial-roll", properties);
+            TraceItemAllocationRetry(itemAllocationFailures, "initial-roll", properties);
 #endif
         }
 
