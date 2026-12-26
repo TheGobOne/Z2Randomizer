@@ -1,4 +1,4 @@
-Gob Stuff beta 2 is a test build of Zelda II Randomizer. It adds the Gauntlet Great Palace and a stronger enemy at every guarded item. It is built on the `testing` branch of initsu/Z2Randomizer (commit c762b181) and is not an official release.
+Gob Stuff beta 2 is a test build of Zelda II Randomizer. It adds the Gauntlet Great Palace and a stronger enemy at every guarded item. It is built on the `testing` branch of initsu/Z2Randomizer (commit 495c885e) and is not an official release.
 
 ## Install
 
@@ -10,8 +10,8 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 ## New since beta 1
 
 - New Gauntlet style for the Great Palace. Fight all the previous bosses before unlocking Thunderbird and Dark Link. This is a very challenging setting and it is highly recommended to have Shield and Life spells and not be under leveled.
-- The Blue Iron Knuckle has been retired. A strong enemy blocks the way.
-- Gob's Rooms.yaml comes with the program. To use it, set Room Pool to Custom on the Palaces tab, then pick it under Pool File.
+- New Normal Palace Style: Random (Euclidean, Per Palace). Each palace is one of Sequential, Random Walk, Vanilla-Weighted, Tower or Mirror.
+- The Blue Iron Knuckle item guardian has been retired. A strong enemy blocks the way.
 - Continued to curate Gob's Room custom room YAML.
 - Item Guardian and Boss Guardian work in every generated palace style, and Tower palaces can have a Boss Guardian.
 - Link Feet no longer works: turning around at the screen edge as Link now puts you back on the side of the encounter tile that you left through. Fairy Feet still works.
@@ -29,6 +29,7 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 - Fire Spell choice 50/50 Random/Dash: Pair With Random or Replace With Dash, with an equal chance of each.
 - A dragon head above the entrance of Palace 6, so you can tell it from Palace 3 at the door.
 - Room pool files in a RoomPools folder, with a Pool File drop-down and a Create custom rooms button on the Palaces tab.
+- Gob's Rooms.yaml comes with the program. To use it, set Room Pool to Custom on the Palaces tab, then pick it under Pool File.
 
 ## Please test
 
@@ -40,7 +41,6 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 ## Things to know
 
 - Flag strings from beta 1 load in beta 2, but the same seed and flags give a different game. Flag strings from other Z2R versions do not load.
-- With Item Guardian on, you need Reflect to get the item in palace 4.
 - The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
 - Gauntlet does not work with Mario Mode and Flute Warp on at the same time. The seed fails to generate.
 - With Item Rooms Per Palace on Random (Include Zero), some seeds never finish generating. Try another seed.
