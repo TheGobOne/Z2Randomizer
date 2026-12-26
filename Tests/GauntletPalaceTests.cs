@@ -251,6 +251,23 @@ public class GauntletPalaceTests
         StringAssert.Contains(error.Message, "Turn off Mario Mode");
     }
 
+    /// The patches stay out of Link's hurt sound at $F300. Mario Mode with the Gauntlet only fits in its space.
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task HurtSoundIsVanillaUnlessItsSpaceIsNeeded(bool mario)
+    {
+        var config = new RandomizerConfiguration
+        {
+            Seed = "1", RoomPoolOption = RoomPoolOption.V5_0, NormalPalaceStyle = PalaceStyle.RANDOM_WALK, GpStyle = PalaceStyle.GAUNTLET, MarioMode = mario,
+        };
+
+        var (_, rom) = await VanillaRomTestInputs.Generate(config);
+
+        Assert.AreEqual(!mario, VanillaRomTestInputs.ReadBaseRom().AsSpan(0x1F310, 193).SequenceEqual(rom.AsSpan(0x1F310, 193)));
+    }
+
     /// Uses a build with little free space in the fixed rom bank. Mario mode with a flute warp option does not fit.
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]

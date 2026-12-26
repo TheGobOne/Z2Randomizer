@@ -478,10 +478,17 @@ public class Hyrule
             diagnostics.Stage("link");
 #endif
             var rom = await ROMData.ApplyAsm(assembler);
+            bool OutOfSpace() => rom.messages.Any(m => m.message.StartsWith("Could not find space"));
+            if (!rom.success && OutOfSpace())
+            {
+                // Some Mario Mode seeds only fit with the space of Link's hurt sound, which then plays patch code.
+                assembler.Module().Free("PRG7", 0xF300, 0xF3C1);
+                rom = await ROMData.ApplyAsm(assembler);
+            }
             if (!rom.success)
             {
                 Diag.Block("seed", $"event=failed reason=link messages={string.Join(";", rom.messages)}");
-                if (props.MarioMode && rom.messages.Any(m => m.message.StartsWith("Could not find space")))
+                if (props.MarioMode && OutOfSpace())
                 {
                     throw new UserFacingException("Too Many Options for Mario Mode",
                         "Mario Mode leaves too little space in the game for all of these options.\n\n" +
