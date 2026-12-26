@@ -414,25 +414,21 @@ public class ROM
         // Copy the ganon laugh from bank F to bank 1F
         a.Segment("PRG1F");
         a.Org(0xf800);
-        a.Byt(GetBytes(0x1f3d0, 0x1c0));
-        a.Org(0xf9c0);
-        a.Byt(GetBytes(0x1f710, 0x115));
-        a.Org(0xfb00);
-        a.Byt(GetBytes(0x1f850, 0x115));
-        a.Org(0xfc40);
-        a.Byt(GetBytes(0x1f9d0, 0x1b1)); // Theres two samples here in vanilla back to back
+        a.Byt(GetBytes(0x1f3d0, 0x1c1));
+        a.Org(0xfa00);
+        a.Byt(GetBytes(0x1f710, 0x471)); // Four samples back to back, the last two overlap
         // Update the DPCM sample address to point to the new location
         a.Segment("PRG6");
         a.Org(0x917f);
         a.Byt((byte)((0xf800 - 0xc000) / 64));
         a.Org(0x9183);
-        a.Byt((byte)((0xf9c0 - 0xc000) / 64));
+        a.Byt((byte)((0xfa00 - 0xc000) / 64));
         a.Org(0x9185);
-        a.Byt((byte)((0xfb00 - 0xc000) / 64));
+        a.Byt((byte)((0xfb40 - 0xc000) / 64));
         a.Org(0x9187);
-        a.Byt((byte)((0xfc40 - 0xc000) / 64));
+        a.Byt((byte)((0xfcc0 - 0xc000) / 64));
         a.Org(0x9189);
-        a.Byt((byte)((0xfd40 - 0xc000) / 64));
+        a.Byt((byte)((0xfd80 - 0xc000) / 64));
     }
 
     internal static void AssignRealPalaceLocations(AsmModule a, int[] palaceOrder)

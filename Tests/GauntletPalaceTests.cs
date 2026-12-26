@@ -268,6 +268,35 @@ public class GauntletPalaceTests
         Assert.AreEqual(!mario, VanillaRomTestInputs.ReadBaseRom().AsSpan(0x1F310, 193).SequenceEqual(rom.AsSpan(0x1F310, 193)));
     }
 
+    /// The game over laugh is played from bank $1F, so its samples are copied there from the fixed bank.
+    /// Mario Mode with the Gauntlet links the patches twice.
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task GameOverLaughIsVanilla(bool mario)
+    {
+        const int sampleTable = 0x1918B, fixedBank = 0x1C010, bank1F = 0x3C010;
+        var vanilla = VanillaRomTestInputs.ReadBaseRom();
+
+        var config = new RandomizerConfiguration
+        {
+            Seed = "1", RoomPoolOption = RoomPoolOption.V5_0, NormalPalaceStyle = PalaceStyle.RANDOM_WALK, GpStyle = PalaceStyle.GAUNTLET, MarioMode = mario,
+        };
+
+        var (_, rom) = await VanillaRomTestInputs.Generate(config);
+
+        foreach (int sample in new[] { 2, 4, 5, 6, 7 })
+        {
+            int entry = sampleTable + sample * 2;
+            int length = vanilla[entry + 1] * 16 + 1;
+            var expected = vanilla.AsSpan(fixedBank + vanilla[entry] * 64, length);
+            Assert.IsTrue(expected.SequenceEqual(rom.AsSpan(bank1F + rom[entry] * 64, length)), $"sample {sample}");
+        }
+        // $CA49 (lda #2, sta $e9) starts the laugh one frame before the game maps bank $1F.
+        CollectionAssert.AreNotEqual(new byte[] { 0xA9, 0x02, 0x85, 0xE9 }, rom[0x1CA59..0x1CA5D]);
+    }
+
     /// Uses a build with little free space in the fixed rom bank. Mario mode with a flute warp option does not fit.
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]

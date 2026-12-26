@@ -786,6 +786,13 @@ UPDATE_REFS SwapToPRG0 @ $E017
 ; cheese it out using mmc5's ability to bank $e000.
 .segment "PRG7"
 
+; Do not start the laugh here (lda #2, sta $e9). Its samples are in bank $1f, and that is mapped one frame later.
+.org $CA49
+    nop
+    nop
+    nop
+    nop
+
 .org $CA72
     lda #$80
     sta SoftDisableNmi
@@ -816,6 +823,8 @@ GanonLaughingTeeHee:
     lda #0
     sta $0488 ; clear the default menu selection option
     sta $0726
+    lda #2
+    sta $e9 ; start the laugh
 	lda #(6*2) | PRG_BANK_ROM
 	sta PrgBank8Reg
     lda #(6*2+1) | PRG_BANK_ROM
