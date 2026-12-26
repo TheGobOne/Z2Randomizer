@@ -821,7 +821,7 @@ public sealed class WestHyrule : World
         ResetTownCollectable(mido.Town!.GetWizard()!, Collectable.FAIRY_SPELL, props.IncludeSpellsInShuffle);
         ResetTownCollectable(mido.Town!.GetTownMap(VanillaTownMap.MIDO_TRAINER)!, Collectable.DOWNSTAB, props.IncludeSwordTechsInShuffle);
 
-        ResetTownCollectable(bagu.Town!.GetTownMap(VanillaTownMap.BAGU_INDOORS)!, Collectable.BAGUS_NOTE, props.IncludeQuestItemsInShuffle);
+        ResetTownCollectable(bagu.Town!.GetTownMap(VanillaTownMap.BAGU_INDOORS)!, Collectable.BAGUS_NOTE, props.IncludeBagusNoteInShuffle);
 
         ResetOverworldCollectable(trophyCave, Collectable.TROPHY, props.ShuffleOverworldItems);
         ResetOverworldCollectable(medicineCave, Collectable.MEDICINE, props.ShuffleOverworldItems);
