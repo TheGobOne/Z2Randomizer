@@ -22,17 +22,6 @@
 - Fixed seeds that never finished with short Mirror palaces and more than one item room. Mirror
   palaces now have at least 10 rooms (12 with Item Guardian) and at most 3 item rooms.
 - Fixed the Random% preset, which always failed to generate.
-- Fixed option mixes that never finished generating, such as a Chaos Great Palace, or Swap Continents
-  without an item shuffle. Mixes that cannot work now stop with an error.
-- Fixed a crash with Bagu's Letter in the shuffle and the other quest items out of it.
-- Fixed seeds that could not be beaten, because the Palace 6 Magic Key rule stayed behind when palaces
-  swapped continents.
-- A custom room pool that cannot fill a palace now starts the seed over, up to five times, before it
-  reports an error.
-- Fixed Reconstructed palaces that got only one side of a two-part room.
-- Fixed Link's hurt sound and the laugh at game over, which played wrong data. Some Mario Mode seeds
-  keep the wrong hurt sound.
-- A settings file that cannot be read is now kept as a .bad file, and the program tells you.
 - Long tooltips now wrap.
 - When the options do not fit in the game together with Mario Mode, the error now names the options to turn off.
 - Link Feet no longer works: turning around at the screen edge as Link now puts you back on the side
