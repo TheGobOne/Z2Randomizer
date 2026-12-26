@@ -16,3 +16,6 @@ public class UserFacingException : Exception
         this.Heading = heading;
     }
 }
+
+/// <summary>The custom room pool could not fill the palaces that this seed rolled.</summary>
+public class CustomPoolException(string body) : UserFacingException("Custom Room Pool Issue", body);

@@ -108,6 +108,7 @@
         </Setter>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip">
+        <Setter Property="MaxWidth" Value="640" />
         <Setter Property="Background" Value="{DynamicResource Z2ToolTipBackgroundBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource Z2PaperBrush}" />
         <Setter Property="Padding" Value="8" />
@@ -121,7 +122,8 @@
             <ControlTemplate>
                 <Border Name="ToolTipSurface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
                     <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                      ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}" />
+                                      ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                                      TextWrapping="Wrap" />
                 </Border>
             </ControlTemplate>
         </Setter>

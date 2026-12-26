@@ -98,7 +98,7 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 | Rebonack, unhorsed | Swords 2x | `0x11DF9` `18` to `0C`, `0x11DD0` `3F` to `1F` | 54 to 100 swords |
 | Carock | Harder Carock, beams 3x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` (shots at timer `$E8`, `$E0` and `$D8`) and six `EA`; `BuffCarock.s` in the copy, with its 50/50 fast beam branch `F0 10` replaced by `EA EA` | Three beams per 49 frames instead of one, 8 frames apart, all at speed `$30`. Harder Carock: wave shots, random high or low, teleports to the side away from Link |
 | Barba | Rise, sink and fire 2x | 18 small edits, listed below | Cycle of 361 frames to about 183 |
-| Hub statue | Always the red jar | `$A536` in bank 5: `BD 1B 05` to `A9 00 EA` | Vanilla drops a jar or a Red Fokka by RNG bit 7. Bank 5 holds only the one Great Palace in this ROM |
+| Hub statue | Always the red jar | `$A53B` in bank 5: `A9 30 95` to `jmp $A541` | Vanilla drops a jar or a Red Fokka by RNG bit 7. The 50/50 jar option patches that check at `$A536`. Bank 5 holds only the one Great Palace in this ROM |
 
 All edits except the routines (`HeadSpit`, `HelmetSpit`, `CarockFire`) and the head release were applied together in one
 image. The flying-head, Carock and Barba cycle results were measured separately.
@@ -232,7 +232,8 @@ double-damage table only covers Horsehead and Helmethead's spit. Barba's firebal
 
 Mario mode with a flute warp option and the Gauntlet does not build: bank 7 runs out of space. The assembler could not
 place about 210 bytes even without Thunderbird's overhealth (seed 1, Visited Towns). The rest of 32 combinations of Mario mode,
-custom music, guardians, keys per palace and flute warp build.
+custom music, guardians, keys per palace and flute warp build. Restart at Palaces, Randomize Knockback and a random
+Encounter Rate also do not fit with Mario mode and the Gauntlet. The seed then fails with an error that names the options.
 
 ## Choices this note makes
 

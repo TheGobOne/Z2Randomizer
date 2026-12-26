@@ -15,11 +15,13 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 - Continued to curate Gob's Room custom room YAML.
 - Item Guardian and Boss Guardian work in every generated palace style, and Tower palaces can have a Boss Guardian.
 - Link Feet no longer works: turning around at the screen edge as Link now puts you back on the side of the encounter tile that you left through. Fairy Feet still works.
-- Mirror palaces have at least 10 rooms and at most 3 item rooms.
+- Mirror palaces have at least 10 rooms, or 12 with Item Guardian on, and at most 3 item rooms.
 
 ## Fixed since beta 1
 
 - Several kinds of seeds that never finished generating, such as short Mirror palaces with more than one item room.
+- The Random% preset, which always failed.
+- Long tooltips now wrap.
 - A Guardian jumping to Link when Link touched the red door from the right.
 - Wrong pictures for the trophy, medicine and child on the spoiler map.
 
@@ -40,10 +42,10 @@ The beta keeps its settings in a `Settings` folder beside the program, so it doe
 
 ## Things to know
 
-- Flag strings from beta 1 load in beta 2, but the same seed and flags give a different game. Flag strings from other Z2R versions do not load.
+- Flag strings from beta 1 load in beta 2, but the same seed and flags can give a different game. Flag strings from other Z2R versions may load with different options, so do not use them.
 - The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
-- Gauntlet does not work with Mario Mode and Flute Warp on at the same time. The seed fails to generate.
-- With Item Rooms Per Palace on Random (Include Zero), some seeds never finish generating. Try another seed.
+- Gauntlet and Mario Mode do not fit in the game together with Flute Warp, Restart at Palaces on Game Over, Randomize Knockback, or Encounter Rate on Random. Mario Mode, Flute Warp and both guardians do not fit with Randomize Knockback or Encounter Rate on Random. The seed fails, and the program tells you which options you can turn off.
+- With Item Rooms Per Palace on Random (Include Zero), some seeds take more than a minute to generate.
 
 ## Report a bug
 

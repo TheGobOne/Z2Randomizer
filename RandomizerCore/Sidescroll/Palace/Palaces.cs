@@ -58,12 +58,12 @@ public class Palaces
 
     internal static string PalaceName(int palaceNumber) => palaceNumber == 7 ? "Great Palace" : $"Palace {palaceNumber}";
 
-    internal static UserFacingException CustomPoolFailure(string message, RandomizerProperties props)
+    internal static CustomPoolException CustomPoolFailure(string message, RandomizerProperties props)
     {
         string suggestion = props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview
             ? "Try without No Duplicate Rooms."
             : "Add more compatible rooms to the custom room pool or try shorter palaces.";
-        return new UserFacingException("Custom Room Pool Issue", $"{message}\n\n{suggestion}");
+        return new CustomPoolException($"{message}\n\n{suggestion}");
     }
 
     public async Task<List<Palace>> CreatePalaces(Random r, RandomizerProperties props, PalaceRooms palaceRooms, RoomPoolSpec? roomPoolConfig, bool raftIsRequired, CancellationToken ct)
@@ -283,7 +283,8 @@ public class Palaces
         {
             PalaceStyle style when style.UsesVanillaRoomPool() => VANILLA_MIN_PALACE_LENGTHS[i],
             // No smaller Mirror layout fits two item rooms when the boss room is a dead end.
-            PalaceStyle.MIRROR => 10,
+            // Item guardian rooms all exit to the left, and with them the vanilla pool has no layout of 10 rooms.
+            PalaceStyle.MIRROR => conf.ItemGuardian ? 12 : 10,
             _ => 8,
         };
         int UpperLimit(int i, int limit = 63) => props.PalaceStyles[i].UsesVanillaRoomPool() ? VANILLA_LENGTHS[i] : limit;

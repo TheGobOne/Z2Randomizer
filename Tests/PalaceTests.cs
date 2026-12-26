@@ -81,29 +81,38 @@ public class PalaceTests
     }
 
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(2)]
-    [DataRow(3)]
-    public async Task ShortestMirrorPalaceFitsItsItemRooms(int itemRooms)
+    [DataRow(1, false)]
+    [DataRow(2, false)]
+    [DataRow(3, false)]
+    [DataRow(1, true)]
+    [DataRow(2, true)]
+    [DataRow(3, true)]
+    public async Task ShortestMirrorPalaceFitsItsItemRooms(int itemRooms, bool itemGuardian)
     {
         var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
         {
             NormalPalaceStyle = PalaceStyle.MIRROR,
             NormalPalaceLength = PalaceLengthOption.SHORT,
             BossRoomsExitType = BossRoomsExitType.OVERWORLD,
-            RoomPoolOption = RoomPoolOption.V5_0,
+            RoomPoolOption = itemGuardian ? RoomPoolOption.VANILLA : RoomPoolOption.V5_0, // the vanilla pool has the fewest rooms
+            ItemGuardian = itemGuardian,
         };
         var r = new Random(1);
         var props = config.Export(r);
         using var rewrites = props.AllowRewrites();
         props.PalaceLengths = Palaces.RollPalaceLengths(config, props, new MockRandomMinRoll());
         props.PalaceItemRoomCounts = [itemRooms, itemRooms, itemRooms, itemRooms, itemRooms, itemRooms, 0];
-        var pool = new RoomPool(TestRoomFiles.LoadBundledWithBaseRom(), 1, props, RoomPoolConfigs.Get(RoomPoolOption.V5_0));
+        var pool = new RoomPool(TestRoomFiles.LoadBundledWithBaseRom(), 1, props, RoomPoolConfigs.Get(config.RoomPoolOption));
 
         for (int attempt = 0; attempt < 1000; attempt++)
         {
             var palace = await new MirrorPalaceGenerator().GeneratePalace(props, pool, r, props.PalaceLengths[0], 1, attempt);
-            if (palace.IsValid) { return; }
+            if (palace.IsValid)
+            {
+                // Under 16 rooms, only a palace with one item room has a guardian.
+                Assert.AreEqual(itemGuardian && itemRooms == 1, palace.ItemRooms.All(GuardianDoors.IsGuardianRoom));
+                return;
+            }
         }
         Assert.Fail($"No valid palace with {props.PalaceLengths[0]} rooms");
     }

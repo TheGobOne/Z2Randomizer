@@ -2608,12 +2608,11 @@ FaceExitSide:
 
             """ + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Gauntlet.s") + $"""
 
-            ; The hub's statue (enemy 5) always drops the red jar. Vanilla drops a Red Fokka when RNG bit 7 is set.
-            ; The lda was at $A536 (BD 1B 05). The bpl after it is always taken now, so the jar branch runs.
+            ; The hub's statue (enemy 5) always drops the red jar. This skips the code that turns the jar into a Red Fokka.
+            ; The check before it, at $A536, belongs to Global5050Jar.
             .segment "PRG5"
-            .org $A536
-                lda #$00
-                nop
+            .org $A53B
+                jmp $A541
 
             .segment "PRG7"
             .reloc

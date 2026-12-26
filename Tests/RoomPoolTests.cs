@@ -270,6 +270,44 @@ public class RoomPoolTests
 
         internal Room? PickLeftDeadEnd(RoomPool pool, RandomizerProperties props, Random random) =>
             PickNonStubRoom(props, new Palace(1, false), pool, pool, random, [], Coord.Origin, RoomExitType.DEADEND_EXIT_LEFT, false);
+
+        internal static bool AllowsDuplicatePrevention(RandomizerProperties props, int palaceNumber) => AllowDuplicatePrevention(props, palaceNumber);
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, true)]
+    public void RoomPoolCheckboxesDecideDuplicatePrevention(bool allowV4, bool expected)
+    {
+        var props = CreateMockProps();
+        using (props.AllowRewrites())
+        {
+            props.RoomPoolOption = RoomPoolOption.USE_CHECKBOXES;
+            props.AllowVanillaRooms = true;
+            props.AllowV4Rooms = allowV4;
+            props.AllowV5_0Rooms = false;
+            props.PalaceLengths = [30, 30, 30, 30, 30, 30, 50];
+        }
+
+        Assert.AreEqual(expected, RoomPriorityTestGenerator.AllowsDuplicatePrevention(props, 1));
+        Assert.AreEqual(expected, RoomPriorityTestGenerator.AllowsDuplicatePrevention(props, 7));
+    }
+
+    // Palace 2 of the first try has no layout with this pool in this seed.
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    public async Task ACustomPoolThatCannotFillAPalaceStartsTheSeedOver()
+    {
+        var config = new RandomizerConfiguration
+        {
+            Seed = "8", NormalPalaceStyle = PalaceStyle.RECONSTRUCTED, GpStyle = PalaceStyle.RECONSTRUCTED, RoomPoolOption = RoomPoolOption.CUSTOM,
+        };
+        var spec = RoomPoolSpecDeserializer.FromString(Util.ReadAllTextFromFile(Path.Combine(CustomRoomLoader.SpecFolder, "Gob's Rooms.yaml")));
+        var hyrule = new Hyrule((options, debug) => new Desktop.Common.DesktopJsEngine(options, debug), TestRoomFiles.LoadBundledWithBaseRom(), spec);
+
+        var result = await hyrule.Randomize(VanillaRomTestInputs.ReadBaseRom(), config, _ => Task.CompletedTask, CancellationToken.None);
+
+        Assert.IsTrue(result.success, result.messages);
     }
 
     #region Test Spec Presets
@@ -768,7 +806,7 @@ public class RoomPoolTests
         var pool = new RoomPool(palaceRooms, 7, props, spec);
         var generator = new ReconstructedLoopyPalaceGenerator(CancellationToken.None);
 
-        var error = await Assert.ThrowsExactlyAsync<UserFacingException>(() =>
+        var error = await Assert.ThrowsExactlyAsync<CustomPoolException>(() =>
             generator.GeneratePalace(props, pool, new Random(1), roomCount: 4, palaceNumber: 7, attempt: 0));
 
         StringAssert.Contains(error.Message, $"Great Palace needs at least 4 rooms, and the pool can supply at most {availableRooms}.");

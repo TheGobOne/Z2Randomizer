@@ -216,13 +216,15 @@ public class GauntletPalaceTests
             SwapToSavedPRG = $C000
             CheckToOverwriteChrBank = $C000
             """, "GauntletImports.s");
+        rom.Global5050Jar(engine);
         rom.AddGauntlet(engine, palaces[6], mario);
         var result = await rom.ApplyAsm(engine);
         Assert.IsTrue(result.success, string.Join("\n", result.messages));
         int hook = 0x1C010 + 0xE6F3 - 0xC000;
         Assert.AreEqual(mario ? vanilla[hook] : 0x20, result.romdata[hook]); // 0x20 is jsr
-        // The hub statue always drops the red jar: lda #0 replaces lda RNG, so the bpl after it is always taken.
-        CollectionAssert.AreEqual(new byte[] { 0xA9, 0x00, 0xEA }, result.romdata[0x16546..0x16549]);
+        // The hub statue always drops the red jar: jmp $A541 skips the Red Fokka. Global5050Jar's jsr and beq before it stay whole.
+        Assert.AreEqual(0x20, result.romdata[0x16546]);
+        CollectionAssert.AreEqual(new byte[] { 0xF0, 0x06, 0x4C, 0x41, 0xA5 }, result.romdata[0x16549..0x1654E]);
     }
 
     [TestMethod]
@@ -233,6 +235,20 @@ public class GauntletPalaceTests
         var gauntletRooms = rooms.RoomsInInputOrder.Where(room => room.Name.StartsWith("Gauntlet ")).ToList();
         Assert.AreEqual(9, gauntletRooms.Count);
         Assert.IsTrue(gauntletRooms.All(room => room.Group == RoomGroup.NONE), "room pools pick rooms by group");
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    public async Task OptionsThatDoNotFitWithMarioModeAreNamed()
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            Seed = "1", NormalPalaceStyle = PalaceStyle.RANDOM_WALK, GpStyle = PalaceStyle.GAUNTLET, MarioMode = true, FluteWarpMode = FluteWarpMode.VISITED_TOWNS,
+        };
+
+        var error = await Assert.ThrowsExactlyAsync<UserFacingException>(() => VanillaRomTestInputs.Generate(config));
+
+        StringAssert.Contains(error.Message, "Turn off Mario Mode");
     }
 
     /// Uses a build with little free space in the fixed rom bank. Mario mode with a flute warp option does not fit.

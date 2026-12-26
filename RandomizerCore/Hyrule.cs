@@ -65,6 +65,8 @@ public class Hyrule
     // Most seeds that work need at most three palace sets and one overworld round (up to 1000 item shuffles).
     private const int PALACE_SET_ATTEMPT_LIMIT = 10;
     private const int OVERWORLD_ROUND_LIMIT = 2;
+    // A custom room pool that cannot fill one set of palaces can usually fill the next one.
+    private const int CUSTOM_POOL_RESTART_LIMIT = 5;
 
     private static readonly Logger logger = LogManager.GetCurrentClassLogger();
 
@@ -276,7 +278,14 @@ public class Hyrule
                 freeBanks = new(ROM.FreeRomBanks);
                 if (props.PalaceStyles[6] == PalaceStyle.GAUNTLET) { freeBanks.ExceptWith(ROM.GauntletRomBanks); }
                 var palaceGenerator = new Palaces();
-                palaces = await palaceGenerator.CreatePalaces(r, props, palaceRooms, roomPool, raftIsRequired, ct);
+                try
+                {
+                    palaces = await palaceGenerator.CreatePalaces(r, props, palaceRooms, roomPool, raftIsRequired, ct);
+                }
+                catch (CustomPoolException) when (restarts < CUSTOM_POOL_RESTART_LIMIT)
+                {
+                    return null;
+                }
 
                 if (palaces.Count == 0)
                 {
@@ -472,6 +481,13 @@ public class Hyrule
             if (!rom.success)
             {
                 Diag.Block("seed", $"event=failed reason=link messages={string.Join(";", rom.messages)}");
+                if (props.MarioMode && rom.messages.Any(m => m.message.StartsWith("Could not find space")))
+                {
+                    throw new UserFacingException("Too Many Options for Mario Mode",
+                        "Mario Mode leaves too little space in the game for all of these options.\n\n" +
+                        "Turn off Mario Mode, or one or more of these: Gauntlet, Item Guardian, Boss Guardian, Flute Warp, " +
+                        "Randomize Knockback, Restart at Palaces on Game Over, or a random Encounter Rate.");
+                }
                 return new RandomizerResult(false, null, null, string.Join(Environment.NewLine, rom.messages.Select(x => x.ToString())));
             }
             UpdateProgress(progress, ProgressEnum.FINISHING_UP);

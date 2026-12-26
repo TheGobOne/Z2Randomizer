@@ -41,7 +41,8 @@ public abstract class PalaceGenerator
 
     protected static bool AllowDuplicatePrevention(RandomizerProperties props, int palaceNumber)
     {
-        if (RoomPoolConfigs.PotentialRoomPools(props.RoomPoolOption) >= 2)
+        // The checks below handle the room pool checkboxes.
+        if (props.RoomPoolOption != RoomPoolOption.USE_CHECKBOXES && RoomPoolConfigs.PotentialRoomPools(props.RoomPoolOption) >= 2)
         {
             return true;
         }
