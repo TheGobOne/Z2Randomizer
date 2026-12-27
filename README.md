@@ -143,7 +143,7 @@ In the game:
 
 Custom music:
 
-- Custom music for a palace clear and the ending was cut off. jroweboy built the fix from TheGobOne's pull requests [467](https://github.com/Ellendar/Z2Randomizer/pull/467) and [469](https://github.com/Ellendar/Z2Randomizer/pull/469). [jroweboy, TheGobOne]
+- Custom music for a palace clear was cut off, and the final palace clear and the ending had no custom music. jroweboy built the fix from TheGobOne's pull requests [467](https://github.com/Ellendar/Z2Randomizer/pull/467) and [469](https://github.com/Ellendar/Z2Randomizer/pull/469). [jroweboy, TheGobOne]
 - The music went wrong when a boss or Dark Link has the same track as an encounter. [TheRealQuantam]
 
 In the program:

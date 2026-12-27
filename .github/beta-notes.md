@@ -13,7 +13,7 @@ To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the ne
 - When the Great Palace runs out of rooms for No Duplicate Rooms (By Layout), the program builds the remaining rooms with No Duplicate Rooms (By Layout and Enemy Set). It tells you when it did this and how to avoid it. In beta 2 these seeds failed.
 - Mirror palaces with Item Guardian always exit to the overworld after the boss.
 - With Instant Kill, no boss or enemy has more health than one hit takes. Rebonack and Thunderbird still need two hits.
-- Options that do nothing with your other settings are now turned off in the app: Great Palace length and Minimum Path to Dark Link with the Gauntlet, Random Styles Allow Vanilla with Random (Euclidean, Per Palace), and both dash options in Mario Mode.
+- Options that do nothing with your other settings are now greyed out in the app: Great Palace length and Minimum Path to Dark Link with the Gauntlet, Random Styles Allow Vanilla with Random (Euclidean, Per Palace), and both dash options in Mario Mode.
 - Generate resets options that your other settings turn off, so the settings on the screen can change when you press it.
 - Maps are built faster. A slow seed went from 58 to 17 seconds.
 
