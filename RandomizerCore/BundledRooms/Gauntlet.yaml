@@ -1,79 +1,79 @@
 # Rooms for the Gauntlet Great Palace style. GauntletPalaceGenerator finds them by name.
 # They have no group, so no other palace style can pick them.
 
-- name: Gauntlet Connector
+# One screen with a level floor and an exit on every side. The generator uses it three times. The elevator car starts at
+# the floor, so Link can walk across the shaft. The dragon head drops a red jar, and there is a fairy on the right.
+- name: Gauntlet Hub
   author: TheGobOne
-  # Link rides the elevator down from the entrance and walks right.
   enabled: true
   target_palace_number: 7
-  sideview: "12600F08D20E0506B090F0500106B090D800"
-  enemies: "01"
-  connections: "0011"
+  sideview: "1A0001086201310013933093509370F2F1500006010671F23300"
+  enemies: "0542055C00"
+  connections: "1111"
 
-# The boss rooms copy the vanilla "Passthrough Rebo Room" with Great Palace tiles. The rooms above a hub have an
-# elevator down (0100), the rooms below a hub have an elevator up (0010). Those four are dead ends.
+# Each boss is on page 1 (the second screen), which becomes the arena when the screen locks. It has a flat floor and no
+# solid tiles in the air. Rebonack's and Barba's rooms are the ends of the left and right wing. The other four are above
+# (0100) or below (0010) a hub. All six are dead ends.
 - name: Gauntlet Horsehead
   author: TheGobOne
-  duplicate_group: Gauntlet Horsehead
   enabled: true
   target_palace_number: 7
-  sideview: "2C600E08D00FD7FEF0500006009020904090609001060090209040906090D10EE100D00860016F02D10ED20F"
+  sideview: "26403F38D20EF550B006B106D4802107140A30F763F4210C4207130E61F4130A30F72307D30F"
   enemies: "036C60"
   connections: "0100"
   boss: HORSEHEAD
 - name: Gauntlet Helmethead
   author: TheGobOne
-  duplicate_group: Gauntlet Helmethead
   enabled: true
   target_palace_number: 7
-  sideview: "1A600F08D20E0506B090F0500106B090D80860016F02D10ED20F"
+  sideview: "2A403F20D20DF5500006B0900106B090D600104F22AF21F8520022F8920A910A22F85200124320F8D40F"
   enemies: "037C61"
   connections: "0010"
   boss: HELMETHEAD
+# Link comes in from the right. Rebonack rides in from the left (see ROM.BuildGauntletBossBank).
 - name: Gauntlet Rebonack
   author: TheGobOne
   enabled: true
   target_palace_number: 7
-  sideview: "0E600E08E100D00860016F02D10E"
+  sideview: "1C403F18DA0010AF17F9920A12F94200410012AB10F9920A12F9D80E"
   enemies: "037A60"
-  connections: "1001"
+  connections: "0001"
   boss: REBONACK
 - name: Gauntlet Carock
   author: TheGobOne
-  duplicate_group: Gauntlet Horsehead
   enabled: true
   target_palace_number: 7
-  sideview: "2C600E08D00FD7FEF0500006009020904090609001060090209040906090D10EE100D00860016F02D10ED20F"
+  sideview: "24400F30D20EF550B006B106D60010AF12F9420012F94200430012F9420011A311F9D30F"
   enemies: "036B62"
   connections: "0100"
   boss: CAROCK
 - name: Gauntlet Gooma
   author: TheGobOne
-  duplicate_group: Gauntlet Helmethead
   enabled: true
   target_palace_number: 7
-  sideview: "1A600F08D20E0506B090F0500106B090D80860016F02D10ED20F"
+  sideview: "2A400F10D20DF5500006B0900106B090D60012AF11F95101420012F94100410011F94200520211F9D40F"
   enemies: "036C61"
   connections: "0010"
   boss: GOOMA
-# Barba's room is the vanilla one up to its locked door, with Great Palace curtains. He rises out of the three lava pits.
+# Barba rises out of the three lava pits, so they have to stay where they are in his vanilla room.
 - name: Gauntlet Barba
   author: TheGobOne
   enabled: true
   target_palace_number: 7
-  sideview: "1A600E08DD0CA220D10820AFF012A322F311A222F312A321D20E"
+  sideview: "2E400E00DE011024202330224021F3115201110A30F6F21110222120120A30F65102F111122221213120D10BD20F"
   enemies: "037B61"
-  connections: "1001"
+  connections: "1000"
   boss: BARBA
-# The locked door opens when all bosses before it are dead. No key opens it. The generator uses this room twice.
+
+# The locked door opens when all six bosses are dead. No key opens it.
 - name: Gauntlet Gate
   author: TheGobOne
   tags: ["GuardianDoor", "GauntletGate"]
   enabled: true
   target_palace_number: 7
-  sideview: "10200E08D208E100D40E8205D308D50E"
+  sideview: "18200F08D208F5500006B0900106B090DC0E8205D308D50E"
   enemies: "01"
-  connections: "1001"
+  connections: "0011"
 # Dark Link's vanilla room, open on both sides. The fight is here. The palace still ends in the vanilla
 # room, which plays only the Triforce scene (see Asm/Gauntlet.s).
 - name: Gauntlet Dark Link

@@ -17,7 +17,7 @@ public class GauntletPalaceTests
     [TestCategory("RequiresVanillaRom")]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task EachHubLeadsToThreeBossesAndAGate(bool removeTbird)
+    public async Task EachWingHasThreeBossesAndTheGateIsBelowTheCenter(bool removeTbird)
     {
         var rooms = new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(VanillaRomTestInputs.ReadBaseRom()));
         var props = new RandomizerProperties { RemoveTbird = removeTbird, ShufflePalaceItems = false, DropsMayBypassBosses = false, RequireTbird = false };
@@ -31,21 +31,30 @@ public class GauntletPalaceTests
             Assert.IsTrue(room.Down == null || room.Down.Up == room);
         }
 
-        var last = palace.Entrance!.Down!;
-        foreach (var (above, below, right) in new[] { (Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK), (Boss.CAROCK, Boss.GOOMA, Boss.BARBA) })
+        var center = palace.Entrance!.Down!;
+        foreach (var hub in new[] { center.Left!, center, center.Right! })
         {
-            var hub = last.Right!;
-            CollectionAssert.AreEqual(
+            CollectionAssert.AreEquivalent(
                 new[] { EnemiesGreatPalace.FAIRY, EnemiesGreatPalace.STRIKE_FOR_RED_JAR_OR_FOKKA },
                 new EnemiesEditable<EnemiesGreatPalace>(hub.Enemies!).Enemies.Select(enemy => enemy.Id).ToArray());
-            Assert.AreEqual(0x5C, hub.SideView[Array.IndexOf(hub.SideView, (byte)0xF1) + 1]); // the elevator starts at the upper floor
-            CollectionAssert.AreEqual(new[] { above, below, right }, new[] { hub.Up!.Boss, hub.Down!.Boss, hub.Right!.Boss });
-            last = hub.Right.Right!;
-            Assert.IsTrue(last.HasTag(GuardianDoors.GateTag));
+            var sideView = new SideviewEditable<GreatPalaceObject>(hub.SideView);
+            Assert.AreEqual(1, sideView.PageCount);
+            var solid = sideView.CreateSolidGrid();
+            int shaft = sideView.Find(command => command.IsElevator())!.AbsX;
+            for (int x = 0; x < 16; x++)
+            {
+                if (x == shaft || x == shaft + 1) { continue; }
+                Assert.IsTrue(solid[x, 10] && !solid[x, 9] && !solid[x, 8] && !solid[x, 7], $"the floor is level at {x}");
+            }
         }
+        CollectionAssert.AreEqual(
+            new[] { Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK, Boss.CAROCK, Boss.GOOMA, Boss.BARBA },
+            new[] { center.Left!.Up!, center.Left.Down!, center.Left.Left!, center.Right!.Up!, center.Right.Down!, center.Right.Right! }.Select(room => room.Boss).ToArray());
+        var gate = center.Down!;
+        Assert.IsTrue(gate.HasTag(GuardianDoors.GateTag));
 
         List<Boss> end = [];
-        for (var room = last.Right; room != null; room = room.Right) { end.Add(room.Boss); }
+        for (var room = gate.Right; room != null; room = room.Right) { end.Add(room.Boss); }
         // With Thunderbird, Dark Link fights before Thunderbird and the last room only plays the ending.
         CollectionAssert.AreEqual(removeTbird ? new[] { Boss.DARK_LINK } : new[] { Boss.DARK_LINK, Boss.THUNDERBIRD, Boss.DARK_LINK }, end);
         Assert.IsNull(palace.BossRoom!.Right);
@@ -58,11 +67,8 @@ public class GauntletPalaceTests
             room.GeneratedEnemies = new GeneratedEnemyData(room.Enemies!);
         }
         var gateRow = GuardianDoors.PlacedGuardians(palace.AllRooms).Select(row => row.Id).ToArray();
-        CollectionAssert.AreEqual(new byte[] { GuardianDoors.GateRowId + 3, GuardianDoors.GateRowId + 6 }, gateRow);
-        // A gate opens when the first 3 or 6 of these rooms are cleared.
-        CollectionAssert.AreEqual(
-            new[] { Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK, Boss.CAROCK, Boss.GOOMA, Boss.BARBA },
-            palace.AllRooms.Where(GauntletPalaceGenerator.IsGauntletBossRoom).Select(room => room.Boss).ToArray());
+        CollectionAssert.AreEqual(new byte[] { GuardianDoors.GateRowId + 6 }, gateRow);
+        Assert.AreEqual(6, palace.AllRooms.Count(GauntletPalaceGenerator.IsGauntletBossRoom));
     }
 
     [TestMethod]
@@ -80,7 +86,12 @@ public class GauntletPalaceTests
 
         CollectionAssert.AreEqual(vanilla[0x10010..0x14010], rom.GetBytes(0x10010, 0x4000));
         Assert.AreEqual(0x07, rom.GetByte(0x23C36)); // Horsehead's swing, 0x0F in bank 4
-        Assert.AreEqual(0xEA, rom.GetByte(0x2322E)); // no boss music request, 0x85 in bank 4
+        Assert.AreEqual(0xEA, rom.GetByte(0x23EA5)); // no boss music request, 0xA9 in bank 4
+        // When the screen locks, Rebonack (enemy $20) moves to $00E0, left of the arena, and rides right. No other boss moves.
+        Assert.AreEqual(0x20, rom.GetByte(0x2322C));
+        CollectionAssert.AreEqual(
+            new byte[] { 0xB5, 0xA1, 0xC9, 0x20, 0xD0, 0x0F, 0xA9, 0x01, 0x95, 0x60, 0x4A, 0x95, 0x3C, 0xA9, 0xE0, 0x95, 0x4E, 0xA9, 0x10, 0x95, 0x71, 0x60 },
+            rom.GetBytes(rom.GetShort(0x2322E, 0x2322D) - 0x8000 + 0x20010, 22));
         Assert.AreEqual(0x2A, rom.GetByte(0x24001)); // the gauntlet's Helmethead room
     }
 
@@ -154,8 +165,8 @@ public class GauntletPalaceTests
         var rom = new ROM(vanilla, true);
         rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, await HarderCarockFor(rom));
 
-        // The calls and the length of each routine: flying heads' spit, Helmethead's spit, Carock's beams.
-        foreach (var (call, length) in new[] { (0x23D79, 5), (0x23AED, 10), (0x22EAB, 18) })
+        // The calls and the length of each routine: Rebonack's start, flying heads' spit, Helmethead's spit, Carock's beams.
+        foreach (var (call, length) in new[] { (0x2322C, 22), (0x23D79, 5), (0x23AED, 10), (0x22EAB, 18) })
         {
             Assert.AreEqual(0x20, rom.GetByte(call));
             int target = rom.GetShort(call + 2, call + 1);
@@ -211,10 +222,11 @@ public class GauntletPalaceTests
         var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), null!, null) { ROMData = rom };
         var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, [true])!;
         engine.Module().Code("""
-            .export SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank
+            .export SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank, RestoreBgChrBank
             SwapPRG = $C000
             SwapToSavedPRG = $C000
             CheckToOverwriteChrBank = $C000
+            RestoreBgChrBank = $C000
             """, "GauntletImports.s");
         rom.Global5050Jar(engine);
         rom.AddGauntlet(engine, palaces[6], mario);

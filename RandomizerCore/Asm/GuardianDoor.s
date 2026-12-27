@@ -7,8 +7,8 @@
 ; GuardianRoomKeys: (world - 3) << 6 | map
 ; GuardianRoomIds: $ff for every other room, then the guardian's enemy id, or BOSS_ID when the
 ; room's boss is the guardian.
-; An id of GATE_ID + n is a blue gate in the gauntlet: it opens when the first n rooms of GauntletMaps are
-; cleared. GAUNTLET_GATES is defined when the rom has one.
+; An id of GATE_ID + n is the blue gate in the gauntlet: it opens when the n rooms of GauntletMaps are cleared.
+; GAUNTLET_GATES is defined when the rom has it.
 ; Link never enters from behind the door, so only the guardian's side is handled.
 ; Banks 0 and 7 are nearly full in Mario mode, so everything that can live in the palace banks does.
 

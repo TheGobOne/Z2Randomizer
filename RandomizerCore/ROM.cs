@@ -2301,9 +2301,10 @@ Test_Link_Hitbox_Continued:
 """);
     }
 
-    public void FixSideviewTransitions(Assembler asm)
+    public void FixSideviewTransitions(Assembler asm, bool onePageRooms = false)
     {
         var a = asm.Module();
+        if (onePageRooms) { a.Assign("ONE_PAGE_ROOMS", 1); }
         a.Code(/* lang=s */"""
 ; Make it possible to have 3-page wide rooms by making it so that you enter
 ; from the left only when the page is 0. The original code simply used the
@@ -2325,7 +2326,11 @@ GameMode10_EnterNewSideview := $cfb2
 ; Room-to-room entry.
 .org $cfc2
     and #$03             ; ensure we have A=EntryPage even for drops/elevators (not important, but need to fill the bytes anyway)
+.ifdef ONE_PAGE_ROOMS
+    jsr DetermineRoomFacing
+.else
     jsr DetermineFacing
+.endif
 
 SideviewHorizontalExitTouched := $e16f
 ; Vanilla's AND #$06 at $e16f detects a horizontal exit when either inner
@@ -2335,11 +2340,25 @@ SideviewHorizontalExitTouched := $e16f
 FREE_UNTIL $e177
 
 .reloc
+.ifdef ONE_PAGE_ROOMS
+; A one-page room (the Gauntlet's hub) has page 0 on both sides, so the exit decides. Y = the old room's map * 4 + the
+; exit slot, and slot 0 is the left exit: Link comes in from the right.
+DetermineRoomFacing:
+    bne FacingOne
+    ldx WorldNumber
+    cpx #$05
+    bne FacingZero
+    tya
+    and #$03
+    beq FacingOne
+    lda #$00
+.endif
 ; A=EntryPage; store facing 0 if EntryPage == 0, else 1.
 DetermineFacing:
-    beq @FacingZero
+    beq FacingZero
+FacingOne:
     lda #$01
-@FacingZero:
+FacingZero:
     sta EntryFacing
     rts
 
@@ -2676,7 +2695,7 @@ FaceExitSide:
 
         // Don't request boss music. Song $08 is the credits theme in the Great Palace, so the palace theme
         // keeps playing, as it does for Thunderbird.
-        Edit(0x1322C, [0xA9, 0x08, 0x85, 0xEB], [0xEA, 0xEA, 0xEA, 0xEA]);
+        // The first of these two spots, where the screen locks for the bosses of palaces 3, 4 and 6, gets Rebonack's start below.
         Edit(0x13EA5, [0xA9, 0x08, 0x85, 0xEB], [0xEA, 0xEA, 0xEA, 0xEA]);
 
         // Horsehead. With only the speed doubled he steps twice as far, ends up out of reach and swings
@@ -2730,6 +2749,12 @@ FaceExitSide:
             }
             throw new ImpossibleException("The Gauntlet found no unused bytes in the boss bank.");
         }
+
+        // Rebonack waits at $0220, off the right edge of the arena, and rides in when the screen locks. In the Gauntlet
+        // Link comes in from the right, so move him to $00E0, off the left edge, and make him face and move right.
+        // lda $A1,x / cmp #$20 / bne done / lda #1 / sta $60,x / lsr a / sta $3C,x / lda #$E0 / sta $4E,x / lda #$10 / sta $71,x / done: rts
+        Edit(0x1322C, [0xA9, 0x08, 0x85, 0xEB],
+            [.. PlaceBytes([0xB5, 0xA1, 0xC9, 0x20, 0xD0, 0x0F, 0xA9, 0x01, 0x95, 0x60, 0x4A, 0x95, 0x3C, 0xA9, 0xE0, 0x95, 0x4E, 0xA9, 0x10, 0x95, 0x71, 0x60]), 0xEA]);
 
         // The flying heads spit every 64 frames, not every 128.
         Edit(0x13D79, [0xBD, 0x01, 0x04], PlaceBytes([0xBD, 0x01, 0x04, 0x0A, 0x60])); // lda $0401,x / asl a / rts

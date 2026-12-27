@@ -3899,7 +3899,7 @@ FlagHudUpdate:
         rom.ChangeLavaKillPosition(engine);
         rom.FixItemPickup(engine, props.FastItemPickup);
         rom.CollisionFixes(engine);
-        rom.FixSideviewTransitions(engine);
+        rom.FixSideviewTransitions(engine, onePageRooms: props.PalaceStyles[6] == PalaceStyle.GAUNTLET);
         rom.PreventLinkFeet(engine);
         if (!randomizeMusic) // custom music already optimizes the overworld similarly
         {

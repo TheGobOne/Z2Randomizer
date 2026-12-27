@@ -12,7 +12,7 @@
 ; GauntletEnemyTables: high byte of the room's enemy tables (starts at row 0)
 
 .include "z2r.inc"
-.import SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank
+.import SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank, RestoreBgChrBank
 .export LoadGauntletSpriteBanks
 .export IsGauntletRoom, IsNotThunderbird
 .export GauntletMaps
@@ -104,29 +104,26 @@ LoadRoomEnemyTables:
     bne @Done
     jsr SwapToEnemyPRG
     jsr FindGauntletRow
-    lda GauntletEnemyTables,y
-    sta zp_01
-    lda #>ENEMY_TABLES
+    ; The first pass copies the part of a page at the start, the other two copy whole pages.
+    ldx GauntletEnemyTables,y
+    dex
+    stx zp_01
+    lda #>ENEMY_TABLES - 1
     sta zp_03
-    ldy #0
-    sty zp_00
-    sty zp_02
-    ldx #>ENEMY_TABLES_SIZE
-@Page:
+    lda #<ENEMY_TABLES_SIZE
+    sta zp_00
+    sta zp_02
+    ldy #<-ENEMY_TABLES_SIZE
+    ldx #>ENEMY_TABLES_SIZE + 1
+@Copy:
     lda (zp_00),y
     sta (zp_02),y
     iny
-    bne @Page
+    bne @Copy
     inc zp_01
     inc zp_03
     dex
-    bne @Page
-@Rest:
-    lda (zp_00),y
-    sta (zp_02),y
-    iny
-    cpy #<ENEMY_TABLES_SIZE
-    bne @Rest
+    bne @Copy
     jsr SwapToSavedPRG
 @Done:
     lda $075a           ; the instruction replaced by the hook
@@ -147,12 +144,7 @@ LoadGauntletSpriteBanks:
     dex
     dey
     bpl @Next
-    ; An MMC5 quirk: a background bank has to be written after the sprite banks.
-    lda CurrentCHRBank
-    asl
-    asl
-    adc #4              ; carry is clear
-    sta BgChrBank0Reg
+    jsr RestoreBgChrBank
 @Normal:
     jmp CheckToOverwriteChrBank
 
