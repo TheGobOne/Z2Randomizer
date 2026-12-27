@@ -411,6 +411,39 @@ ResetRedPalettePayload:
     .byte $3f, $18, $04, $0f, $06, $16, $30, $ff
 
 
+; Barba aims at a close Link
+; ==========================
+; The fireball routine at $9BE5 (shared with the flying heads) sets the fireball's speed from the distance to Link:
+; (distance - $14) / 16. For a Link closer than $14 pixels that wraps to 14 or 15, which is out of range, so the
+; shot is dropped. Standing at the edge of the pit next to Barba stopped his fireballs.
+; Barba now uses the nearest speed for a close Link. The flying heads (type $22) keep the vanilla check.
+.segment "PRG4"
+
+.org $9c06
+    jsr BarbaAimIndex           ; was sbc #$14 and four lsr. The cmp #$08 and bcs after it drop the shot
+    nop
+    nop
+    nop
+.assert * = $9c0c
+
+.reloc
+BarbaAimIndex:
+    sbc #$14                    ; A = distance to Link, carry is set
+    bcs @Shift
+    pha
+    lda EnemyType,x
+    cmp #BARBA + 1              ; carry is clear only for Barba, the flying heads are $22
+    pla                         ; pla keeps the carry
+    bcs @Shift
+    lda #$00
+@Shift:
+    lsr
+    lsr
+    lsr
+    lsr
+    rts
+
+
 ; Multiple Bosses Per Palace (author initsu)
 ; ==========================================
 ; Barba, Carock, and Thunderbird stay dead after a double K.O. Vanilla
