@@ -54,6 +54,35 @@ public class HintsTests
         }
     }
 
+    /// When the texts are too long, they are made again. A wizard's text must not come from the first try.
+    [TestMethod]
+    public async Task TownTextsDoNotDependOnEarlierTries()
+    {
+        var (hyrule, _) = await VanillaRomTestInputs.Generate(new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            Seed = "1",
+            MarioMode = true,
+            ShuffleSpellLocations = true,
+            UseCommunityText = false,
+            IncludeSpellsInShuffle = false,
+            IncludeSwordTechsInShuffle = false,
+            IncludeQuestItemsInShuffle = false,
+            HelpfulHints = HelpfulHintOption.NONE,
+            EnableSpellItemHints = true,
+            EnableTownNameHints = true,
+        });
+        var vanilla = new ROM(VanillaRomTestInputs.ReadBaseRom(), true).GetGameText();
+
+        // Without community text, no town text is random.
+        var results = Enumerable.Range(0, 300).Select(seed =>
+        {
+            var texts = CustomTexts.GenerateTexts(hyrule.ItemLocations(), [.. vanilla], hyrule.Props, new RandomizerCore.Primitives.Random(seed));
+            return string.Join("\n", CustomTexts.townsfolkTextIndexes.Values.Select(i => texts[i].RawText));
+        });
+
+        Assert.HasCount(1, results.Distinct().ToList());
+    }
+
     [TestMethod]
     public void OnlyATextAboutTheReplacedItemChanges()
     {

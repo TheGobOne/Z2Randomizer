@@ -125,7 +125,7 @@ public class CustomTexts
     private const int HELPFUL_HINTS_COUNT = 4;
 
     //private static readonly Dictionary<Town, int> spellTextIndexes = { 15, 24, 35, 46, 70, 81, 93, 96 };
-    private static readonly Dictionary<int, int> townsfolkTextIndexes = new()
+    internal static readonly Dictionary<int, int> townsfolkTextIndexes = new()
     {
         { (int)VanillaTownMap.RAURU_WIZARD, 15 },
         { (int)VanillaTownMap.RUTO_WIZARD, 24 },
@@ -614,8 +614,13 @@ public class CustomTexts
 
         // Make a new RNG for community text so that it doesn't affect the final hash.
         var nonhashRNG = new Random(hashRNG.Next());
+        List<Text> originalTexts = [.. texts];
         do
         {
+            // A try that was too long must not leave its texts for the next try to copy.
+            texts.Clear();
+            texts.AddRange(originalTexts);
+
             if (props.ReplaceFireWithDash)
             {
                 texts[70] = new Text("USE THIS$TO GO$FAST");
