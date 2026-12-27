@@ -32,7 +32,8 @@ public static class OutputFilenameFormatter
             .Replace("%h", normalizedHash, StringComparison.Ordinal)
             .Replace("%v", version ?? "", StringComparison.Ordinal);
 
-        return SanitizeFileName(formatted);
+        var name = SanitizeFileName(formatted);
+        return name.EndsWith(".nes", StringComparison.OrdinalIgnoreCase) ? name : name + ".nes";
     }
 
     // Replaces any character that wouldn't be a valid filename on Windows,

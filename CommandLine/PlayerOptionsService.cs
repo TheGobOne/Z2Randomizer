@@ -83,6 +83,8 @@ namespace Z2Randomizer.CommandLine
             configuration.DisableUnsafeMusic = playerOptions.DisableUnsafeMusic;
             configuration.DisableHUDLag = playerOptions.DisableHUDLag;
             configuration.FastSpellCasting = playerOptions.FastSpellCasting;
+            configuration.UpdatedHud = playerOptions.UpdatedHud;
+            configuration.BeamSprite = playerOptions.BeamSprite;
 
             var sprite = GetSprite(playerOptions.Sprite);
             // If somehow sprite is null, default to Link

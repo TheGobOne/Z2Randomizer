@@ -19,7 +19,7 @@ namespace Z2Randomizer.CommandLine.Models
 
         public bool RemoveFlashingUponDeath { get; set; }
 
-        public bool UpdatedHud { get; set; }
+        public bool UpdatedHud { get; set; } = true;
 
         public bool DisableHUDLag { get; set; }
 

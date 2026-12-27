@@ -379,6 +379,16 @@ public class FlagsTests
     }
 
     [TestMethod]
+    public void OutputFilenameWithoutNesExtensionGetsOne()
+    {
+        // A version like "5.1.4" must not be taken for an extension, or every seed shares one spoiler name.
+        var formatted = OutputFilenameFormatter.Format("v%v-%s", "FLAGS", "0123", "HASH", version: "5.1.4");
+
+        Assert.AreEqual("v5.1.4-0123.nes", formatted);
+        Assert.AreEqual("v5.1.4-0123", Path.GetFileNameWithoutExtension(formatted));
+    }
+
+    [TestMethod]
     public void OutputFilenameTemplateIsIgnoredByFlags()
     {
         RandomizerConfiguration config = new();

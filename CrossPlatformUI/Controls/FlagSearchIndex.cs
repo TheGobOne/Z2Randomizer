@@ -111,6 +111,12 @@ internal static class FlagSearchIndex
         return results;
     }
 
+    // No view has a control for UseCustomRooms, and the browser build hides the custom music options.
+    private static bool HasNoControl(ConfigFlag flag) =>
+        flag is ConfigFlag.UseCustomRooms
+        || (OperatingSystem.IsBrowser() && flag is ConfigFlag.RandomizeMusic or ConfigFlag.MixCustomAndOriginalMusic
+            or ConfigFlag.IncludeDiverseMusic or ConfigFlag.DisableUnsafeMusic);
+
     private static FlagSearchEntry[] BuildEntries()
     {
         var result = new List<FlagSearchEntry>();
@@ -118,7 +124,7 @@ internal static class FlagSearchIndex
         foreach (var flag in Enum.GetValues<ConfigFlag>())
         {
             var entry = FlagRegistry.Get(flag);
-            if (entry is null)
+            if (entry is null || HasNoControl(flag))
             {
                 continue;
             }

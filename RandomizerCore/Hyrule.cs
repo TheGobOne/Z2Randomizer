@@ -2398,17 +2398,6 @@ public class Hyrule
 
         rom.Put(0x17B12, (byte)((props.StartWithUpstab ? 0x04 : 0) + (props.StartWithDownstab ? 0x10 : 0)));
 
-        //Swap up and Downstab
-        if (props.SwapUpAndDownStab)
-        {
-            //Swap the ORAs that determine which stab to give you
-            rom.Put(0xF4DF, 0x04);
-            rom.Put(0xF4F7, 0x10);
-            //Swap the ANDs that check whether or not you have the stab
-            rom.Put(0xF4D3, 0x04);
-            rom.Put(0xF4EB, 0x10);
-        }
-
         if (props.ShufflePalacePalettes)
         {
             Palettes.ShufflePalacePalettes(rom, r);

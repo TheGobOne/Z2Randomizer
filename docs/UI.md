@@ -171,7 +171,7 @@ where that filtering belongs:
 
 | List | Filtering |
 | --- | --- |
-| `BossLifeOptionList` | Excludes `EnemyLifeOption.WIDE`. |
+| `ShuffleBossHPList` | Excludes `EnemyLifeOption.WIDE`. |
 | `WestBiomeList`, `EastBiomeList`, `DmBiomeList`, `MazeBiomeList` | Offers biomes appropriate to the region. |
 | The corresponding climate lists | Applies the regional climate choices. |
 
@@ -211,8 +211,8 @@ on its own in search results or the preset diff.
 field. It otherwise uses the standard TextBox bindings and editing behavior.
 
 The theme in `Controls/Z2TextBox.axaml` provides focus and validation feedback.
-The flag-string field receives its validity border from `ThemeHelper`, so an
-invalid string stays visibly marked during editing.
+`Z2TextBox` sets the `:invalid` state from the field's validation errors, so an
+invalid flag string stays visibly marked during editing.
 
 ### 4.6 Buttons
 
@@ -389,7 +389,8 @@ Tab headers share their family, style, and weight across both sizes;
 
 ### Theme and window appearance
 
-`ThemeHelper` selects Light, Dark, or the system theme. Most appearance changes
+`RandomizerViewModel.ThemeVariantName` selects Light, Dark, or the system theme, and
+`App.axaml.cs` binds it to the window's theme variant. Most appearance changes
 belong in [the palette](#47-semantic-palette), `Typography.axaml`, or a control's
 theme under `Controls/`.
 

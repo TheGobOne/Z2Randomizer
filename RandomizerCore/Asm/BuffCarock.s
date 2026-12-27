@@ -54,6 +54,10 @@ SinWaveMaxVelocityExtant:
     .byte $28, $d4
 
 MoveSinWaveWifiShot:
+    ; Y is the shot type times 2. Only Carock's beam (type 9) can weave, so a marker left in a slot
+    ; by an earlier fight cannot bend another boss's shot.
+    cpy #$12
+    bne @NotAWifiShot
     ; Now check to see if we set the flag for sin waves.
     ; We write b0 to ProjectileEnemyData,x if this wifi is a sin wave so we can check the high bit if its set then its a sin wav
     lda ProjectileEnemyData,x
@@ -94,7 +98,10 @@ RandomizeWifiShotType:
     lda Enemy0Type,x
     cmp #$22 ; check if its spawned by carock and skip it. carock code id is 0x22
     beq @CarockShot
-        ; Do the original code since its not our new buffed carock
+        ; Do the original code since its not our new buffed carock,
+        ; and clear a weave marker that an earlier fight left in this slot
+        lda #0
+        sta ProjectileEnemyData,y
         lda #$c0
         sta Projectile0YPosition,y
         rts
