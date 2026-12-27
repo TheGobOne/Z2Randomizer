@@ -1885,6 +1885,17 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             throw new UserFacingException("Incompatible Palace Flags", "Gauntlet only works as the Great Palace style. Choose another Normal Palace Style.");
         }
 
+        bool everyPalaceNeedsMagicKey = lockedDoorsBlockFairy == true && (!keyLogicIncluded() || keyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY);
+        bool canStartWithRaftOrMagicKey = shuffleStartingItems || startWithRaft || startWithMagicKey;
+        // Unshuffled, the Magic Key is in the east and the Raft to get there is in a palace.
+        // A start inside a palace skips that palace's entry requirement, so Link can start next to the Raft.
+        if (everyPalaceNeedsMagicKey && startingLocation == StartingLocation.NORTH_PALACE && shuffleOverworldItems == false && continentConnectionType == ContinentConnectionType.NORMAL && !canStartWithRaftOrMagicKey)
+        {
+            // Key Logic has no effect when every palace is Vanilla.
+            string keyLogicFix = keyLogicIncluded() ? "set Key Logic to Keys Per Palace, " : "";
+            throw new UserFacingException("Incompatible Palace Flags", $"Every palace needs the Magic Key, but the Raft you need to reach it is inside a palace.\n\nTurn on Shuffle Overworld Items, start with the Magic Key, {keyLogicFix}or turn off Locked Doors Block Fairy.");
+        }
+
         (int overworldMinorItemCount, int palaceMinorItemCount) = CountPossibleMinorItems();
         if (mixOverworldAndPalaceItemsIncluded() && mixOverworldAndPalaceItems == true)
         {

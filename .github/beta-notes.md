@@ -10,7 +10,7 @@ To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the ne
 ## Changed
 
 - The same seed and flags can give a different game than in beta 2. Everyone in a race needs the same beta.
-- When the Great Palace runs out of rooms for No Duplicate Rooms (By Layout), the program builds the remaining rooms with No Duplicate Rooms (By Layout and Enemy Set). It tells you when it did this and how to avoid it. In beta 2 these seeds failed.
+- When the Great Palace runs out of rooms for No Duplicate Rooms (By Layout), the app builds the remaining rooms with No Duplicate Rooms (By Layout and Enemy Set). It tells you when it did this and how to avoid it. In beta 2 these seeds failed.
 - Mirror palaces with Item Guardian always exit to the overworld after the boss.
 - With Instant Kill, no boss or enemy has more health than one hit takes. Rebonack and Thunderbird still need two hits.
 - Options that do nothing with your other settings are now greyed out in the app: Great Palace length and Minimum Path to Dark Link with the Gauntlet, Random Styles Allow Vanilla with Random (Euclidean, Per Palace), and both dash options in Mario Mode.
@@ -41,12 +41,12 @@ In the game:
 - After a fight with the harder Carock, shots of other bosses could curve.
 - Playing the flute in the same moment as entering a town or cave could leave bad data behind with Flute Warp.
 
-In the program:
+In the app and tools:
 
 - Pressing Cancel in Choose ROM Save Folder cleared the folder.
 - The Random character sprite kept its first pick for the next seeds. If you copy your settings from beta 2, choose Random again.
 - Output file names without `.nes` are corrected, so a spoiler no longer overwrites another one.
-- A seed is made even if the settings cannot be saved. The program now also names a music file that does not load, and tells you when it cannot write to its folder.
+- A seed is made even if the settings cannot be saved. The app now also names a music file that does not load, and tells you when it cannot write to its folder.
 - Many tooltips had wrong ranges, lists or option names.
 - Wiki links in the dark theme and the Hints tab in the light theme are easier to read. Lists, number boxes and text boxes now have names for screen readers.
 - The Rooms folder's README has a full list of the room file fields.
@@ -56,7 +56,7 @@ In the program:
 - The Gauntlet Great Palace. Fight all the previous bosses before unlocking Thunderbird and Dark Link. It is very challenging. Have the Shield and Life spells and enough levels.
 - Item Guardian and Boss Guardian on the Palaces tab. The key door in front of a palace item, or behind a palace boss, becomes a red door. No key opens it and Fairy cannot pass it. It opens when you kill the enemy that guards it.
 - Random (Euclidean, Per Palace) as a Normal Palace Style.
-- Your own room pools: files in the RoomPools folder, a Pool File drop-down and a Create custom rooms button on the Palaces tab. Gob's Rooms.yaml comes with the program. To use it, set Room Pool to Custom, then pick it under Pool File.
+- Your own room pools: files in the RoomPools folder, a Pool File drop-down and a Create custom rooms button on the Palaces tab. Gob's Rooms.yaml comes with the app. To use it, set Room Pool to Custom, then pick it under Pool File.
 - Fire Spell 50/50 Random/Dash, and a dragon head above the entrance of Palace 6.
 
 ## Please test
@@ -70,8 +70,9 @@ In the program:
 
 - Flag strings from beta 1 and beta 2 load in beta 3. Flag strings from other Z2R versions may not load, or may load with different options, so do not use them.
 - The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
-- Mario Mode does not fit in the game with every option. Gauntlet and Mario Mode do not fit together with Flute Warp or Randomize Knockback, and often not with Restart at Palaces on Game Over or Encounter Rate on Random. The seed fails, and the program tells you which options you can turn off.
+- Mario Mode does not fit in the game with every option. Gauntlet and Mario Mode do not fit together with Flute Warp or Randomize Knockback, and often not with Restart at Palaces on Game Over or Encounter Rate on Random. The seed fails, and the app tells you which options you can turn off.
 - Option mixes that cannot work stop with an error. This can take about a minute.
+- With Locked Doors Block Fairy, some mixes needed the Raft to reach the Magic Key and the Magic Key to reach the Raft. The app now refuses them at once and says what to change.
 
 ## Known issues
 
@@ -79,7 +80,7 @@ You do not need to report these:
 
 - Some Mario Mode seeds have the wrong hurt sound.
 - A few option mixes cannot build the Great Palace. The error says what you can change.
-- With Locked Doors Block Fairy on and Shuffle Overworld Items off, vanilla palaces often cannot be built, because every palace needs the Magic Key and the Raft is inside a palace.
+- With Locked Doors Block Fairy, vanilla palaces and the vanilla maps, starting with the Raft is not enough: the River Devil blocks the way to the Magic Key, and the Flute is inside a palace. Start with the Magic Key.
 
 ## Report a bug
 

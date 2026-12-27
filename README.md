@@ -22,9 +22,9 @@ If you want the official version, get it from [Ellendar/Z2Randomizer](https://gi
 - Item Guardian and Boss Guardian: the key door in front of a palace item, or behind a palace boss, becomes a red door. No key opens it and Fairy cannot pass it. It opens when you kill the strong enemy that guards it.
 - Fire Spell 50/50 Random/Dash: Pair With Random or Replace With Dash, with an equal chance of each.
 - Room pool files: put your pools in the `RoomPools` folder and pick one under Pool File on the Palaces tab. The Create custom rooms button opens a page where you click rooms to build a pool.
-- Gob's Rooms: a hand-picked room pool that comes with the program. Set Room Pool to Custom, then pick `Gob's Rooms.yaml`.
+- Gob's Rooms: a hand-picked room pool that comes with the app. Set Room Pool to Custom, then pick `Gob's Rooms.yaml`.
 - Dragon head at Palace 6: you can tell it from Palace 3 at the door.
-- A Great Palace when unique rooms run out: with No Duplicate Rooms (By Layout), the program builds the remaining rooms by layout and enemy set. It tells you when it did this and how to avoid it. (Next beta)
+- A Great Palace when unique rooms run out: with No Duplicate Rooms (By Layout), the app builds the remaining rooms by layout and enemy set. It tells you when it did this and how to avoid it. (Next beta)
 - Betas next to your normal install: a beta keeps its settings in its own folder, shows its name in the title bar and does not check for updates.
 
 The fork also has everything in initsu's testing build, such as Keys Per Palace, Locked Doors Block Fairy, Coastal Islands, custom rooms and the aaron% room pool, and pmcneill's Random (Euclidean, Per Palace) palace style. The [changelog](PatchNotes.md) lists them.
@@ -49,6 +49,7 @@ Seeds and items:
 - With keys per palace, the Great Palace could get locked doors although keys do not carry over to it. [initsu]
 - Keys Per Palace could put a new key in a bad spot in a room, such as over lava. [initsu]
 - A custom room pool that cannot fill a palace now gets up to five more tries before you see an error. [TheGobOne]
+- Locked Doors Block Fairy could need the Magic Key to get the Raft, and the Raft to get the Magic Key. The app now refuses that mix at once and says what to change. [TheGobOne, next beta]
 - Boss Rooms Exit to: More Palace did nothing in most Mirror palaces. [TheGobOne, next beta]
 - Item Guardian could repeat an item room layout in one palace. [TheGobOne, next beta]
 - No Duplicate Rooms did not see that some item rooms are copies: the miniboss item rooms [initsu] and Guardian Door Hall [TheGobOne, next beta].
@@ -64,7 +65,7 @@ In the game:
 
 - Link's hurt sound played wrong data. Some Mario Mode seeds still have the wrong sound. [TheGobOne]
 
-In the program:
+In the app and tools:
 
 - The app crashed at startup without a settings file. initsu took this fix into the testing build. [TheGobOne]
 - The Random character sprite kept its first pick for the next seeds. [TheGobOne, next beta]
@@ -74,7 +75,7 @@ In the program:
 - The Hints tab in the light theme and wiki links in the dark theme were hard to read. [TheGobOne, next beta]
 - Lists, number boxes and text boxes had no name for screen readers. [TheGobOne, next beta]
 - The spoiler listed the wrong number of rooms for a shortened vanilla palace. [TheGobOne, next beta]
-- The program left an `internal.log` file in the folder it was started from. [TheGobOne, next beta]
+- The app left an `internal.log` file in the folder it was started from. [TheGobOne, next beta]
 - The browser version showed the wrong font. [initsu]
 - The app did not show the hash of a custom room pool. [initsu]
 - The room check report kept its scroll position after a reload. [initsu]
@@ -102,7 +103,7 @@ Seeds and items:
 - With a random number of item rooms, extra palace items went to the overworld even if another palace had room. [initsu]
 - Some shuffle options stayed on when Shuffle Overworld Items was off. [initsu]
 - The random attack power could never reach its highest value. [initsu]
-- Some hashes changed each time the program started. [initsu]
+- Some hashes changed each time the app started. [initsu]
 - Different ROMs could show the same seed code. [TheGobOne]
 
 Palaces and overworld:
@@ -146,14 +147,14 @@ Custom music:
 - Custom music for a palace clear was cut off, and the final palace clear and the ending had no custom music. jroweboy built the fix from TheGobOne's pull requests [467](https://github.com/Ellendar/Z2Randomizer/pull/467) and [469](https://github.com/Ellendar/Z2Randomizer/pull/469). [jroweboy, TheGobOne]
 - The music went wrong when a boss or Dark Link has the same track as an encounter. [TheRealQuantam]
 
-In the program:
+In the app and tools:
 
-- A settings file that cannot be read was replaced without a word. The program now tells you and keeps the old file. [TheGobOne]
+- A settings file that cannot be read was replaced without a word. The app now tells you and keeps the old file. [TheGobOne]
 - No seed was made if the settings could not be saved. [TheGobOne, next beta]
 - Cancel in Choose ROM Save Folder cleared the folder. [TheGobOne, next beta]
 - A template for the output file name without `.nes` could make a spoiler overwrite another one. [TheGobOne, next beta]
 - The error for a broken music file did not name the file. [TheGobOne, next beta]
-- The program closed without a message if it could not write to its folder. [TheGobOne, next beta]
+- The app closed without a message if it could not write to its folder. [TheGobOne, next beta]
 - The Random character sprite always gave Link. [initsu]
 - The spoiler map showed wrong pictures for the trophy, medicine and child. [TheGobOne]
 - Many tooltips had wrong ranges, lists or option names. [TheGobOne, next beta]

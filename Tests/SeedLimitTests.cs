@@ -34,8 +34,8 @@ public class SeedLimitTests
     [Timeout(120000)]
     public async Task UnbeatableMixEndsWithAnError()
     {
-        // Every palace needs the Magic Key, and the raft to the Magic Key is in a palace.
-        var config = new RandomizerConfiguration("AAABvvyhAKChiAAAACRAAqByQ#AAAAAAAAAAAAAAqR") { Seed = "1" };
+        // Every palace needs the Magic Key, the River Devil blocks the way to it, and the Flute is in a palace.
+        var config = new RandomizerConfiguration("AAABvvyhAKChiAAAACRAAqByQ#AAAAAAAAAAAAAAqR") { Seed = "1", StartWithRaft = true };
 
         VanillaRomTestInputs.ReadBaseRom(); // without a ROM this skips the test; the assert below would fail it
         await Assert.ThrowsExactlyAsync<UserFacingException>(() => VanillaRomTestInputs.Generate(config));
