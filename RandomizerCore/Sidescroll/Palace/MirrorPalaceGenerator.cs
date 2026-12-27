@@ -78,8 +78,14 @@ public class MirrorPalaceGenerator : RandomWalkCoordinatePalaceGenerator
         );
     }
 
-    internal static bool CanContinuePastBoss(RoomPool roomPool)
-        => roomPool.GetItemRoomsForShape(RoomExitType.HORIZONTAL_PASSTHROUGH).Count > 0;
+    internal static bool CanContinuePastBoss(RoomPool roomPool, int itemRoomCount, int roomCount)
+    {
+        // A split room needs a way in on both sides, and almost no Mirror palace has that.
+        bool hasOpenItemRoom = roomPool.GetItemRoomsForShape(RoomExitType.HORIZONTAL_PASSTHROUGH).Any(room => room.LinkedRoomName == null);
+        // With only boss rooms that open up or down, a short palace has no space for a second item room.
+        bool hasSideBossRoom = roomPool.BossRooms.Any(room => room.CategorizeExits() == RoomExitType.DEADEND_EXIT_LEFT);
+        return hasOpenItemRoom && (hasSideBossRoom || itemRoomCount < 2 || roomCount >= 16);
+    }
 
     /// Only the the boss room shape and its mirror are allowed
     protected override IEnumerable<RoomExitType> GetItemRoomShapes(RoomPool roomPool, Palace palace)

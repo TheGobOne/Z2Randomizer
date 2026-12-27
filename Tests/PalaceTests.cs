@@ -139,6 +139,19 @@ public class PalaceTests
         Assert.Fail($"No valid palace with {props.PalaceLengths[0]} rooms");
     }
 
+    /// Short Mirror palaces, bosses that exit to the palace, and no vanilla rooms. None of these seeds could be made.
+    [TestMethod]
+    [DataRow("1", false, true, false, PalaceItemRoomCount.ONE)]
+    [DataRow("1", false, true, true, PalaceItemRoomCount.ONE)]
+    [DataRow("7", true, false, false, PalaceItemRoomCount.TWO)]
+    public async Task ShortMirrorPalacesWorkWithoutVanillaRooms(string seed, bool v4, bool v5, bool expert, PalaceItemRoomCount itemRooms)
+    {
+        await VanillaRomTestInputs.Generate(new RandomizerConfiguration("AAABvvyhAKChiAAAACRzZECFADhH+AAAAABAAAAAAAARJA")
+        {
+            Seed = seed, Includev4_0Rooms = v4, Includev5_0Rooms = v5, IncludeExpertRooms = expert, PalaceItemRoomCount = itemRooms,
+        });
+    }
+
     /// Remove Thunderbird used to reject every Great Palace of these three styles.
     [TestMethod]
     [DataRow(PalaceStyle.SEQUENTIAL)]

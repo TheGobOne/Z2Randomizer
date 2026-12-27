@@ -192,15 +192,19 @@ public class GuardianOptionTests
     }
 
     [TestMethod]
-    [DataRow(true, false)]
-    [DataRow(false, true)]
-    public void MirrorPalacesOnlyContinuePastTheBossWithoutItemGuardians(bool itemGuardian, bool expected)
+    [DataRow(true, "groups_include: [VANILLA, V4_0, V5_0]", 1, 10, false)]
+    [DataRow(false, "groups_include: [VANILLA, V4_0, V5_0]", 3, 10, true)]
+    [DataRow(false, "groups_include: [VANILLA, V5_0]\ntags_exclude: [Expert]", 1, 10, false)] // the only item room open on both sides is a split room
+    [DataRow(false, "groups_include: [V4_0]", 1, 10, true)] // has no boss room that opens to the side
+    [DataRow(false, "groups_include: [V4_0]", 2, 15, false)]
+    [DataRow(false, "groups_include: [V4_0]", 2, 16, true)]
+    public void MirrorPalacesOnlyContinuePastTheBossWithAFittingItemRoom(bool itemGuardian, string spec, int itemRooms, int rooms, bool expected)
     {
         var props = PoolProps();
         using var rewrites = props.AllowRewrites();
         props.ItemGuardian = itemGuardian;
-        var pool = new RoomPool(LoadRooms(), 1, props, RoomPoolSpecDeserializer.FromString("groups_include: [VANILLA, V4_0, V5_0]")!);
-        Assert.AreEqual(expected, MirrorPalaceGenerator.CanContinuePastBoss(pool));
+        var pool = new RoomPool(LoadRooms(), 1, props, RoomPoolSpecDeserializer.FromString(spec)!);
+        Assert.AreEqual(expected, MirrorPalaceGenerator.CanContinuePastBoss(pool, itemRooms, rooms));
     }
 
     [TestMethod]

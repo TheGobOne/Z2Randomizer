@@ -1014,7 +1014,8 @@ If the palace continues after the boss, palace item rooms may be behind the boss
 
 Tower palace style always exits after the boss and is not affected by this setting. Mirror
 palaces also exit after the boss with Item Guardian, or when the room pool has no item room
-that is open on both sides (such as the Vanilla pool).</value>
+that is open on both sides (such as the Vanilla pool, and most palaces with v5.0 rooms but
+no v4.0 rooms). Without vanilla rooms, so do short ones with two or three item rooms.</value>
 	</data>
 	<data name="PalaceDropStyle" xml:space="preserve">
 <value>Drops Must Connect to</value>
