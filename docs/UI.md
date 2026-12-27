@@ -254,6 +254,10 @@ whether a setting belongs in the flag string and whether its editor is available
 The presence of the predicate enables this behavior; it also works for settings
 that are not serialized flags.
 
+A setting that must stay in the flag string while its editor is off has a second
+method, `fooEnabled()`, which then drives the editor. Do not put such a rule on a
+panel in one view: the search tab builds its own editors and would miss it.
+
 ### 5.1 The tri-state rule: `!= false`, never `== true`
 
 For nullable settings, `null` means "choose randomly," so dependent options remain

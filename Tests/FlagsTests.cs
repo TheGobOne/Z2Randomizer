@@ -14,6 +14,36 @@ public class FlagsTests
     private static string SampleFlagString() => new RandomizerConfiguration().SerializeFlags();
 
     [TestMethod]
+    public void OptionsThatDoNothingAreGreyedOutButKeepTheirValue()
+    {
+        var config = new RandomizerConfiguration
+        {
+            NormalPalaceStyle = PalaceStyle.RANDOM_EUCLIDEAN_PER_PALACE,
+            GpStyle = PalaceStyle.GAUNTLET,
+            RandomStylesAllowVanilla = true,
+            DarkLinkMinDistance = BossRoomMinDistance.MAX,
+            DashAlwaysOn = true,
+            FasterDashFairy = true,
+            MarioMode = true,
+        };
+
+        Assert.IsFalse(config.randomStylesAllowVanillaEnabled());
+        Assert.IsFalse(config.darkLinkMinDistanceEnabled());
+        Assert.IsFalse(config.fasterDashFairyEnabled());
+
+        var pasted = new RandomizerConfiguration(config.SerializeFlags());
+        Assert.IsTrue(pasted.RandomStylesAllowVanilla);
+        Assert.AreEqual(BossRoomMinDistance.MAX, pasted.DarkLinkMinDistance);
+        Assert.IsTrue(pasted.FasterDashFairy);
+
+        config.GpStyle = PalaceStyle.RANDOM;
+        config.MarioMode = false;
+        Assert.IsTrue(config.randomStylesAllowVanillaEnabled());
+        Assert.IsTrue(config.darkLinkMinDistanceEnabled());
+        Assert.IsTrue(config.fasterDashFairyEnabled());
+    }
+
+    [TestMethod]
     public void TestBoolEncodeCycle()
     {
         FlagBuilder flagBuilder = new FlagBuilder();

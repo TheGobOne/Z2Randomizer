@@ -273,6 +273,8 @@ public sealed class FlagsControlsGenerator : IIncrementalGenerator
     /// declares a predicate <c>fooIncluded()</c> then the control is live exactly when
     /// that predicate holds, so the registry derives the observable at bind time:
     /// <c>FlagEnablement.Build(ctx, static c =&gt; c.fooIncluded())</c>.
+    /// A flag that must stay in the flag string while its control is off declares
+    /// <c>fooEnabled()</c> as well, which then drives the control.
     /// Applies to every control kind except numerics, which are never auto-disabled.
     /// </summary>
     /// <remarks>
@@ -347,10 +349,11 @@ public sealed class FlagsControlsGenerator : IIncrementalGenerator
     }
 
     /// <summary>
-    /// The name of the config's <c>...Included()</c> predicate for a flag, or null if
-    /// it has none. Note the casing: the reactive properties are PascalCase
-    /// (<c>RemoveLongDeadEnds</c>) but the hand-written predicates are camelCase
-    /// (<c>removeLongDeadEndsIncluded()</c>), so both spellings are tried.
+    /// The name of the config's <c>...Enabled()</c> predicate for a flag, else its
+    /// <c>...Included()</c> predicate, or null if it has neither. Note the casing: the
+    /// reactive properties are PascalCase (<c>RemoveLongDeadEnds</c>) but the hand-written
+    /// predicates are camelCase (<c>removeLongDeadEndsIncluded()</c>), so both spellings
+    /// of <c>Included</c> are tried.
     /// </summary>
     private static string? IncludedPredicateName(
         INamedTypeSymbol configSymbol,
@@ -358,7 +361,7 @@ public sealed class FlagsControlsGenerator : IIncrementalGenerator
     {
         var camel = char.ToLowerInvariant(propertyName[0]) + propertyName[1..];
 
-        foreach (var candidate in new[] { propertyName + "Included", camel + "Included" })
+        foreach (var candidate in new[] { camel + "Enabled", propertyName + "Included", camel + "Included" })
         {
             foreach (var member in configSymbol.GetMembers(candidate))
             {

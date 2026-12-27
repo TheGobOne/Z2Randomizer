@@ -382,6 +382,9 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [ConditionallyIncludeInFlags]
     private bool randomStylesAllowVanilla = false;
     public bool randomStylesAllowVanillaIncluded() => palaceStylesAnyMetastyleSelected();
+    // Random Euclidean has no vanilla style to allow.
+    public bool randomStylesAllowVanillaEnabled() => randomStylesAllowVanillaIncluded()
+        && (normalPalaceStyle != PalaceStyle.RANDOM_EUCLIDEAN_PER_PALACE || gpStyle == PalaceStyle.RANDOM);
 
     [Reactive]
     [ConditionallyIncludeInFlags]
@@ -467,6 +470,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [ConditionallyIncludeInFlags]
     private BossRoomMinDistance darkLinkMinDistance = BossRoomMinDistance.NONE;
     public bool darkLinkMinDistanceIncluded() => palaceStylesAreNotAllVanilla();
+    public bool darkLinkMinDistanceEnabled() => darkLinkMinDistanceIncluded() && gpStyle != PalaceStyle.GAUNTLET;
 
     [Reactive]
     private PalaceItemRoomCount palaceItemRoomCount = PalaceItemRoomCount.ONE;
@@ -761,6 +765,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [ConditionallyIncludeInFlags]
     private bool fasterDashFairy = false;
     public bool fasterDashFairyIncluded() => fireOption.CanBeDash() || dashAlwaysOn != false;
+    public bool fasterDashFairyEnabled() => fasterDashFairyIncluded() && !marioMode;
 
     [Reactive]
     private bool permanentBeamSword = false;

@@ -25,9 +25,7 @@
             <StackPanel Margin="0">
                 <TextBlock Text="Utility" Classes="SectionHeader" Margin="0,12,0,-7" />
                 <z:Z2ComboBox Flag="FireOption" />
-                <StackPanel Margin="0" IsEnabled="{Binding !Config.MarioMode}">
-                    <z:Z2CheckBox Flag="FasterDashFairy" />
-                </StackPanel>
+                <z:Z2CheckBox Flag="FasterDashFairy" />
                 <z:Z2CheckBox Flag="LockedDoorsBlockFairy" />
                 <z:Z2ComboBox Flag="FluteWarpMode" />
             </StackPanel>
