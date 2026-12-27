@@ -349,7 +349,7 @@ public enum PalaceStyle
     RANDOM_PER_PALACE,
     [Description("Random (Unique Per Palace)"), Metastyle]
     RANDOM_UNIQUE,
-    // Add new styles at the end, so existing flag strings still parse.
+    // Add new styles at the end. A flag string gives a style 4 bits, so 16 values fit. A 17th needs a 5th bit and changes every older flag string.
     [Description("Gauntlet"), DefaultWeight(0)]
     GAUNTLET,
     [Description("Random (Euclidean, Per Palace)"), Metastyle]

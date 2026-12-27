@@ -280,6 +280,13 @@ public class Palaces
             }
         }
 
+        // Shortening a vanilla palace removes rooms in pairs and counts both halves of a split room, so it can end short.
+        // The spoiler lists the rooms in the ROM. The halves of a split room share one map number.
+        for (int i = 0; i < palaces.Count; i++)
+        {
+            if (props.PalaceStyles[i].UsesVanillaRoomPool()) { props.PalaceLengths[i] = palaces[i].AllRooms.Select(room => room.Map).Distinct().Count(); }
+        }
+
         return palaces;
     }
 

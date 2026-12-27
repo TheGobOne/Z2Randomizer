@@ -246,6 +246,7 @@ public class GauntletPalaceTests
             Seed = "1", NormalPalaceStyle = PalaceStyle.RANDOM_WALK, GpStyle = PalaceStyle.GAUNTLET, MarioMode = true, FluteWarpMode = FluteWarpMode.VISITED_TOWNS,
         };
 
+        VanillaRomTestInputs.ReadBaseRom(); // without a ROM this skips the test; the assert below would fail it
         var error = await Assert.ThrowsExactlyAsync<UserFacingException>(() => VanillaRomTestInputs.Generate(config));
 
         StringAssert.Contains(error.Message, "Turn off Mario Mode");

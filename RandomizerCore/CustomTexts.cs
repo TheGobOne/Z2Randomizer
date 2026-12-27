@@ -592,7 +592,8 @@ public class CustomTexts
         IEnumerable<Location> locations,
         List<Text> texts,
         RandomizerProperties props,
-        Random hashRNG)
+        Random hashRNG,
+        bool shareSeedAcrossDifficulty = false)
     {
         //Change the "vanilla" spell texts to mario specific texts
         if (props.MarioMode)
@@ -672,7 +673,7 @@ public class CustomTexts
 
             if (props.HelpfulHints != HelpfulHintOption.NONE || props.MarioMode)
             {
-                List<int> placedIndexes = GenerateHelpfulHints(texts, locations, hashRNG, props);
+                List<int> placedIndexes = GenerateHelpfulHints(texts, locations, hashRNG, props, shareSeedAcrossDifficulty);
                 GenerateKnowNothings(texts, placedIndexes, nonhashRNG, props.HelpfulHints, props.BagusWoods, props.UseCommunityText, props.MarioMode);
             }
 
@@ -920,7 +921,7 @@ public class CustomTexts
     }
 
     private static List<int> GenerateHelpfulHints(List<Text> hints, IEnumerable<Location> locations, Random r,
-        RandomizerProperties props)
+        RandomizerProperties props, bool shareSeedAcrossDifficulty)
     {
         List<int> placedIndex = [];
 
@@ -930,6 +931,12 @@ public class CustomTexts
 
         List<Collectable> items = locations.SelectMany(i => i.GetAllCollectables()).ToList();
         items = items.Where(i => !i.IsInternalUse()).ToList();
+        // One shared seed gives the same hints at every difficulty, and a difficulty can start with the Candle or the Cross
+        // (ReplaceDifficultyStartingItemsInWorld), so a hint about either could be wrong.
+        if (shareSeedAcrossDifficulty)
+        {
+            items.RemoveAll(i => i is Collectable.CANDLE or Collectable.CROSS);
+        }
 
         if (!props.IncludeSpellsInShuffle)
         {

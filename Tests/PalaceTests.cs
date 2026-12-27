@@ -60,6 +60,28 @@ public class PalaceTests
         drop.Down.Should().BeSameAs(dropZone);
     }
 
+    /// Shortening can end below the length rolled, and the spoiler used to list the length rolled. Map numbers count up from the entrance.
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [Timeout(120000)]
+    public async Task ShortVanillaPalaceLengthsMatchTheRom()
+    {
+        var rooms = new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(VanillaRomTestInputs.ReadBaseRom()));
+        var config = new RandomizerConfiguration
+        {
+            NormalPalaceStyle = PalaceStyle.VANILLA,
+            GpStyle = PalaceStyle.VANILLA,
+            NormalPalaceLength = PalaceLengthOption.SHORT,
+            GpLength = PalaceLengthOption.SHORT,
+        };
+        for (int seed = 1; seed <= 40; seed++)
+        {
+            var props = config.Export(new Random(seed), includeDifficulty: false);
+            var palaces = await new Palaces().CreatePalaces(new Random(seed), props, rooms, null, false, CancellationToken.None);
+            palaces.Select(palace => palace.AllRooms.Max(room => room.Map) - palace.Entrance!.Map + 1).Should().Equal(props.PalaceLengths, $"seed {seed}");
+        }
+    }
+
     /// These seeds used to loop forever.
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]

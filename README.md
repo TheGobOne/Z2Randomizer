@@ -2,7 +2,7 @@
 Fork of the Zelda 2 Randomizer by Digshake ([Twitch](https://www.twitch.tv/digshake)\).
 Currently maintained by Ellendar ([Twitch](https://www.twitch.tv/ellendar)\).
 
-This fork (TheGobOne) adds guardian doors, a 50/50 Fire Spell choice and custom room pools. Its test builds are called betas and are posted on the [Releases page](https://github.com/TheGobOne/Z2Randomizer/releases).
+This fork (TheGobOne) adds the Gauntlet Great Palace, guardian doors, a 50/50 Fire Spell choice and custom room pools. Its test builds are called betas and are posted on the [Releases page](https://github.com/TheGobOne/Z2Randomizer/releases).
 
 Original source is at https://bitbucket.org/digshake/z2randomizer/src/master/
 

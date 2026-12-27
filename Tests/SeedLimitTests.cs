@@ -22,12 +22,22 @@ public class SeedLimitTests
     }
 
     [TestMethod]
+    public void GauntletForPalaces1To6IsRefused()
+    {
+        // Its palaces have no item room, which crashed beta 2 while the Glove was being checked.
+        var config = new RandomizerConfiguration { NormalPalaceStyle = PalaceStyle.GAUNTLET };
+
+        Assert.ThrowsExactly<UserFacingException>(config.CheckForFlagConflicts);
+    }
+
+    [TestMethod]
     [Timeout(120000)]
     public async Task UnbeatableMixEndsWithAnError()
     {
         // Every palace needs the Magic Key, and the raft to the Magic Key is in a palace.
         var config = new RandomizerConfiguration("AAABvvyhAKChiAAAACRAAqByQ#AAAAAAAAAAAAAAqR") { Seed = "1" };
 
+        VanillaRomTestInputs.ReadBaseRom(); // without a ROM this skips the test; the assert below would fail it
         await Assert.ThrowsExactlyAsync<UserFacingException>(() => VanillaRomTestInputs.Generate(config));
     }
 

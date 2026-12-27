@@ -31,12 +31,12 @@ settings, copy the flag string from the randomizer of the same version.
 Windows (PowerShell)
 
   mkdir output
-  .\Z2R.exe -f 'AAABvvyhALt3kTALsjKBoqqc9bx+7pWVbXrWoBBDhABLAMR' -r Zelda2.nes -o output -s 20261130
+  .\Z2R.exe -f 'AAABvvyhALt3kTALsjKBoqqc9bx+7pVsOMVs2AhiyAAnAFqA' -r Zelda2.nes -o output -s 20261130
 
 Linux and macOS
 
   mkdir -p output
-  ./Z2R -f 'AAABvvyhALt3kTALsjKBoqqc9bx+7pWVbXrWoBBDhABLAMR' -r Zelda2.nes -o output -s 20261130
+  ./Z2R -f 'AAABvvyhALt3kTALsjKBoqqc9bx+7pVsOMVs2AhiyAAnAFqA' -r Zelda2.nes -o output -s 20261130
 
 Quote paths that contain spaces. Use -o to point to a folder that already
 exists. Z2R prints the path to the generated Z2_<seed>_<flags>.nes and to

@@ -271,7 +271,7 @@ amount.</value>
   </data>
 	<data name="SwordImmunityOptionToolTip" xml:space="preserve">
 <value>Vanilla:
-Uses the game's original sword immunities. (Tektites and Zoras)
+Uses the game's original sword immunities. (Tektites and Basilisks)
 
 Shuffle:
 Randomly reassigns which enemies are immune to sword attacks and require the Fire spell
@@ -396,7 +396,7 @@ under the table, or check the fountain.</value>
 from the general pool will replace the item you get when you talk to Bagu.</value>
 	</data>
     <data name="TownQuestLocationsAreMinorItemsToolTip" xml:space="preserve">
-<value>With Town Quest Items and/or Sword Techniques shuffled, you can enable this option to avoid
+<value>With Mirror &amp; Water and/or Sword Techniques shuffled, you can enable this option to avoid
 major items being shuffled into their locations. (This does not include Bagu.)</value>
 	</data>
     <data name="ShuffleSmallItemsToolTip" xml:space="preserve">
@@ -1297,7 +1297,7 @@ Use this only when everyone intentionally wants the same base seed with differen
 	</data>
 	<data name="IndeterminateOptionRateToolTip" xml:space="preserve">
 <value>For flags set to an indeterminate value (question mark), those flags will be on or off at
-random, at the freqency specified by this flag.</value>
+random, at the frequency specified by this flag.</value>
 	</data>
 	<data name="MarioModeToolTip" xml:space="preserve">
 		<value>Play as Mario from SMB1 using 100% authentic Mario physics and controls!

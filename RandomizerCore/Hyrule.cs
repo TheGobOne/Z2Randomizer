@@ -440,7 +440,7 @@ public class Hyrule
 #if Z2R_DIAGNOSTICS
             diagnostics.Stage("hints-stats");
 #endif
-            List<Text> texts = CustomTexts.GenerateTexts(ItemLocations(), ROMData.GetGameText(), props, r);
+            List<Text> texts = CustomTexts.GenerateTexts(ItemLocations(), ROMData.GetGameText(), props, r, shareSeedAcrossDifficulty);
             randomizedStats = new(ROMData, props);
             randomizedStats.Randomize(r, skipDifficultyOnly: shareSeedAcrossDifficulty);
 
@@ -513,7 +513,7 @@ public class Hyrule
                     throw new UserFacingException("Too Many Options for Mario Mode",
                         "Mario Mode leaves too little space in the game for all of these options.\n\n" +
                         "Turn off Mario Mode, or one or more of these: Gauntlet, Item Guardian, Boss Guardian, Flute Warp, " +
-                        "Randomize Knockback, Restart at Palaces on Game Over, or a random Encounter Rate.");
+                        "Randomize Knockback, Restart at Palaces on Game Over, Use Custom Music If Any, or a random Encounter Rate.");
                 }
                 return new RandomizerResult(false, null, null, string.Join(Environment.NewLine, rom.messages.Select(x => x.ToString())));
             }

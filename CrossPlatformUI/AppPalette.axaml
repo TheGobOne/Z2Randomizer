@@ -56,7 +56,7 @@
             <SolidColorBrush x:Key="Z2TextBoxOutline" Color="#757575" />
             <SolidColorBrush x:Key="Z2TextBoxAccent" Color="#002a88" />
             <SolidColorBrush x:Key="Z2TextBoxSelection" Color="#40002a88" />
-            <SolidColorBrush x:Key="Z2FlagAlertBrush" Color="#c8b30000" />
+            <SolidColorBrush x:Key="Z2FlagAlertBrush" Color="#f0a8a8" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="Z2PaperBrush" Color="#1a1a1a" />
