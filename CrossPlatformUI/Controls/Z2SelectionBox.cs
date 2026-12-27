@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 
 namespace CrossPlatformUI.Controls;
@@ -13,5 +14,13 @@ public class Z2SelectionBox : ComboBox
     {
         get => GetValue(LabelProperty);
         set => SetValue(LabelProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == LabelProperty)
+            AutomationProperties.SetName(this, Label);
     }
 }

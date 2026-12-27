@@ -755,6 +755,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
     [Reactive]
     private bool dashAlwaysOn = false;
+    public bool dashAlwaysOnIncluded() => !marioMode;
 
     [Reactive]
     [ConditionallyIncludeInFlags]
@@ -898,6 +899,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
     [Reactive]
     private PalaceLengthOption gpLength = PalaceLengthOption.FULL;
+    public bool gpLengthIncluded() => gpStyle != PalaceStyle.GAUNTLET;
 
     [Reactive]
     private PalaceLengthOption normalPalaceLength = PalaceLengthOption.FULL;
@@ -1888,7 +1890,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         {
             if (overworldMinorItemCount + palaceMinorItemCount < 0)
             {
-                throw new UserFacingException("Impossible Item Flags", "Not enough possible item locations for removed palace items.\n\nAdd more starting items or more palace items.");
+                throw new UserFacingException("Impossible Item Flags", "Not enough possible item locations for removed palace items.\n\nRaise Item Rooms Per Palace, or start with more items (turn on more starting items, or raise Starting Item Limit).");
             }
         }
         else
@@ -1899,7 +1901,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             }
             if (palaceMinorItemCount < 0)
             {
-                throw new UserFacingException("Impossible Item Flags", "Not enough possible item locations for removed palace items.\n\nAdd more starting items or more palace items.");
+                throw new UserFacingException("Impossible Item Flags", "Not enough possible item locations for removed palace items.\n\nRaise Item Rooms Per Palace, or start with more items (turn on more starting items, or raise Starting Item Limit).");
             }
         }
 

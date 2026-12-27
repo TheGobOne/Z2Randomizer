@@ -25,6 +25,8 @@ public class Palace(int number, bool palaceItemsAreShufflable)
     private readonly SortedDictionary<int, List<Room>> rooms = [];
     internal bool IsValid { get; set; } = false;
     internal RoomExitType? UnfilledRoomShape { get; set; }
+    /// <summary>True when No Duplicate Rooms (By Layout) ran out of rooms, so layouts may repeat with other enemies</summary>
+    internal bool ReusesLayouts { get; set; }
     /// <summary>True when key logic has been solved granted all requireables</summary>
     internal bool KeyLogicSolved { get; private set; } = false;
 

@@ -176,6 +176,7 @@ public class GuardianOptionTests
     [DataRow("groups_include: [VANILLA, V4_0, V5_0]", true, false)]
     [DataRow("groups_include: [VANILLA, V4_0, V5_0]", false, true)]
     [DataRow("groups_include: [VANILLA]", false, true)] // one layout is too few, so other bundled rooms join
+    [DataRow("groups_include: [VANILLA]", false, false)] // the same
     [DataRow("groups_include: [V5_0]", false, false)] // the same
     public void PoolsOnlyKeepItemRoomsThatFitTheBoss(string pool, bool byName, bool byLayout)
     {
@@ -186,7 +187,7 @@ public class GuardianOptionTests
             var itemRooms = new RoomPool(LoadRooms(), palace, props, spec).ItemRooms;
             Assert.IsTrue(itemRooms.All(room => GuardianDoors.IsGuardianRoom(room) && room.Boss == PalaceBosses[palace - 1]), $"palace {palace}");
             Assert.IsTrue(itemRooms.Count >= 3, $"palace {palace} can have three item rooms, but only {itemRooms.Count} fit");
-            if (byName || byLayout) { Assert.AreEqual(itemRooms.Count, itemRooms.Select(GuardianDoors.ItemRoomLayout).Distinct().Count()); }
+            Assert.AreEqual(itemRooms.Count, itemRooms.Select(GuardianDoors.ItemRoomLayout).Distinct().Count(), $"palace {palace} repeats a layout");
         }
     }
 

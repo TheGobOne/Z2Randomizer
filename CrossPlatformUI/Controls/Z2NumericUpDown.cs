@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using CrossPlatformUI.Controls.Generated;
@@ -111,6 +112,8 @@ public sealed class Z2NumericUpDown : NumericUpDown
         Maximum = numeric.Maximum;
 
         Hint = entry.Label();
+        // One end of a pair is only called "Min" or "Max", so say what it limits.
+        AutomationProperties.SetName(this, $"{entry.Caption?.Invoke()} {Hint}".Trim());
 
         var toolTip = entry.ToolTip();
         if (!string.IsNullOrEmpty(toolTip))

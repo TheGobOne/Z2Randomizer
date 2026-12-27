@@ -955,9 +955,9 @@ After a blue drip, the next 4 are guaranteed red.
 	<data name="NoDuplicateRoomsByLayoutToolTip" xml:space="preserve">
 <value>Prevents palace generation from creating duplicate rooms. For this setting, a room is
 considered a duplicate if the layout of the room is the same as another, ignoring enemy
-sets. Has no effect on vanilla palaces. If the number of available palace rooms is too
-small (like when using only one room group), generation stops with an error. Does not
-completely prevent duplicates for Random Walk generated palaces.</value>
+sets. Has no effect on vanilla palaces. If the Great Palace runs out of rooms, its remaining
+rooms use No Duplicate Rooms (By Layout and Enemy Set), and a message tells you so. Does
+not completely prevent duplicates for Random Walk generated palaces.</value>
 	</data>
 	<data name="NoDuplicateRoomsByEnemiesToolTip" xml:space="preserve">
 <value>Prevents palace generation from creating duplicate rooms. For this setting, all different

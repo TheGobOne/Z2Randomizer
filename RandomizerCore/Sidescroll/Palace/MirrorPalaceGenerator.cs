@@ -78,7 +78,6 @@ public class MirrorPalaceGenerator : RandomWalkCoordinatePalaceGenerator
         );
     }
 
-    // GetItemRoomShapes also lists shapes whose rooms were all removed, so count the rooms.
     internal static bool CanContinuePastBoss(RoomPool roomPool)
         => roomPool.GetItemRoomsForShape(RoomExitType.HORIZONTAL_PASSTHROUGH).Count > 0;
 

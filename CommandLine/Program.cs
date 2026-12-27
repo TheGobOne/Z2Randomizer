@@ -187,6 +187,7 @@ public class Program
             string newFileName = $"{outpath}/Z2_{Seed}_{Flags}.nes";
             await File.WriteAllBytesAsync(newFileName, rom.romdata!);
             logger.Info($"File {newFileName} has been created!");
+            if (rom.notice != null) { logger.Warn(rom.notice); }
             if (rom.debuginfo != null)
             {
                 var mlbfile = $"{outpath}/Z2_{Seed}_{Flags}.mlb";

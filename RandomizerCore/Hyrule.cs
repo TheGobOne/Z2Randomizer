@@ -28,7 +28,8 @@ public readonly record struct RandomizerResult(
     bool success,
     byte[]? romdata = null,
     string? debuginfo = null,
-    string? messages = null);
+    string? messages = null,
+    string? notice = null);
 
 public enum ProgressEnum
 {
@@ -292,7 +293,7 @@ public class Hyrule
                 var palaceGenerator = new Palaces();
                 try
                 {
-                    palaces = await palaceGenerator.CreatePalaces(r, props, palaceRooms, roomPool, raftIsRequired, ct);
+                    palaces = await palaceGenerator.CreatePalaces(r, props, palaceRooms, roomPool, raftIsRequired, ct, restarts >= PALACE_RESTART_LIMIT);
                 }
                 catch (PalaceGenerationException) when (restarts < PALACE_RESTART_LIMIT)
                 {
@@ -622,7 +623,8 @@ public class Hyrule
             Hash = Util.FromGameText(z2Hash);
             Diag.Trace("seed", $"event=success seed={config.Seed} hash={Hash}");
 
-            return new RandomizerResult(true, ROMData.rawdata, rom.mlbfile, string.Join(Environment.NewLine, rom.messages.Select(x => x.ToString())));
+            return new RandomizerResult(true, ROMData.rawdata, rom.mlbfile, string.Join(Environment.NewLine, rom.messages.Select(x => x.ToString())),
+                palaces[6].ReusesLayouts ? Palaces.ReusedLayoutsNotice : null);
         }
         catch (Exception e)
         {
@@ -2765,6 +2767,7 @@ public class Hyrule
         }
 
         sb.AppendLine("\nGP:\n");
+        if (palaces[6].ReusesLayouts) { sb.AppendLine(Palaces.ReusedLayoutsNotice + "\n"); }
         sb.AppendLine(palaces[6].GetLayoutDebug(props.PalaceStyles[6], false));
 
         sb.AppendLine("\nDROPS:\n");

@@ -58,6 +58,10 @@ public class Palaces
     // A long Random Walk Great Palace needs about 15,000 attempts with the vanilla rooms.
     internal const int BuiltInPoolAttemptLimit = 30000;
 
+    internal const string ReusedLayoutsNotice = "The Great Palace ran out of rooms for No Duplicate Rooms (By Layout). "
+        + "The remaining rooms were built with No Duplicate Rooms (By Layout and Enemy Set), so some layouts repeat with different enemies.\n\n"
+        + "To avoid this, choose a larger Room Pool (such as Vanilla, v4.0 & v5.0), another GP Palace Style or a shorter GP Length.";
+
     internal static string PalaceName(int palaceNumber) => palaceNumber == 7 ? "Great Palace" : $"Palace {palaceNumber}";
 
     internal static CustomPoolException CustomPoolFailure(string message, RandomizerProperties props)
@@ -68,7 +72,7 @@ public class Palaces
         return new CustomPoolException($"{message}\n\n{suggestion}");
     }
 
-    public async Task<List<Palace>> CreatePalaces(Random r, RandomizerProperties props, PalaceRooms palaceRooms, RoomPoolSpec? roomPoolConfig, bool raftIsRequired, CancellationToken ct)
+    public async Task<List<Palace>> CreatePalaces(Random r, RandomizerProperties props, PalaceRooms palaceRooms, RoomPoolSpec? roomPoolConfig, bool raftIsRequired, CancellationToken ct, bool allowReusedLayouts = false)
     {
         if (props.UseCustomRooms && !File.Exists("CustomRooms.json"))
         {
@@ -158,10 +162,16 @@ public class Palaces
                 unfilledRoomShape = palace.UnfilledRoomShape ?? unfilledRoomShape;
                 if (!palace.IsValid && attempts >= attemptLimit)
                 {
+                    if (allowReusedLayouts && currentPalace == 7 && !usesCustomPool && props.NoDuplicateRoomsBySideview && !roomPool.ReusesLayouts)
+                    {
+                        roomPool.ReuseLayouts();
+                        attempts = 0;
+                        continue;
+                    }
                     if (!usesCustomPool)
                     {
                         throw new PalaceGenerationException("Palace Generation Failed", $"Could not build {PalaceName(currentPalace)} after {attempts} attempts.\n\n"
-                            + (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview ? "Try without No Duplicate Rooms." : "Try another palace style, room pool or palace length."));
+                            + "Try another palace style, room pool or palace length" + (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview ? ", or turn off No Duplicate Rooms." : "."));
                     }
                     var message = $"Could not generate {PalaceName(currentPalace)} with the custom room pool after {attempts} attempts.";
                     if (unfilledRoomShape is { } shape)
@@ -172,6 +182,7 @@ public class Palaces
                 }
             } while (!palace.IsValid);
             palace.AllRooms.ForEach(room => room.FinalPalaceNumber = currentPalace);
+            palace.ReusesLayouts = roomPool.ReusesLayouts;
             PalaceGenerator.DebugCheckDuplicates(props, palace);
             if (props.UsePalaceItemRoomCountIndicator && currentPalace != 7)
             {

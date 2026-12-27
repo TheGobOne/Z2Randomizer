@@ -51,10 +51,10 @@
                 <DockPanel>
                     <UniformGrid Name="SpinButtons" DockPanel.Dock="Right" Width="40" Rows="2"
                                  IsVisible="{TemplateBinding ShowButtonSpinner}">
-                        <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource Z2NumericSpinButton}">
+                        <RepeatButton Name="PART_IncreaseButton" AutomationProperties.Name="Increase" Theme="{StaticResource Z2NumericSpinButton}">
                             <Path Data="M0,4 L4,0 L8,4" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" />
                         </RepeatButton>
-                        <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource Z2NumericSpinButton}">
+                        <RepeatButton Name="PART_DecreaseButton" AutomationProperties.Name="Decrease" Theme="{StaticResource Z2NumericSpinButton}">
                             <Path Data="M0,0 L4,4 L8,0" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" />
                         </RepeatButton>
                     </UniformGrid>
@@ -91,6 +91,7 @@
                                            ShowButtonSpinner="{TemplateBinding ShowButtonSpinner}"
                                            ButtonSpinnerLocation="{TemplateBinding ButtonSpinnerLocation}">
                                 <TextBox Name="PART_TextBox" Theme="{StaticResource Z2NumericTextBox}" Margin="16,0,8,0"
+                                         AutomationProperties.Name="{TemplateBinding (AutomationProperties.Name)}"
                                          Foreground="{TemplateBinding Foreground}" IsReadOnly="{TemplateBinding IsReadOnly}"
                                          Text="{TemplateBinding Text}" TextAlignment="{TemplateBinding TextAlignment}"
                                          TextWrapping="NoWrap" AcceptsReturn="False" />

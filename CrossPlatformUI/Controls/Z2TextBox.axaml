@@ -35,7 +35,7 @@
                     <Grid ColumnDefinitions="Auto,*,Auto" Margin="{TemplateBinding Padding}">
                         <ContentPresenter Content="{TemplateBinding InnerLeftContent}" VerticalAlignment="Center" />
                         <Grid Grid.Column="1">
-                            <TextBlock Name="Placeholder" Text="{TemplateBinding PlaceholderText}" Opacity="0.6"
+                            <TextBlock Name="Placeholder" Text="{TemplateBinding PlaceholderText}" Opacity="0.7"
                                        VerticalAlignment="Center" IsHitTestVisible="False" IsVisible="False" />
                             <ScrollViewer Name="PART_ScrollViewer" Theme="{StaticResource Z2TextBoxScrollViewer}"
                                           HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 
 namespace CrossPlatformUI.Controls;
@@ -21,5 +22,7 @@ public sealed class Z2TextBox : TextBox
 
         if (change.Property == DataValidationErrors.HasErrorsProperty)
             PseudoClasses.Set(":invalid", DataValidationErrors.GetHasErrors(this));
+        else if (change.Property == LabelProperty)
+            AutomationProperties.SetName(this, Label);
     }
 }

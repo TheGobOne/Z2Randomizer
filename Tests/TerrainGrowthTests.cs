@@ -77,6 +77,40 @@ public class TerrainGrowthTests
     }
 
     [TestMethod]
+    public void Growth_PicksOneOfTheNearestAnchorsOfTheWholeMap()
+    {
+        const int rows = 40, columns = 30;
+        Terrain[] terrains = [Terrain.GRASS, Terrain.FOREST, Terrain.WATER, Terrain.MOUNTAIN];
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var random = new System.Random(seed);
+            var coefficients = Enum.GetValues<Terrain>().Select(_ => 0.5f + random.NextSingle()).ToArray();
+            var map = new OverworldMap(rows, columns, Terrain.NONE);
+            List<(int X, int Y, Terrain Terrain)> anchors = [];
+            for (int i = 0; i <= seed * 3; i++)
+            {
+                var (x, y) = (random.Next(columns), random.Next(rows));
+                if (map[y, x] != Terrain.NONE) { continue; }
+                anchors.Add((x, y, map[y, x] = terrains[random.Next(terrains.Length)]));
+            }
+
+            var grown = TerrainGrowth.Grow(map, rows, columns, coefficients, new Random(seed));
+
+            double Distance((int X, int Y, Terrain Terrain) anchor, int x, int y) => coefficients[(int)anchor.Terrain]
+                * Math.Sqrt((anchor.X - x) * (anchor.X - x) + (anchor.Y - y) * (anchor.Y - y));
+            for (int y = 0; y < rows; y++)
+            {
+                for (int x = 0; x < columns; x++)
+                {
+                    double nearest = anchors.Min(anchor => Distance(anchor, x, y));
+                    anchors.Where(anchor => Distance(anchor, x, y) < nearest + 1e-6).Select(anchor => anchor.Terrain)
+                        .Should().Contain(grown[y, x], $"seed {seed}, tile {x},{y}");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
     public void Growth_UsesLogicalDimensionsAndIgnoresBackingPaddingAnchors()
     {
         var world = new TestWorld(3, 5);

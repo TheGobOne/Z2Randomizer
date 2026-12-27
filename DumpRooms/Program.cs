@@ -1,7 +1,4 @@
-﻿// See https://aka.ms/new-console-template for more information
-#pragma warning disable IL2026 // Members annotated with 'RequiresUnreferencedCodeAttribute' require dynamic access otherwise can break functionality when trimming application code
-
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Sidescroll;
@@ -28,13 +25,10 @@ foreach (var palaceGroup in Enum.GetValues<PalaceGrouping>())
         }
 
         bool hasItem = false;
-        int elevatorScreen = -1;
         try
         {
             SideviewEditable<PalaceObject> sideviewEditable = new(sideView);
             hasItem = sideviewEditable.HasItem();
-            var elevator = sideviewEditable.Find(o => o.IsElevator());
-            if (elevator != null) { elevatorScreen = elevator.AbsX / 16; }
         }
         catch (Exception)
         {
@@ -45,7 +39,6 @@ foreach (var palaceGroup in Enum.GetValues<PalaceGrouping>())
         {
             ItemPresenceBits = [vanillaRoomData.ReadItemBits(palaceGroup, map)],
             Connections = vanillaRoomData.ReadConnections(palaceGroup, map),
-            ElevatorScreen = elevatorScreen,
             Enabled = true,
             Enemies = enemies,
             Group = RoomGroup.V5_0,
@@ -64,9 +57,7 @@ foreach (var palaceGroup in Enum.GetValues<PalaceGrouping>())
     }
 }
 sb[sb.Length - 1] = ']';
-var jsonElement = JsonSerializer.Deserialize<JsonElement>(sb.ToString());
-JsonSerializerOptions options = new JsonSerializerOptions() { WriteIndented = true, };
-string prettyPrintedJson = JsonSerializer.Serialize(jsonElement, options);
-File.WriteAllText("Rooms.dump", prettyPrintedJson);
-
-#pragma warning restore IL2026 // Members annotated with 'RequiresUnreferencedCodeAttribute' require dynamic access otherwise can break functionality when trimming application code
+using var rooms = JsonDocument.Parse(sb.ToString());
+using var file = File.Create("Rooms.dump");
+using var writer = new Utf8JsonWriter(file, new() { Indented = true });
+rooms.WriteTo(writer);

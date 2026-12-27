@@ -1263,6 +1263,28 @@ public class RoomPoolTests
         pool.ItemRooms.Should().BeEmpty();
     }
 
+    [TestMethod]
+    public void RemoveDuplicates_ReuseLayouts_RepeatsALayoutOnlyWhenItsShapeRunsOut()
+    {
+        var hallA1 = CreateMockRoom("Hall A1", RoomGroup.V4_0, duplicateGroup: "Hall A", palaceNumber: 1, hasLeftExit: true, hasRightExit: true);
+        var hallA2 = CreateMockRoom("Hall A2", RoomGroup.V4_0, duplicateGroup: "Hall A", palaceNumber: 1, hasLeftExit: true, hasRightExit: true);
+        var hallB = CreateMockRoom("Hall B", RoomGroup.V4_0, duplicateGroup: "Hall B", palaceNumber: 1, hasLeftExit: true, hasRightExit: true);
+        var item = CreateMockRoom("Item", RoomGroup.V4_0, hasItem: true, palaceNumber: 1, hasUpExit: true);
+        var props = CreateMockProps(allowVanilla: false, allowV4: true);
+        using var propsRewrites = props.AllowRewrites();
+        props.NoDuplicateRoomsBySideview = true;
+        var source = new RoomPool(CreateMockPalaceRooms([hallA1, hallA2, hallB, item]), 1, props);
+        source.ReuseLayouts();
+        var pool = new RoomPool(source);
+
+        pool.RemoveDuplicates(props, hallA1);
+        pool.NormalRooms.Should().Equal(hallB);
+        pool.RemoveDuplicates(props, hallB);
+        pool.NormalRooms.Should().Equal(hallA2);
+        pool.RemoveDuplicates(props, hallA2);
+        pool.NormalRooms.Should().BeEmpty();
+    }
+
     #endregion
 
     #region LinkedRooms
@@ -1378,6 +1400,9 @@ public class RoomPoolTests
         var shapes = pool.GetItemRoomShapes().ToList();
         shapes.Should().Contain(RoomExitType.DEADEND_EXIT_RIGHT);
         shapes.Should().Contain(RoomExitType.DEADEND_EXIT_UP);
+
+        pool.RemoveRooms(room => room.Name == "ItemUp");
+        pool.GetItemRoomShapes().Should().Equal(RoomExitType.DEADEND_EXIT_RIGHT);
     }
 
     [TestMethod]

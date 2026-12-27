@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Interactivity;
@@ -175,6 +176,7 @@ public partial class NesColorDropdown : UserControl
         };
 
         SelectedLabel.Text = text;
+        AutomationProperties.SetName(SelectedButton, $"{Label} {text}");
 
         if (index == (int)NesColor.Random)
         {

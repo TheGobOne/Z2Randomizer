@@ -74,7 +74,7 @@
             <StackPanel Grid.Column="1">
                 <z:Z2TextBox Name="SeedInputTextBox" PlaceholderText="Paste Seed Here" Label="Seed" Text="{Binding Seed}">
                     <z:Z2TextBox.InnerRightContent>
-                        <Button Name="RerollSeedButton" ToolTip.Tip="Generate a random number as your Seed" Classes="Flat" Width="{Binding $self.Bounds.Height}"
+                        <Button Name="RerollSeedButton" ToolTip.Tip="Generate a random number as your Seed" AutomationProperties.Name="Random seed" Classes="Flat" Width="{Binding $self.Bounds.Height}"
                                 Command="{Binding RerollSeed}">
                             <PathIcon Name="RerollSeedIcon" Theme="{StaticResource ToolbarIconTheme}" Data="{StaticResource IconDiceMultiple}" />
                         </Button>

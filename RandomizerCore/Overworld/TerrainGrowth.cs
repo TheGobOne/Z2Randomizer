@@ -68,6 +68,14 @@ internal static class TerrainGrowth
         var output = new OverworldMap(rows, columns);
         var anchors = CollectAnchors(map, rows, columns, distanceCoefficients);
         const double epsilon = 1e-9;
+        // Anchors are in row order. The last cell's nearest anchor limits how far away this cell's can be,
+        // so only the rows within that distance are searched. The margin covers rounding and ties.
+        const double rowMargin = 1e-3;
+        var anchorsBeforeRow = new int[rows + 1];
+        foreach (var anchor in anchors) { anchorsBeforeRow[anchor.Position.Y + 1]++; }
+        for (int y = 0; y < rows; y++) { anchorsBeforeRow[y + 1] += anchorsBeforeRow[y]; }
+        double lowestCoefficient = Math.Sqrt(anchors.Min(anchor => anchor.CoefficientSquared));
+        int nearest = 0;
         List<Terrain> choices = [];
         for (int y = 0; y < rows; y++)
         {
@@ -82,18 +90,19 @@ internal static class TerrainGrowth
 
                 choices.Clear();
                 double minimumDistance = double.MaxValue;
-                for (int i = 0; i < anchors.Length; i++)
+                int searchRows = (int)Math.Min(rows, Math.Sqrt(ScaledDistance(anchors[nearest], x, y)) / lowestCoefficient + rowMargin);
+                int end = anchorsBeforeRow[Math.Min(rows, y + searchRows + 1)];
+                for (int i = anchorsBeforeRow[Math.Max(0, y - searchRows)]; i < end; i++)
                 {
                     ref readonly var anchor = ref anchors[i];
-                    double dx = (double)anchor.Position.X - x;
-                    double dy = (double)anchor.Position.Y - y;
-                    double distance = anchor.CoefficientSquared * (dx * dx + dy * dy);
+                    double distance = ScaledDistance(anchor, x, y);
                     if (distance > minimumDistance) continue;
                     if (distance + epsilon < minimumDistance)
                     {
                         choices.Clear();
                         choices.Add(anchor.Terrain);
                         minimumDistance = distance;
+                        nearest = i;
                     }
                     else
                     {
@@ -105,6 +114,13 @@ internal static class TerrainGrowth
             }
         }
         return output;
+    }
+
+    private static double ScaledDistance(in TerrainAnchor anchor, int x, int y)
+    {
+        double dx = (double)anchor.Position.X - x;
+        double dy = (double)anchor.Position.Y - y;
+        return anchor.CoefficientSquared * (dx * dx + dy * dy);
     }
 
     private readonly record struct TerrainAnchor(IntVector2 Position, Terrain Terrain, double CoefficientSquared);

@@ -544,6 +544,7 @@
   {
     "name": "Guardian Door Hall",
     "author": "TheGobOne",
+    "duplicateGroup": "P1 First Locked Door",
     "tags": ["GuardianDoor", "NoMirror"],
     "targetPalaceNumber": null,
     "sideview": "24600E08D208430044004400D30E8105D708430044004400D50ED808430044004400D30E",

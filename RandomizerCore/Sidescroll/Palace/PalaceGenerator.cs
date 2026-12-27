@@ -102,7 +102,7 @@ public abstract class PalaceGenerator
             case PalaceStyle.GAUNTLET: // the boss rooms share a layout
                 return;
         }
-        if (!AllowDuplicatePrevention(props, palace.Number)) { return; }
+        if (palace.ReusesLayouts || !AllowDuplicatePrevention(props, palace.Number)) { return; }
         if (props.NoDuplicateRoomsBySideview)
         {
             HashSet<byte[]> usedRoomVariants = new(byteArrayEqualityComparer);

@@ -3,7 +3,6 @@
     <SolidColorBrush x:Key="Z2DialogOverlayBrush" Color="Black" />
     <!-- Theme-independent app colors and effects. Transparent template surfaces
          remain local because they provide hit testing rather than a visual color. -->
-    <SolidColorBrush x:Key="Z2WikiLinkBrush" Color="#4557c4" />
     <SolidColorBrush x:Key="Z2DifficultyHighlightBrush" Color="#803376ff" />
     <SolidColorBrush x:Key="Z2TextBoxError" Color="#d32f2f" />
     <SolidColorBrush x:Key="Z2NumericErrorBrush" Color="#d32f2f" />
@@ -19,6 +18,7 @@
             <SolidColorBrush x:Key="Z2PaperBrush" Color="White" />
             <SolidColorBrush x:Key="Z2ForegroundBrush" Color="#dd000000" />
             <SolidColorBrush x:Key="Z2SecondaryForegroundBrush" Color="#99000000" />
+            <SolidColorBrush x:Key="Z2WikiLinkBrush" Color="#4557c4" />
             <SolidColorBrush x:Key="Z2PrimaryBrush" Color="#002a88" />
             <SolidColorBrush x:Key="Z2DisabledForegroundBrush" Color="#61000000" />
             <SolidColorBrush x:Key="Z2HoverBrush" Color="#18000000" />
@@ -62,6 +62,7 @@
             <SolidColorBrush x:Key="Z2PaperBrush" Color="#1a1a1a" />
             <SolidColorBrush x:Key="Z2ForegroundBrush" Color="White" />
             <SolidColorBrush x:Key="Z2SecondaryForegroundBrush" Color="#99ffffff" />
+            <SolidColorBrush x:Key="Z2WikiLinkBrush" Color="#8c9eff" />
             <SolidColorBrush x:Key="Z2PrimaryBrush" Color="#ffbc33" />
             <SolidColorBrush x:Key="Z2DisabledForegroundBrush" Color="#61ffffff" />
             <SolidColorBrush x:Key="Z2HoverBrush" Color="#18ffffff" />

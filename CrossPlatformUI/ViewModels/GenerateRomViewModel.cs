@@ -170,7 +170,8 @@ Seed: {config.Seed}
                             await files!.SaveGeneratedBinaryFile(spoilerMapFilename, new Spoiler(randomizer.ROMData).CreateSpoilerImage(randomizer.worlds), Main.OutputFilePath);
                         }
                         ProgressHeading = "Generation Complete";
-                        ProgressBody = $"Hash: {randomizer.Hash}\n\nFile: {filename}{settingsWarning}";
+                        string notice = output.notice == null ? "" : $"\n\n{output.notice}";
+                        ProgressBody = $"Hash: {randomizer.Hash}\n\nFile: {filename}{notice}{settingsWarning}";
                     }
                     else if (!output.success)
                     {

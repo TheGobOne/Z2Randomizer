@@ -85,8 +85,7 @@ public class RoomPool
         {
             var guardian = GuardianDoors.ConvertToGuardianRoom(room, palaceBossRoom, itemGuardian, props.BossGuardian);
             // Item rooms that differed only in their enemies are the same room once the boss is their only enemy.
-            bool isDuplicate = guardian is { HasItem: true } && (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview)
-                && !guardianLayouts.Add(GuardianDoors.ItemRoomLayout(guardian));
+            bool isDuplicate = guardian is { HasItem: true } && !guardianLayouts.Add(GuardianDoors.ItemRoomLayout(guardian));
             return guardian == null || isDuplicate ? room : guardian;
         }
 
@@ -288,6 +287,7 @@ public class RoomPool
     /// shared between instances.
     public RoomPool(RoomPool target)
     {
+        usedLayouts = target.usedLayouts is { } used ? [.. used] : null;
         NormalRooms.AddRange(target.NormalRooms);
         Entrances.AddRange(target.Entrances);
         BossRooms.AddRange(target.BossRooms);
@@ -440,15 +440,23 @@ public class RoomPool
 
     public IEnumerable<RoomExitType> GetItemRoomShapes()
     {
-        var keys = ItemRoomsByShape.Keys;
         // workaround for our map type not having a deterministic order
-        return RoomExitTypeExtensions.ALL.Where(keys.Contains);
+        return RoomExitTypeExtensions.ALL.Where(shape => GetItemRoomsForShape(shape).Count > 0);
     }
 
     public List<Room> GetItemRoomsForShape(RoomExitType itemRoomExitType)
     {
         return ItemRoomsByShape.GetValueOrDefault(itemRoomExitType, []);
     }
+
+    /// <summary>Rooms whose layout is used. They come back when no other room of their shape is left.
+    /// Null if layouts may not repeat.</summary>
+    private List<Room>? usedLayouts;
+
+    public bool ReusesLayouts => usedLayouts != null;
+
+    /// <summary>With No Duplicate Rooms (By Layout), use unique layouts first, and then rooms that only have a unique name.</summary>
+    public void ReuseLayouts() => usedLayouts = [];
 
     public void RemoveDuplicates(RandomizerProperties props, Room roomThatWasUsed)
     {
@@ -465,14 +473,22 @@ public class RoomPool
         if (props.NoDuplicateRoomsBySideview)
         {
             var dupeGroup = roomThatWasUsed.DuplicateGroup;
+            var name = roomThatWasUsed.Name;
             if (!string.IsNullOrWhiteSpace(dupeGroup))
             {
+                usedLayouts?.AddRange(NormalRooms.Where(room => RoomMatchesIncludingLinked(room, i => i.DuplicateGroup == dupeGroup)));
                 RemoveRooms(room => room.DuplicateGroup == dupeGroup);
             }
             else
             {
-                var name = roomThatWasUsed.Name;
                 RemoveRooms(room => room.Name == name);
+            }
+            if (usedLayouts != null)
+            {
+                usedLayouts.RemoveAll(room => RoomMatchesIncludingLinked(room, i => i.Name == name));
+                var shapesLeft = NormalRooms.Select(room => (GetMergedExitType(room), room.IsDropZone)).ToHashSet();
+                NormalRooms.AddRange(usedLayouts.Where(room => !shapesLeft.Contains((GetMergedExitType(room), room.IsDropZone))));
+                usedLayouts.RemoveAll(NormalRooms.Contains);
             }
             //this logic gets messy with mirrored sideviews (using above solution instead)
             //var sideviewBytes = roomThatWasUsed.SideView;
