@@ -26,6 +26,7 @@ Seeds and items:
 - Items you start with could appear again in the world.
 - Random starting items could go over the Starting Item Limit or replace a Candle or Cross that you chose.
 - Prevent Spell Item Chains could still leave a chain.
+- With a start inside a palace, some seeds could not be finished: an item you needed, such as the Raft, was behind locked doors without enough keys. The palace's own keys are now enough to reach such an item. With Locked Doors Block Fairy, mixes that shuffle neither the overworld items nor the palace items can now fail with an error more often.
 - With Item Guardian, some palaces had only one item room layout to choose from, so it could repeat.
 - When the overworld cannot be built, the seed now starts over up to three times.
 
@@ -73,6 +74,7 @@ In the app and tools:
 - Mario Mode does not fit in the game with every option. Gauntlet and Mario Mode do not fit together with Flute Warp or Randomize Knockback, and often not with Restart at Palaces on Game Over or Encounter Rate on Random. The seed fails, and the app tells you which options you can turn off.
 - Option mixes that cannot work stop with an error. This can take about a minute.
 - With Locked Doors Block Fairy, some mixes needed the Raft to reach the Magic Key and the Magic Key to reach the Raft. The app now refuses them at once and says what to change.
+- If you start inside a palace with Fairy or Magic Key logic, spend its small keys there. They also open doors in other palaces, and the logic counts on you having them.
 
 ## Known issues
 

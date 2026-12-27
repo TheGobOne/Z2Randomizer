@@ -50,6 +50,7 @@ Seeds and items:
 - Keys Per Palace could put a new key in a bad spot in a room, such as over lava. [initsu]
 - A custom room pool that cannot fill a palace now gets up to five more tries before you see an error. [TheGobOne]
 - Locked Doors Block Fairy could need the Magic Key to get the Raft, and the Raft to get the Magic Key. The app now refuses that mix at once and says what to change. [TheGobOne, next beta]
+- With a start inside a palace, some seeds could not be finished, because the logic did not check that palace's locked doors. [TheGobOne, next beta]
 - Boss Rooms Exit to: More Palace did nothing in most Mirror palaces. [TheGobOne, next beta]
 - Item Guardian could repeat an item room layout in one palace. [TheGobOne, next beta]
 - No Duplicate Rooms did not see that some item rooms are copies: the miniboss item rooms [initsu] and Guardian Door Hall [TheGobOne, next beta].

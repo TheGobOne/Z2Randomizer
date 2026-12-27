@@ -1442,7 +1442,8 @@ public class Palace(int number, bool palaceItemsAreShufflable)
     /// <param name="props">Resolved randomizer properties used for palace key logic.</param>
     /// <param name="initialRequireables">The requirements satisfied on entry to the palace.</param>
     /// <param name="shufflableItemsOnly">Whether to return an empty list for a palace with fixed items.</param>
-    public List<Collectable> GetGettableItems(RandomizerProperties props, IReadOnlyCollection<RequirementType> initialRequireables, bool shufflableItemsOnly)
+    /// <param name="ownKeysOnly">Whether the palace's own small keys have to open its locked doors, whatever the key logic.</param>
+    public List<Collectable> GetGettableItems(RandomizerProperties props, IReadOnlyCollection<RequirementType> initialRequireables, bool shufflableItemsOnly, bool ownKeysOnly = false)
     {
 #if Z2R_DIAGNOSTICS
         long call = ++itemBfsCalls;
@@ -1458,20 +1459,20 @@ public class Palace(int number, bool palaceItemsAreShufflable)
             return [];
         }
         HashSet<RequirementType> requireables = [.. initialRequireables];
-        bool checkKeys = props.RequiresSmallKeyValidation(Number);
+        bool checkKeys = ownKeysOnly || props.RequiresSmallKeyValidation(Number);
+        if (checkKeys)
+        {
+            if (!ownKeysOnly && !KeyLogicSolved)
+            {
+                throw new Exception("Key logic granted all requireables should have been solved at this point");
+            }
+            if (!CanOpenReachableDoors(requireables))
+            {
+                return [];
+            }
+        }
         if (props.KeyLogic == KeyLogicOption.KEYS_PER_PALACE_SOLVABLE)
         {
-            if (checkKeys)
-            {
-                if (!KeyLogicSolved)
-                {
-                    throw new Exception("Key logic granted all requireables should have been solved at this point");
-                }
-                if (!CanOpenReachableDoors(requireables))
-                {
-                    return [];
-                }
-            }
             // Every reachable door can be opened; add KEY to requireables.
             // If BlockersAnywhere is off, P6 location has MAGIC_KEY in AccessRequirements.
             // GP is not covered by key logic. (Rooms with required locked doors are removed from the pool.)

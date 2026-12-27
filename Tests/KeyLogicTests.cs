@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Z2Randomizer.RandomizerCore;
+using Z2Randomizer.RandomizerCore.Overworld;
 using Z2Randomizer.RandomizerCore.Sidescroll;
 using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
@@ -553,6 +554,37 @@ public class KeyLogicTests
         CollectionAssert.AreEqual(new[] { Collectable.GLOVE }, palace.GetGettableItems(props, [], false));
         CollectionAssert.AreEqual(new[] { Collectable.GLOVE, Collectable.LARGE_BAG },
             palace.GetGettableItems(props, [RequirementType.UPSTAB], false));
+    }
+
+    //  E--Door--Raft
+    [TestMethod]
+    [DataRow(KeyLogicOption.FAIRY_OR_MAGICKEY, 0, false, false, DisplayName = "No key for the door")]
+    [DataRow(KeyLogicOption.FAIRY_OR_MAGICKEY, 1, false, true, DisplayName = "The palace's own key opens the door")]
+    [DataRow(KeyLogicOption.FAIRY_OR_MAGICKEY, 0, true, true, DisplayName = "Magic Key opens the door")]
+    [DataRow(KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, 0, false, false, DisplayName = "Keys Per Palace, Palace 6, no key for the door")]
+    [DataRow(KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, 1, false, true, DisplayName = "Keys Per Palace, Palace 6, own key")]
+    public void StartPalaceNeedsItsOwnKeysBeforeItsEntryRequirementIsMet(KeyLogicOption keyLogic, int keys, bool magicKey, bool expected)
+    {
+        var entrance = MakeRoom("E", keys: keys, isEntrance: true);
+        var door = MakeRoom("Door", lockedDoors: 1);
+        var raft = MakeRoom("Raft");
+        raft.Collectable = Collectable.RAFT;
+        entrance.Right = door;
+        door.Right = raft;
+        var palace = MakePalace(entrance, door, raft);
+        palace.Number = 6;
+        palace.ItemRooms.Add(raft);
+        // Link can only be here without the Magic Key when he starts here.
+        var location = new Location(LocationID.WEST_PALACE1, 0, 0, 0, Continent.WEST)
+        {
+            Palace = palace,
+            AccessRequirements = new([RequirementType.MAGIC_KEY]),
+        };
+        var props = new RandomizerProperties { KeyLogic = keyLogic, BlockersAnywhere = false, BossItem = false };
+        HashSet<RequirementType> requireables = magicKey ? [RequirementType.KEY, RequirementType.MAGIC_KEY] : [RequirementType.KEY];
+
+        CollectionAssert.AreEqual(expected ? new[] { Collectable.RAFT } : [],
+            new GettableItemSet.Builder().Build().GetGettableItemsAt(props, location, requireables).ToArray());
     }
 
     [TestMethod]

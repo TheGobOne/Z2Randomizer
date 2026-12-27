@@ -124,7 +124,9 @@ public sealed class GettableItemSet
             return cached.GettableItems;
         }
 
-        List<Collectable> gettableItemsAtPalace = palace.GetGettableItems(props, requireables, false);
+        // Link can only be in a palace without its entry requirement (Magic Key, or Fairy) when he starts there.
+        bool ownKeysOnly = !location.AccessRequirements.AreSatisfiedBy(requireables);
+        List<Collectable> gettableItemsAtPalace = palace.GetGettableItems(props, requireables, false, ownKeysOnly);
         palaceCache[palace] = new(
             gettableItemsAtPalace.Count == palace.ItemRooms.Count,
             requireables.ToFrozenSet(),
