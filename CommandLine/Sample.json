@@ -1,7 +1,7 @@
 {
 "AllowConnectionCavesToBeBlocked": false,
 "AllowUnsafePathEncounters": false,
-"AttackEffectiveness": "DEFAULT",
+"AttackEffectiveness": "VANILLA",
 "AttackLevelCap": 8,
 "BeamSprite": "DEFAULT",
 "BeepFrequency": "Off",
@@ -103,7 +103,7 @@
 "ShuffleAttackExperience": false,
 "ShuffleDripperEnemy": false,
 "ShuffleEncounters": false,
-"ShuffleEnemyHP": false,
+"ShuffleEnemyHP": "VANILLA",
 "ShuffleBossHP": "VANILLA",
 "ShuffleGP": false,
 "ShuffleItemDropFrequency": true,

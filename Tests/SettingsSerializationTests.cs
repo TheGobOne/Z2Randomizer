@@ -239,4 +239,14 @@ public class SettingsSerializationTests
         public RomFileViewModel RomFileViewModel { get; set; } = new();
         public SaveNewPresetViewModel SaveNewPresetViewModel { get; set; } = new();
     }
+
+    [TestMethod]
+    public void CommandLineSampleConfigurationLoads()
+    {
+        // The -c example must read with the same strict reader the command line uses.
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(dir.FullName, "CommandLine", "Sample.json"))) { dir = dir.Parent!; }
+        var json = File.ReadAllText(Path.Combine(dir.FullName, "CommandLine", "Sample.json"));
+        Assert.IsNotNull(JsonSerializer.Deserialize(json, SerializationContext.ConfigurationReadTypeInfo));
+    }
 }
