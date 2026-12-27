@@ -1,76 +1,85 @@
-Gob Stuff beta 2 is a test build of Zelda II Randomizer. It adds the Gauntlet Great Palace and a stronger enemy at every guarded item, and it fixes many option mixes that never finished generating. It is built on the `testing` branch of initsu/Z2Randomizer (commit 495c885e) and is not an official release.
+Gob Stuff beta 3 is a test build of Zelda II Randomizer. It fixes the bugs that a test of the whole program found after beta 2. It is built on the `testing` branch of initsu/Z2Randomizer (commit 495c885e) and is not an official release.
 
 ## Install
 
-1. Download `Z2Randomizer-gob-stuff-beta-2-Windows.zip` below and unzip it to a new folder. Do not use Program Files.
-2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-2]`. If Windows SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
+1. Download `Z2Randomizer-gob-stuff-beta-3-Windows.zip` below and unzip it to a new folder. Do not use Program Files.
+2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-3]`. If Windows SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
 
-To keep your beta 1 settings, copy the `Settings` folder from beta 1 into the new folder. Also copy your own files from `RoomPools`, `Rooms` and `Music`. The beta does not change your normal Z2R settings, and it does not check for updates.
-
-## New
-
-- New Gauntlet style for the Great Palace. Fight all the previous bosses before unlocking Thunderbird and Dark Link. This is a very challenging setting and it is highly recommended to have Shield and Life spells and not be under leveled.
-- New Normal Palace Style: Random (Euclidean, Per Palace). Each palace is one of Sequential, Random Walk, Vanilla-Weighted, Tower or Mirror.
-- The Blue Iron Knuckle item guardian has been retired. A strong enemy blocks the way.
-- Item Guardian and Boss Guardian work in every generated palace style. Tower palaces can now have a Boss Guardian.
-- Continued to curate Gob's Room custom room YAML.
+To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the new folder. Also copy your own files from `RoomPools`, `Rooms` and `Music`. The beta does not change your normal Z2R settings, and it does not check for updates.
 
 ## Changed
 
-- Link Feet no longer works: turning around at the screen edge as Link now puts you back on the side of the encounter tile that you left through. Fairy Feet still works.
-- Mirror palaces have at least 10 rooms, or 12 with Item Guardian on, and at most 3 item rooms.
-- Option mixes that cannot work now stop with an error. This can take more than a minute.
+- The same seed and flags can give a different game than in beta 2. Everyone in a race needs the same beta.
+- When the Great Palace runs out of rooms for No Duplicate Rooms (By Layout), the program builds the remaining rooms with No Duplicate Rooms (By Layout and Enemy Set). It tells you when it did this and how to avoid it. In beta 2 these seeds failed.
+- Mirror palaces with Item Guardian always exit to the overworld after the boss.
+- With Instant Kill, no boss or enemy has more health than one hit takes. Rebonack and Thunderbird still need two hits.
+- Options that do nothing with your other settings are now turned off in the app: Great Palace length and Minimum Path to Dark Link with the Gauntlet, Random Styles Allow Vanilla with Random (Euclidean, Per Palace), and both dash options in Mario Mode.
+- Generate resets options that your other settings turn off, so the settings on the screen can change when you press it.
+- Maps are built faster. A slow seed went from 58 to 17 seconds.
 
 ## Fixed
 
-Seeds:
+Seeds and items:
 
-- Many option mixes never finished generating, such as short Mirror palaces with more than one item room, a Chaos Great Palace, or palaces that swap continents without an item shuffle.
-- The Random% preset always failed.
-- Seeds crashed with Bagu's Letter in the shuffle and the other quest items out of it.
-- Some seeds with palaces that swap continents could not be beaten, because the Magic Key was needed at the wrong palace.
-- Reconstructed palaces could get only one side of a two-part room.
-- A custom room pool that cannot fill a palace now gets up to five more tries before you see an error.
+- Include P-Bag Caves in Item Shuffle turned the two extra-large P-bags into large ones.
+- Boss Rooms Exit to: More Palace did nothing in most Mirror palaces.
+- Items you start with could appear again in the world.
+- Random starting items could go over the Starting Item Limit or replace a Candle or Cross that you chose.
+- Prevent Spell Item Chains could still leave a chain.
+- With Item Guardian, some palaces had only one item room layout to choose from, so it could repeat.
+- When the overworld cannot be built, the seed now starts over up to three times.
+
+Hints and spoiler:
+
+- The Bagu and Upstab hints could be wrong. A hint could also name a Candle or Cross that is not in the game.
+- The spoiler now lists the real number of rooms in a shortened vanilla palace.
 
 In the game:
 
-- Link's hurt sound and the laugh at game over played wrong data. Some Mario Mode seeds still have the wrong hurt sound.
+- Randomize Knockback made Link a little too fast at top speed.
+- The Dash spell, Dash Always On and Randomize Knockback could freeze Link's walking animation.
+- After a fight with the harder Carock, shots of other bosses could curve.
+- Playing the flute in the same moment as entering a town or cave could leave bad data behind with Flute Warp.
 
 In the program:
 
-- A settings file that cannot be read was replaced without a word. The program now tells you and keeps the old file with `.bad` at the end of its name.
-- The spoiler map showed wrong pictures for the trophy, medicine and child.
-- Long tooltips now wrap.
+- Pressing Cancel in Choose ROM Save Folder cleared the folder.
+- The Random character sprite kept its first pick for the next seeds. If you copy your settings from beta 2, choose Random again.
+- Output file names without `.nes` are corrected, so a spoiler no longer overwrites another one.
+- A seed is made even if the settings cannot be saved. The program now also names a music file that does not load, and tells you when it cannot write to its folder.
+- Many tooltips had wrong ranges, lists or option names.
+- Wiki links in the dark theme and the Hints tab in the light theme are easier to read. Lists, number boxes and text boxes now have names for screen readers.
+- The Rooms folder's README has a full list of the room file fields.
 
-## Already in beta 1
+## Already in beta 2
 
+- The Gauntlet Great Palace. Fight all the previous bosses before unlocking Thunderbird and Dark Link. It is very challenging. Have the Shield and Life spells and enough levels.
 - Item Guardian and Boss Guardian on the Palaces tab. The key door in front of a palace item, or behind a palace boss, becomes a red door. No key opens it and Fairy cannot pass it. It opens when you kill the enemy that guards it.
-- Fire Spell 50/50 Random/Dash: Pair With Random or Replace With Dash, with an equal chance of each.
-- A dragon head above the entrance of Palace 6, so you can tell it from Palace 3 at the door.
-- Your own room pools: files in the RoomPools folder, a Pool File drop-down and a Create custom rooms button on the Palaces tab.
-- Gob's Rooms.yaml comes with the program. To use it, set Room Pool to Custom on the Palaces tab, then pick it under Pool File.
+- Random (Euclidean, Per Palace) as a Normal Palace Style.
+- Your own room pools: files in the RoomPools folder, a Pool File drop-down and a Create custom rooms button on the Palaces tab. Gob's Rooms.yaml comes with the program. To use it, set Room Pool to Custom, then pick it under Pool File.
+- Fire Spell 50/50 Random/Dash, and a dragon head above the entrance of Palace 6.
 
 ## Please test
 
 - Set GP Palace Style to Gauntlet and play the Great Palace to the end. Each blue door should stay shut until the bosses before it are dead.
-- Turn on Item Guardian and Boss Guardian, and play a few palaces in different palace styles. The red door should stay shut until the enemy that guards it is dead. No key should open it, and Fairy should not pass it.
+- Turn on Item Guardian and Boss Guardian, and play a few palaces in different palace styles. The red door should stay shut until the enemy that guards it is dead.
+- Turn on No Duplicate Rooms (By Layout) and play the Great Palace.
 - Tell us about any crash, any wrong graphics in a boss fight, and any seed you cannot finish.
 
 ## Things to know
 
-- Flag strings from beta 1 load in beta 2, but the same seed and flags can give a different game. Flag strings from other Z2R versions may load with different options, so do not use them.
+- Flag strings from beta 1 and beta 2 load in beta 3. Flag strings from other Z2R versions may not load, or may load with different options, so do not use them.
 - The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
-- Mario Mode does not fit in the game with every option. Gauntlet and Mario Mode do not fit together with Flute Warp, Restart at Palaces on Game Over, Randomize Knockback, or Encounter Rate on Random. Mario Mode, Flute Warp and a guardian option often do not fit with Randomize Knockback or Encounter Rate on Random. The seed fails, and the program tells you which options you can turn off.
-- With Item Rooms Per Palace on Random (Include Zero), some seeds take more than a minute to generate.
+- Mario Mode does not fit in the game with every option. Gauntlet and Mario Mode do not fit together with Flute Warp or Randomize Knockback, and often not with Restart at Palaces on Game Over or Encounter Rate on Random. The seed fails, and the program tells you which options you can turn off.
+- Option mixes that cannot work stop with an error. This can take about a minute.
 
 ## Known issues
 
 You do not need to report these:
 
-- With Include P-Bag Caves in Item Shuffle on, the two extra-large P-bags become large ones.
-- Boss Rooms Exit to: More Palace does nothing in Mirror palaces, unless Room Pool is Other.
-- The Random character sprite picks one sprite and keeps it for the next seeds.
-- Changing Normal Palace Style to Vanilla and back clears Item Guardian and Boss Guardian.
+- Some Mario Mode seeds have the wrong hurt sound.
+- A few option mixes cannot build the Great Palace. The error says what you can change.
+- With Locked Doors Block Fairy on and Shuffle Overworld Items off, vanilla palaces often cannot be built, because every palace needs the Magic Key and the Raft is inside a palace.
 
 ## Report a bug
 
