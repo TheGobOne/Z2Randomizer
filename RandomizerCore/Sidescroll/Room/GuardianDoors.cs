@@ -24,7 +24,7 @@ internal static class GuardianDoors
 
     /// <summary>
     /// Marks a room whose door opens when bosses in other rooms are dead (see <see cref="GauntletPalaceGenerator"/>).
-    /// Its table id is <see cref="GateRowId"/> plus the number of gauntlet bosses that must be dead: 3 more for each gate.
+    /// Its table id is <see cref="GateRowId"/> plus the number of gauntlet bosses, which must all be dead.
     /// </summary>
     internal const string GateTag = "GauntletGate";
     internal const byte GateRowId = 0x40;
@@ -71,7 +71,6 @@ internal static class GuardianDoors
     internal static List<(byte Key, byte Id)> PlacedGuardians(IEnumerable<Room> placedRooms)
     {
         List<(byte Key, byte Id)> rows = [];
-        int gates = 0;
         foreach (Room room in placedRooms.Where(room => room.Enabled && IsGuardianRoom(room)))
         {
             bool gate = room.HasTag(GateTag);
@@ -80,7 +79,7 @@ internal static class GuardianDoors
             {
                 throw new ImpossibleException($"Guardian room {room.Name} has {guardians} guardians, not 1.");
             }
-            rows.Add((RoomKey(room), gate ? (byte)(GateRowId + 3 * ++gates) : room.HasTag(BossTag) ? BossRowId : GuardianEnemyId));
+            rows.Add((RoomKey(room), gate ? (byte)(GateRowId + placedRooms.Count(GauntletPalaceGenerator.IsGauntletBossRoom)) : room.HasTag(BossTag) ? BossRowId : GuardianEnemyId));
         }
         rows.Sort();
         return rows;

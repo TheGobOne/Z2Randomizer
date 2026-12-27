@@ -15,6 +15,8 @@ To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the ne
 
 - The same seed and flags can give a different game than in beta 2. Everyone in a race needs the same beta.
 - When the Great Palace runs out of rooms for No Duplicate Rooms (By Layout), the app builds the remaining rooms with No Duplicate Rooms (By Layout and Enemy Set). It tells you when it did this and how to avoid it. In beta 2 these seeds failed.
+- The Gauntlet has a new layout: a small hub in the center and one on each side, with three bosses around each side hub. You can fight them in any order. The blue door below the center opens when all six are dead. Its room has a fairy, a red jar and a statue of Thunderbird.
+- Each Gauntlet boss has a new room, and Rebonack now rides in from the left.
 - Mirror palaces with Item Guardian always exit to the overworld after the boss.
 - With Instant Kill, no boss or enemy has more health than one hit takes. Rebonack and Thunderbird still need two hits.
 - Options that do nothing with your other settings are now greyed out in the app: Great Palace length and Minimum Path to Dark Link with the Gauntlet, Random Styles Allow Vanilla with Random (Euclidean, Per Palace), and both dash options in Mario Mode.
@@ -75,7 +77,7 @@ In the app and tools:
 
 ## Please test
 
-- Set GP Palace Style to Gauntlet and play the Great Palace to the end. Each blue door should stay shut until the bosses before it are dead.
+- Set GP Palace Style to Gauntlet and play the Great Palace to the end. The blue door should stay shut until all six bosses are dead.
 - Turn on Item Guardian and Boss Guardian, and play a few palaces in different palace styles. The red door should stay shut until the enemy that guards it is dead.
 - Turn on Shuffle Item Guardians and fight the bosses that are not in their own palace. Tell us about any wrong graphics or colors.
 - Turn on No Duplicate Rooms (By Layout) and play the Great Palace.

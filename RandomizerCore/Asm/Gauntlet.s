@@ -5,14 +5,15 @@
 ; runs its enemies, that copy is mapped. All other code still sees bank 5.
 ;
 ; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW, GAUNTLET_HELMETHEAD_ROW,
-; GAUNTLET_CAROCK_ROW and GAUNTLET_REBONACK_ROW, and DARK_LINK_MAP when Dark Link fights before Thunderbird.
-; It appends three lists. Row 1 is the first gauntlet boss room, row 0 is any other room:
+; GAUNTLET_CAROCK_ROW, GAUNTLET_REBONACK_ROW and GAUNTLET_STATUE_CHR_BANK, and DARK_LINK_MAP when Dark Link fights
+; before Thunderbird. It appends BrickPaletteTiles (see the statue) and three lists.
+; Row 1 is the first gauntlet boss room, row 0 is any other room:
 ; GauntletMaps: the room's map number (starts at row 1)
 ; GauntletSpriteBanks: the boss palace's sprite bank 6 (starts at row 1). The boss is in the two 1 KB banks before it
 ; GauntletEnemyTables: high byte of the room's enemy tables (starts at row 0)
 
 .include "z2r.inc"
-.import SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank
+.import SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank, RestoreBgChrBank
 .export LoadGauntletSpriteBanks
 .export IsGauntletRoom, IsNotThunderbird
 .export GauntletMaps
@@ -22,6 +23,7 @@ RunEnemies := $d5a7
 LifeDamageTable := $e2ae
 ENEMY_TABLES = $6d00
 ENEMY_TABLES_SIZE = $2a1
+StatueInRoom := PreviousRegionNumber ; unused in the randomizer. 1 from the statue's drawing until the room's graphics banks are set
 
 .segment "PRG7"
 
@@ -104,29 +106,26 @@ LoadRoomEnemyTables:
     bne @Done
     jsr SwapToEnemyPRG
     jsr FindGauntletRow
-    lda GauntletEnemyTables,y
-    sta zp_01
-    lda #>ENEMY_TABLES
+    ; The first pass copies the part of a page at the start, the other two copy whole pages.
+    ldx GauntletEnemyTables,y
+    dex
+    stx zp_01
+    lda #>ENEMY_TABLES - 1
     sta zp_03
-    ldy #0
-    sty zp_00
-    sty zp_02
-    ldx #>ENEMY_TABLES_SIZE
-@Page:
+    lda #<ENEMY_TABLES_SIZE
+    sta zp_00
+    sta zp_02
+    ldy #<-ENEMY_TABLES_SIZE
+    ldx #>ENEMY_TABLES_SIZE + 1
+@Copy:
     lda (zp_00),y
     sta (zp_02),y
     iny
-    bne @Page
+    bne @Copy
     inc zp_01
     inc zp_03
     dex
-    bne @Page
-@Rest:
-    lda (zp_00),y
-    sta (zp_02),y
-    iny
-    cpy #<ENEMY_TABLES_SIZE
-    bne @Rest
+    bne @Copy
     jsr SwapToSavedPRG
 @Done:
     lda $075a           ; the instruction replaced by the hook
@@ -147,13 +146,13 @@ LoadGauntletSpriteBanks:
     dex
     dey
     bpl @Next
-    ; An MMC5 quirk: a background bank has to be written after the sprite banks.
-    lda CurrentCHRBank
-    asl
-    asl
-    adc #4              ; carry is clear
-    sta BgChrBank0Reg
+    jsr RestoreBgChrBank
 @Normal:
+    lsr StatueInRoom
+    bcc @NoStatue
+    lda #GAUNTLET_STATUE_CHR_BANK
+    sta BgChrBank0Reg
+@NoStatue:
     jmp CheckToOverwriteChrBank
 
 ; Vanilla picks the dying boss's sparks by palace, not by bank. In the wrong bank this jump
@@ -220,7 +219,8 @@ ProjectileDamage:
     jmp $e30d
 
 ; Rebonack can't be downstabbed. The sword bounces off, as it does on a shield: the code at $e654 plays the
-; clink and bounces Link. Link's state $80 is 9 during a downstab and $0b is 0 for a sword hit.
+; clink and bounces Link. Link's state $80 is 9 during a downstab and $0b is 0 for a sword hit. Y is the enemy's
+; type. Type 1 is an item, and Link can downstab what Rebonack drops.
 ; Mario mode has its own code at $e6f3, and the stomp is Mario's main attack, so it still works there.
 .ifndef ENABLE_Z2_MARIO
 .org $e6f3
@@ -233,6 +233,8 @@ NoDownstabOnRebonack:
     bne @Normal
     lda $0b
     bne @Normal
+    cpy #1
+    beq @Normal
     tya
     pha
     jsr FindGauntletRow
@@ -250,6 +252,62 @@ NoDownstabOnRebonack:
     cmp #$08
     rts
 .endif ; ENABLE_Z2_MARIO
+
+; The fairy floats exactly opposite the dragon head. Room data can only place her in steps of 16 pixels, so add 4 to X
+; and Y. She is drawn 10 to 14 pixels below her position, so in the room data she is one row above the head.
+.segment "PRG5"
+.org $9445
+    .word FairyInit
+.reloc
+FairyInit:
+    lda EnemyXPositionLo,x
+    ora #4
+    sta EnemyXPositionLo,x
+    lda EnemyYPositionLo,x
+    ora #4
+    sta EnemyYPositionLo,x
+    rts
+
+; Thunderbird's statue in the gate room is room object 4, five tiles high from its row to row 9. ROM.DrawThunderbirdStatue
+; makes its graphics, which replace the room's first background bank (only the dragon head uses that one). Its 15 tile
+; codes run down the three columns. They follow the 17 codes of the brick palette, so the statue has the palace's color.
+STATUE_CODE = $51
+GetMapPosition := $c944     ; Y = where the room object is in the map at ($0e)
+StoreCodeAndMoveDown := $df56
+.org $813b
+    .word DrawStatue
+.org $8502                  ; the tiles of codes $40 to $7f
+    .word BrickPaletteTiles
+.reloc
+DrawStatue:
+    ldx #STATUE_CODE
+@Column:
+    jsr GetMapPosition
+@Row:
+    txa
+    jsr StoreCodeAndMoveDown
+    inx
+    cpy #$a0
+    bcc @Row
+    inc $0730               ; the object's column
+    cpx #STATUE_CODE + 15
+    bne @Column
+    inc StatueInRoom
+    rts
+
+; Codes from the first brick on are solid. The statue's codes come after it, but Link walks past the statue.
+.org $8516
+    jmp IsSolid
+.reloc
+IsSolid:
+    cmp #STATUE_CODE
+    bcc @Compare
+    cmp #$80
+    bcc @Done
+@Compare:
+    cmp $834b,y
+@Done:
+    rts
 
 ; Dark Link before Thunderbird. His code counts its steps in $63: 0 waits for Link, 1 to 3 are the fight, 4 is his
 ; end, 5 to 7 are the Triforce scene that ends the game. In room DARK_LINK_MAP he stops before step 5 and lets Link

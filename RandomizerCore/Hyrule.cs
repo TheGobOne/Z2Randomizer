@@ -589,7 +589,7 @@ public class Hyrule
             UpdateRom();
             if (props.PalaceStyles[6] == PalaceStyle.GAUNTLET)
             {
-                byte helmetheadMap = palaces[6].AllRooms.First(room => GauntletPalaceGenerator.IsGauntletBossRoom(room) && room.Boss == Boss.HELMETHEAD).Map;
+                byte MapOf(Boss boss) => palaces[6].AllRooms.First(room => GauntletPalaceGenerator.IsGauntletBossRoom(room) && room.Boss == boss).Map;
                 // Without Hard Bosses, the copy gets Harder Carock from a scratch assembly, so bank 4 keeps its own Carock.
                 byte[]? bank4WithHarderCarock = null;
                 if (!props.HardBosses)
@@ -597,7 +597,8 @@ public class Hyrule
                     using Assembler carock = CreateAssemblyEngine(withFreeSpace: false);
                     bank4WithHarderCarock = await ROMData.HarderCarockBank4(carock);
                 }
-                ROMData.BuildGauntletBossBank(randomizedStats, props.AttackEffectiveness == AttackEffectiveness.OHKO, helmetheadMap, bank4WithHarderCarock);
+                ROMData.BuildGauntletBossBank(randomizedStats, props.AttackEffectiveness == AttackEffectiveness.OHKO, MapOf(Boss.HELMETHEAD), MapOf(Boss.BARBA), bank4WithHarderCarock);
+                ROMData.DrawThunderbirdStatue();
             }
 
             byte[] z2Hash;
@@ -3910,7 +3911,7 @@ FlagHudUpdate:
         rom.ChangeLavaKillPosition(engine);
         rom.FixItemPickup(engine, props.FastItemPickup);
         rom.CollisionFixes(engine);
-        rom.FixSideviewTransitions(engine);
+        rom.FixSideviewTransitions(engine, onePageRooms: props.PalaceStyles[6] == PalaceStyle.GAUNTLET);
         rom.PreventLinkFeet(engine);
         if (!randomizeMusic) // custom music already optimizes the overworld similarly
         {

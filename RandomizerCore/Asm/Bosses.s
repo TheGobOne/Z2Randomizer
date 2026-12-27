@@ -5,7 +5,7 @@
 .include "z2r.inc"
 .import SwapCHR
 .import IncKeysForCurrentPalace
-.export CheckToOverwriteChrBank
+.export CheckToOverwriteChrBank, RestoreBgChrBank
 .if GAUNTLET
     .import IsGauntletRoom, IsNotThunderbird
 .endif
@@ -183,7 +183,7 @@ OverwriteSpriteCHRBank:
     cmp #$03 ; we are fighting a Horsehead since this is palace set 4
     beq @LoadHorsehead
         cmp #4
-        bne @Exit
+        bne OverwriteSpriteCHRBankExit
         lda #$18 * 4 + 4 ; CHR bank for rebo as mini boss
         bne @WriteCHRBanks ; unconditional (we can't use BIT $abs here safely)
 @LoadHorsehead:
@@ -194,6 +194,7 @@ OverwriteSpriteCHRBank:
     clc
     adc #1
     sta SpChrBank5Reg
+RestoreBgChrBank:
     ; due to an MMC5 issue, we need to write a bg bank as well.
     lda CurrentCHRBank
     asl
@@ -201,7 +202,7 @@ OverwriteSpriteCHRBank:
     ; clc ; carry is clear here
     adc #4
     sta BgChrBank0Reg
-@Exit:
+OverwriteSpriteCHRBankExit:
     rts
 
 ; Patch the enemy loading routine to check if the enemy is horsehead/rebo

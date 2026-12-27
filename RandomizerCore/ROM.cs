@@ -2302,9 +2302,10 @@ Test_Link_Hitbox_Continued:
 """);
     }
 
-    public void FixSideviewTransitions(Assembler asm)
+    public void FixSideviewTransitions(Assembler asm, bool onePageRooms = false)
     {
         var a = asm.Module();
+        if (onePageRooms) { a.Assign("ONE_PAGE_ROOMS", 1); }
         a.Code(/* lang=s */"""
 ; Make it possible to have 3-page wide rooms by making it so that you enter
 ; from the left only when the page is 0. The original code simply used the
@@ -2326,7 +2327,11 @@ GameMode10_EnterNewSideview := $cfb2
 ; Room-to-room entry.
 .org $cfc2
     and #$03             ; ensure we have A=EntryPage even for drops/elevators (not important, but need to fill the bytes anyway)
+.ifdef ONE_PAGE_ROOMS
+    jsr DetermineRoomFacing
+.else
     jsr DetermineFacing
+.endif
 
 SideviewHorizontalExitTouched := $e16f
 ; Vanilla's AND #$06 at $e16f detects a horizontal exit when either inner
@@ -2336,11 +2341,25 @@ SideviewHorizontalExitTouched := $e16f
 FREE_UNTIL $e177
 
 .reloc
+.ifdef ONE_PAGE_ROOMS
+; A one-page room (the Gauntlet's hub) has page 0 on both sides, so the exit decides. Y = the old room's map * 4 + the
+; exit slot, and slot 0 is the left exit: Link comes in from the right.
+DetermineRoomFacing:
+    bne FacingOne
+    ldx WorldNumber
+    cpx #$05
+    bne FacingZero
+    tya
+    and #$03
+    beq FacingOne
+    lda #$00
+.endif
 ; A=EntryPage; store facing 0 if EntryPage == 0, else 1.
 DetermineFacing:
-    beq @FacingZero
+    beq FacingZero
+FacingOne:
     lda #$01
-@FacingZero:
+FacingZero:
     sta EntryFacing
     rts
 
@@ -2648,6 +2667,7 @@ FaceExitSide:
             GAUNTLET_HELMETHEAD_ROW = {rooms.FindIndex(room => room.Boss == Boss.HELMETHEAD) + 1}
             GAUNTLET_CAROCK_ROW = {rooms.FindIndex(room => room.Boss == Boss.CAROCK) + 1}
             GAUNTLET_REBONACK_ROW = {rooms.FindIndex(room => room.Boss == Boss.REBONACK) + 1}
+            GAUNTLET_STATUE_CHR_BANK = {GauntletStatueChrBank}
 
             """ + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Gauntlet.s") + $"""
 
@@ -2656,6 +2676,10 @@ FaceExitSide:
             .segment "PRG5"
             .org $A53B
                 jmp $A541
+
+            .reloc
+            BrickPaletteTiles: ; the 17 codes the Great Palace has, then Thunderbird's statue
+                .byte {Bytes([.. GetBytes(0x142D7, 17 * 4).Select(tile => (int)tile), .. GauntletStatueTiles])}
 
             .segment "PRG7"
             .reloc
@@ -2671,13 +2695,58 @@ FaceExitSide:
             """, "gauntlet.s");
     }
 
+    private const int GauntletStatueChrBank = 0x7F; // blank and unused in the game
+    /// <summary>All 64 tiles of the bank except $34 to $37, the dragon head, which is in the same room.</summary>
+    private static readonly int[] GauntletStatueTiles = [.. Enumerable.Range(0, 0x34), .. Enumerable.Range(0x38, 8)];
+
+    /// <summary>
+    /// Draws Thunderbird as background tiles, for the statue in the Gauntlet's gate room. Call after everything that changes sprites.
+    /// </summary>
+    public void DrawThunderbirdStatue()
+    {
+        const int palaceTiles = ChrRomOffset + 0x34 * 0x400; // the Great Palace's sprites, which are its background tiles too
+        const int statue = ChrRomOffset + GauntletStatueChrBank * 0x400;
+
+        int Pixel(int tile, int x, int y) =>
+            (GetByte(palaceTiles + tile * 16 + y) >> (7 - x) & 1) | (GetByte(palaceTiles + tile * 16 + 8 + y) >> (7 - x) & 1) << 1;
+
+        // The palace's dark brick wall, behind him
+        var pixels = new int[48, 80];
+        for (int y = 0; y < 80; y++)
+        {
+            for (int x = 0; x < 48; x++) { pixels[x, y] = Pixel(0x68 + (x / 8 + y / 8) % 2, x % 8, y % 8); }
+        }
+        // His left half is 13 sprites of 8 by 16 pixels, and his right half is the mirror image.
+        (int X, int Y)[] sprites = [(0, 0), (8, 0), (16, 0), (0, 15), (8, 16), (16, 16), (0, 30), (8, 32), (16, 32), (8, 48), (16, 48), (8, 64), (16, 64)];
+        for (int i = 0; i < sprites.Length * 16 * 8; i++)
+        {
+            var (left, top) = sprites[i / 128];
+            int x = left + i % 8, y = top + i % 128 / 8;
+            int color = Pixel(0x0E + i / 64, i % 8, i / 8 % 8);
+            if (color != 0) { pixels[x, y] = pixels[47 - x, y] = color; }
+        }
+        // Tiles in the order of BrickPaletteTiles: down each column of blocks, and in a block top left, bottom left, top right, bottom right
+        var tiles = GetBytes(palaceTiles, 0x400);
+        foreach (int tile in GauntletStatueTiles) { Array.Clear(tiles, tile * 16, 16); }
+        for (int y = 0; y < 80; y++)
+        {
+            for (int x = 0; x < 48; x++)
+            {
+                int row = GauntletStatueTiles[x / 16 * 20 + y / 16 * 4 + x / 8 % 2 * 2 + y / 8 % 2] * 16 + y % 8;
+                tiles[row] |= (byte)((pixels[x, y] & 1) << (7 - x % 8));
+                tiles[row + 8] |= (byte)((pixels[x, y] >> 1) << (7 - x % 8));
+            }
+        }
+        Put(statue, tiles);
+    }
+
     /// <summary>
     /// Copies bank 4 to <see cref="GauntletRomBanks"/> and makes the bosses harder in the copy only,
     /// so palaces 1 to 6 keep their bosses. Call after everything else that writes to bank 4.
     /// </summary>
     /// <param name="bank4WithHarderCarock">Bank 4 with <c>BuffCarock.s</c>, from <see cref="HarderCarockBank4"/>. Null when Hard Bosses already added it to bank 4.</param>
     /// <remarks>docs/gauntlet-research.md explains the edits.</remarks>
-    public void BuildGauntletBossBank(StatRandomizer stats, bool ohko, byte helmetheadMap, byte[]? bank4WithHarderCarock = null)
+    public void BuildGauntletBossBank(StatRandomizer stats, bool ohko, byte helmetheadMap, byte barbaMap, byte[]? bank4WithHarderCarock = null)
     {
         const int bank4 = PrgRomOffs + 4 * 0x4000;
         int copy = PrgRomOffs + GauntletRomBanks[0] * 0x2000 - bank4; // add to a bank 4 offset to get the copy
@@ -2755,6 +2824,16 @@ FaceExitSide:
             throw new ImpossibleException("The Gauntlet found no unused bytes in the boss bank.");
         }
 
+        // Rebonack waits unseen at $0220, off the right edge of the arena, until the screen locks. In the Gauntlet Link
+        // comes in from the right and would hit him there, so start him at $00E0, off the left edge, facing and moving right.
+        // dec $3C,x / lda #$E0 / sta $4E,x / lda #1 / sta $60,x / lda #$10 / sta $71,x / rts
+        Edit(0x12FB2, [0xF6, 0x3C, 0xA9, 0x20],
+            [.. PlaceBytes([0xD6, 0x3C, 0xA9, 0xE0, 0x95, 0x4E, 0xA9, 0x01, 0x95, 0x60, 0xA9, 0x10, 0x95, 0x71, 0x60]), 0x60]);
+        // The screen locks when it shows the page before Rebonack's (P346CallScrollCheck). Make it the page after his.
+        int lockCheck = GetShort(0x1321F + copy, 0x1321E + copy) - 0x8000 + PrgRomOffs + 4 * 0x4000;
+        Edit(lockCheck + 6, [0xD6, 0x3C], [0xF6, 0x3C]);
+        Edit(lockCheck + 11, [0xF6, 0x3C], [0xD6, 0x3C]);
+
         // The flying heads spit every 64 frames, not every 128.
         Edit(0x13D79, [0xBD, 0x01, 0x04], PlaceBytes([0xBD, 0x01, 0x04, 0x0A, 0x60])); // lda $0401,x / asl a / rts
 
@@ -2802,6 +2881,13 @@ FaceExitSide:
         Edit(0x131A3, [0x90, 0x29], [0xEA, 0xEA]);
         Edit(0x132CB, [0x4A], [0xEA]);
         Edit(0x13340, [0x4A], [0xEA]);
+
+        // He comes up in one of three lava pits. Move them so that they are centered on the screen, as the room is.
+        Edit(0x13127, [0x18, 0x6B, 0xB8, 0x18, 0x6B, 0xB8, 0x18, 0xB8], [0x28, 0x78, 0xC8, 0x28, 0x78, 0xC8, 0x28, 0xC8]);
+
+        // A boss drops his item in the middle of the screen, which is a lava pit here. Move it to the ground right of the pit.
+        // lda MapNumber / cmp #room / bne done / lda #$A8 / sta $4E,x / done: jmp $D959, the routine that ran each frame before
+        Edit(0x1299F, [0x59, 0xD9], PlaceBytes([0xAD, 0x61, 0x05, 0xC9, barbaMap, 0xD0, 0x04, 0xA9, 0xA8, 0x95, 0x4E, 0x4C, 0x59, 0xD9])[1..]);
 
         // One-hit-KO mode picks boss health so that Rebonack still falls off his horse first.
         if (ohko) { return; }

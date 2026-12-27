@@ -6,13 +6,13 @@ namespace Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 
 /// <summary>
-/// Builds a Great Palace with all six bosses of palaces 1 to 6. Two hubs lead to three bosses each: one up,
-/// one down and one to the right. Behind the boss to the right, a gate stays closed until all three are dead.
-/// Dark Link and Thunderbird follow the second gate.
+/// Builds a Great Palace with all six bosses of palaces 1 to 6. The entrance leads down to a center hub with a hub on
+/// each side. Each side hub leads to three bosses: one up, one down and one at the far end. Below the center hub, a gate
+/// stays closed until all six are dead. Dark Link and Thunderbird follow the gate.
 /// </summary>
 /// <remarks>
 /// Asm/Gauntlet.s and <see cref="ROM.BuildGauntletBossBank"/> make the bosses work, and make them harder,
-/// in the Great Palace. Asm/GuardianDoor.s runs the gates.
+/// in the Great Palace. Asm/GuardianDoor.s runs the gate.
 /// The palace ends in the vanilla Dark Link room. Dark Link fights in <see cref="DarkLinkRoomName"/>, and the
 /// last room only plays the ending. Without Thunderbird he fights in the last room, as in every other palace style.
 /// </remarks>
@@ -41,47 +41,47 @@ internal class GauntletPalaceGenerator(PalaceRooms bundledRooms) : PalaceGenerat
             bottom.Up = top;
         }
 
-        Room last;
-        Room Append(string name)
+        static void Join(Room left, Room right)
         {
-            Room next = Add(name);
-            last.Right = next;
-            next.Left = last;
-            return last = next;
+            left.Right = right;
+            right.Left = left;
         }
 
-        // GauntletGate in GuardianDoor.s counts the boss rooms in the order they are added here.
-        void AppendHub(string above, string below, string right)
+        Room AddHub(string above, string below)
         {
-            Room hub = Append("GP 4 way refill room");
-            hub.Enemies = [5, 0x6C, 0x80, 0x51, 0x85]; // only the fairy and the red jar of this room
-            // The elevator command is $F1 $5p. Its low nibble p sets the car's start height: Y = $98 - 8p.
-            // p = 12 puts the car level with the upper floor, so Link can walk across the gap.
-            byte[] sideView = (byte[])hub.SideView.Clone();
-            int elevator = Array.IndexOf(sideView, (byte)0xF1);
-            if (elevator < 0 || sideView[elevator + 1] != 0x50) { throw new ImpossibleException("The Gauntlet hub has no elevator at the expected place."); }
-            sideView[elevator + 1] = 0x5C;
-            hub.SideView = sideView;
+            Room hub = Add("Gauntlet Hub");
             Stack(Add(above), hub);
             Stack(hub, Add(below));
-            Append(right);
-            Append("Gauntlet Gate");
+            return hub;
         }
 
-        palace.Entrance = Add("Vanilla GP Entrance");
+        Room center = AddHub("Vanilla GP Entrance", "Gauntlet Gate");
+        palace.Entrance = center.Up!;
         palace.Entrance.IsRoot = true;
-        last = Add("Gauntlet Connector");
-        Stack(palace.Entrance, last);
-        AppendHub("Gauntlet Horsehead", "Gauntlet Helmethead", "Gauntlet Rebonack");
-        AppendHub("Gauntlet Carock", "Gauntlet Gooma", "Gauntlet Barba");
-        if (!props.RemoveTbird)
-        {
-            Append(DarkLinkRoomName);
-            palace.TbirdRoom = Append("thunderbird 1");
-        }
-        palace.BossRoom = Append("Vanilla Dark Link Room");
 
-        palace.IsValid = palace.AllReachable(props)
+        Room leftHub = AddHub("Gauntlet Horsehead", "Gauntlet Helmethead");
+        Join(Add("Gauntlet Rebonack"), leftHub);
+        Join(leftHub, center);
+
+        Room rightHub = AddHub("Gauntlet Carock", "Gauntlet Gooma");
+        Join(center, rightHub);
+        Join(rightHub, Add("Gauntlet Barba"));
+
+        palace.BossRoom = Add("Vanilla Dark Link Room");
+        if (props.RemoveTbird)
+        {
+            Join(center.Down!, palace.BossRoom);
+        }
+        else
+        {
+            Room darkLink = Add(DarkLinkRoomName);
+            palace.TbirdRoom = Add("thunderbird 1");
+            Join(center.Down!, darkLink);
+            Join(darkLink, palace.TbirdRoom);
+            Join(palace.TbirdRoom, palace.BossRoom);
+        }
+
+        palace.IsValid = palace.AllReachable(props, allowMiniBossEnterGoingLeft: true)
             ? true
             : throw new ImpossibleException("The gauntlet has a room Link cannot reach.");
         return Task.FromResult(palace);

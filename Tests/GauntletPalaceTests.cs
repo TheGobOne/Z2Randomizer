@@ -17,7 +17,7 @@ public class GauntletPalaceTests
     [TestCategory("RequiresVanillaRom")]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task EachHubLeadsToThreeBossesAndAGate(bool removeTbird)
+    public async Task EachWingHasThreeBossesAndTheGateIsBelowTheCenter(bool removeTbird)
     {
         var rooms = new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(VanillaRomTestInputs.ReadBaseRom()));
         var props = new RandomizerProperties { RemoveTbird = removeTbird, ShufflePalaceItems = false, DropsMayBypassBosses = false, RequireTbird = false };
@@ -31,21 +31,34 @@ public class GauntletPalaceTests
             Assert.IsTrue(room.Down == null || room.Down.Up == room);
         }
 
-        var last = palace.Entrance!.Down!;
-        foreach (var (above, below, right) in new[] { (Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK), (Boss.CAROCK, Boss.GOOMA, Boss.BARBA) })
+        var center = palace.Entrance!.Down!;
+        foreach (var room in new[] { center.Left!, center, center.Right!, center.Down! })
         {
-            var hub = last.Right!;
-            CollectionAssert.AreEqual(
+            CollectionAssert.AreEquivalent(
                 new[] { EnemiesGreatPalace.FAIRY, EnemiesGreatPalace.STRIKE_FOR_RED_JAR_OR_FOKKA },
-                new EnemiesEditable<EnemiesGreatPalace>(hub.Enemies!).Enemies.Select(enemy => enemy.Id).ToArray());
-            Assert.AreEqual(0x5C, hub.SideView[Array.IndexOf(hub.SideView, (byte)0xF1) + 1]); // the elevator starts at the upper floor
-            CollectionAssert.AreEqual(new[] { above, below, right }, new[] { hub.Up!.Boss, hub.Down!.Boss, hub.Right!.Boss });
-            last = hub.Right.Right!;
-            Assert.IsTrue(last.HasTag(GuardianDoors.GateTag));
+                new EnemiesEditable<EnemiesGreatPalace>(room.Enemies!).Enemies.Select(enemy => enemy.Id).ToArray(), room.Name);
         }
+        foreach (var hub in new[] { center.Left!, center, center.Right! })
+        {
+            var sideView = new SideviewEditable<GreatPalaceObject>(hub.SideView);
+            Assert.AreEqual(1, sideView.PageCount);
+            var solid = sideView.CreateSolidGrid();
+            int shaft = sideView.Find(command => command.IsElevator())!.AbsX;
+            for (int x = 0; x < 16; x++)
+            {
+                if (x == shaft || x == shaft + 1) { continue; }
+                Assert.IsTrue(solid[x, 10] && !solid[x, 9] && !solid[x, 8] && !solid[x, 7], $"the floor is level at {x}");
+            }
+        }
+        CollectionAssert.AreEqual(
+            new[] { Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK, Boss.CAROCK, Boss.GOOMA, Boss.BARBA },
+            new[] { center.Left!.Up!, center.Left.Down!, center.Left.Left!, center.Right!.Up!, center.Right.Down!, center.Right.Right! }.Select(room => room.Boss).ToArray());
+        var gate = center.Down!;
+        Assert.IsTrue(gate.HasTag(GuardianDoors.GateTag));
+        Assert.IsTrue(gate.GetItemBit(3), "the gate's own bit, see GATE_PAGE in GuardianDoor.s");
 
         List<Boss> end = [];
-        for (var room = last.Right; room != null; room = room.Right) { end.Add(room.Boss); }
+        for (var room = gate.Right; room != null; room = room.Right) { end.Add(room.Boss); }
         // With Thunderbird, Dark Link fights before Thunderbird and the last room only plays the ending.
         CollectionAssert.AreEqual(removeTbird ? new[] { Boss.DARK_LINK } : new[] { Boss.DARK_LINK, Boss.THUNDERBIRD, Boss.DARK_LINK }, end);
         Assert.IsNull(palace.BossRoom!.Right);
@@ -58,30 +71,71 @@ public class GauntletPalaceTests
             room.GeneratedEnemies = new GeneratedEnemyData(room.Enemies!);
         }
         var gateRow = GuardianDoors.PlacedGuardians(palace.AllRooms).Select(row => row.Id).ToArray();
-        CollectionAssert.AreEqual(new byte[] { GuardianDoors.GateRowId + 3, GuardianDoors.GateRowId + 6 }, gateRow);
-        // A gate opens when the first 3 or 6 of these rooms are cleared.
-        CollectionAssert.AreEqual(
-            new[] { Boss.HORSEHEAD, Boss.HELMETHEAD, Boss.REBONACK, Boss.CAROCK, Boss.GOOMA, Boss.BARBA },
-            palace.AllRooms.Where(GauntletPalaceGenerator.IsGauntletBossRoom).Select(room => room.Boss).ToArray());
+        CollectionAssert.AreEqual(new byte[] { GuardianDoors.GateRowId + 6 }, gateRow);
+        Assert.AreEqual(6, palace.AllRooms.Count(GauntletPalaceGenerator.IsGauntletBossRoom));
+    }
+
+    /// <summary>The vanilla ROM with stand-ins for the parts of Bosses.s that the Gauntlet edits.</summary>
+    private static byte[] VanillaWithBossPatches()
+    {
+        var vanilla = VanillaRomTestInputs.ReadBaseRom();
+        // The Helmethead check, which compares the map number
+        new byte[] { 0x20, 0xF0, 0xBF }.CopyTo(vanilla, 0x13AD3);
+        new byte[] { 0xA9, 0x00, 0x4D, 0x61, 0x05, 0x60 }.CopyTo(vanilla, 0x14000);
+        // The end of Rebonack's start: inc $3C,x / lda #$20 / sta $4E,x / rts
+        new byte[] { 0xF6, 0x3C, 0xA9, 0x20, 0x95, 0x4E, 0x60 }.CopyTo(vanilla, 0x12FB2);
+        // P346CallScrollCheck, which locks the screen one page before Rebonack's
+        new byte[] { 0x20, 0x60, 0xBF }.CopyTo(vanilla, 0x1321D);
+        new byte[] { 0xB5, 0xA1, 0xC9, 0x20, 0xD0, 0x08, 0xD6, 0x3C, 0x20, 0xA1, 0xBC, 0xF6, 0x3C, 0x60 }.CopyTo(vanilla, 0x13F70);
+        return vanilla;
     }
 
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]
     public async Task OnlyTheCopyOfTheBossBankGetsHarder()
     {
-        var vanilla = VanillaRomTestInputs.ReadBaseRom();
-        // Bosses.s makes the Helmethead check a routine that compares the map number. Stand in for it in unused bytes.
-        vanilla[0x13AD3] = 0x20;
-        vanilla[0x13AD4] = 0xF0;
-        vanilla[0x13AD5] = 0xBF;
-        new byte[] { 0xA9, 0x00, 0x4D, 0x61, 0x05, 0x60 }.CopyTo(vanilla, 0x14000);
+        var vanilla = VanillaWithBossPatches();
         var rom = new ROM(vanilla, true);
-        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, await HarderCarockFor(rom));
+        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, barbaMap: 0x2B, await HarderCarockFor(rom));
 
         CollectionAssert.AreEqual(vanilla[0x10010..0x14010], rom.GetBytes(0x10010, 0x4000));
         Assert.AreEqual(0x07, rom.GetByte(0x23C36)); // Horsehead's swing, 0x0F in bank 4
-        Assert.AreEqual(0xEA, rom.GetByte(0x2322E)); // no boss music request, 0x85 in bank 4
+        Assert.AreEqual(0xEA, rom.GetByte(0x23EA5)); // no boss music request, 0xA9 in bank 4
+        // Rebonack starts at $00E0, left of the arena, facing and moving right. At his own $0220 Link would run into him unseen.
+        Assert.AreEqual(0x20, rom.GetByte(0x22FB2));
+        CollectionAssert.AreEqual(
+            new byte[] { 0xD6, 0x3C, 0xA9, 0xE0, 0x95, 0x4E, 0xA9, 0x01, 0x95, 0x60, 0xA9, 0x10, 0x95, 0x71, 0x60 },
+            rom.GetBytes(rom.GetShort(0x22FB4, 0x22FB3) - 0x8000 + 0x20010, 15));
+        // The screen locks one page after his: inc $3C,x / jsr $BCA1 / dec $3C,x.
+        CollectionAssert.AreEqual(new byte[] { 0xF6, 0x3C, 0x20, 0xA1, 0xBC, 0xD6, 0x3C }, rom.GetBytes(0x23F76, 7));
         Assert.AreEqual(0x2A, rom.GetByte(0x24001)); // the gauntlet's Helmethead room
+        // Barba, 16 pixels wide, comes up in the middle of his room's lava pits, which are two tiles wide.
+        var rooms = new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(VanillaRomTestInputs.ReadBaseRom()));
+        var barba = new SideviewEditable<GreatPalaceObject>(rooms.RoomsInInputOrder.Single(room => room.Name == "Gauntlet Barba").SideView);
+        CollectionAssert.AreEquivalent(
+            barba.FindAll(command => command.IsLava()).Select(pit => pit.AbsX * 16 + 8 - 0x100).ToArray(),
+            rom.GetBytes(0x23127, 8).Distinct().Select(x => (int)x).ToArray());
+        // The item he drops lands on solid ground.
+        byte[] drop = rom.GetBytes(rom.GetShort(0x229A0, 0x2299F) - 0x8000 + 0x20010, 14);
+        CollectionAssert.AreEqual(new byte[] { 0xAD, 0x61, 0x05, 0xC9, 0x2B, 0xD0, 0x04, 0xA9, drop[8], 0x95, 0x4E, 0x4C, 0x59, 0xD9 }, drop);
+        Assert.IsTrue(barba.CreateSolidGrid()[(0x100 + drop[8]) / 16, 10] && !barba.FindAll(command => command.IsLava()).Any(pit => (0x100 + drop[8]) / 16 - pit.AbsX is 0 or 1));
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    public void ThunderbirdsStatueIsHimInFrontOfTheBrickWall()
+    {
+        var rom = new ROM(VanillaRomTestInputs.ReadBaseRom(), true);
+        byte[] Tile(int bank, int tile) => rom.GetBytes(ROM.ChrRomOffset + bank * 0x400 + tile * 16, 16);
+        Assert.IsTrue(rom.GetBytes(ROM.ChrRomOffset + 0x7F * 0x400, 0x400).All(b => b == 0xFF), "the graphics bank is blank");
+        rom.DrawThunderbirdStatue();
+
+        CollectionAssert.AreEqual(Tile(0x34, 0x34), Tile(0x7F, 0x34), "the dragon head");
+        // Tiles 32 and 34 are the left and right half of the middle block in the fourth row, and 17 is in the bottom left corner.
+        CollectionAssert.AreEqual(Tile(0x34, 0x22), Tile(0x7F, 32), "his body");
+        CollectionAssert.AreEqual(Tile(0x34, 0x22).Select(row => Enumerable.Range(0, 8).Sum(bit => (row >> bit & 1) << (7 - bit))).ToArray(),
+            Tile(0x7F, 34).Select(row => (int)row).ToArray(), "his body, mirrored");
+        CollectionAssert.AreEqual(Tile(0x34, 0x69), Tile(0x7F, 17), "the wall");
     }
 
     [TestMethod]
@@ -114,14 +168,10 @@ public class GauntletPalaceTests
     [TestCategory("RequiresVanillaRom")]
     public async Task GauntletCarockShootsThreeFastBeams()
     {
-        var vanilla = VanillaRomTestInputs.ReadBaseRom();
-        vanilla[0x13AD3] = 0x20;
-        vanilla[0x13AD4] = 0xF0;
-        vanilla[0x13AD5] = 0xBF;
-        new byte[] { 0xA9, 0x00, 0x4D, 0x61, 0x05, 0x60 }.CopyTo(vanilla, 0x14000);
+        var vanilla = VanillaWithBossPatches();
         var rom = new ROM(vanilla, true);
         byte[] harder = await HarderCarockFor(rom);
-        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, harder);
+        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, barbaMap: 0x2B, harder);
 
         // Harder Carock's "and #1 / beq +16" makes half its beams fast. The copy skips that branch with two nops.
         static int Count(byte[] bank, byte[] pattern) =>
@@ -144,18 +194,14 @@ public class GauntletPalaceTests
     [TestCategory("RequiresVanillaRom")]
     public async Task TheBossBankEditsFindFreeBytesWhenTheEndOfTheBankIsTaken()
     {
-        var vanilla = VanillaRomTestInputs.ReadBaseRom();
-        vanilla[0x13AD3] = 0x20;
-        vanilla[0x13AD4] = 0xF0;
-        vanilla[0x13AD5] = 0xBF;
-        new byte[] { 0xA9, 0x00, 0x4D, 0x61, 0x05, 0x60 }.CopyTo(vanilla, 0x14000);
+        var vanilla = VanillaWithBossPatches();
         // Other patches, such as Hard Bosses and guardian doors, can use all of $BF60 to $BFEF.
-        Array.Fill<byte>(vanilla, 0x60, 0x13F70, 0x90);
+        Array.Fill<byte>(vanilla, 0x60, 0x13F7E, 0x82);
         var rom = new ROM(vanilla, true);
-        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, await HarderCarockFor(rom));
+        rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, barbaMap: 0x2B, await HarderCarockFor(rom));
 
-        // The calls and the length of each routine: flying heads' spit, Helmethead's spit, Carock's beams.
-        foreach (var (call, length) in new[] { (0x23D79, 5), (0x23AED, 10), (0x22EAB, 18) })
+        // The calls and the length of each routine: Rebonack's start, flying heads' spit, Helmethead's spit, Carock's beams.
+        foreach (var (call, length) in new[] { (0x22FB2, 15), (0x23D79, 5), (0x23AED, 10), (0x22EAB, 18) })
         {
             Assert.AreEqual(0x20, rom.GetByte(call));
             int target = rom.GetShort(call + 2, call + 1);
@@ -211,10 +257,11 @@ public class GauntletPalaceTests
         var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), null!, null) { ROMData = rom };
         var engine = (js65.Assembler)typeof(Hyrule).GetMethod("CreateAssemblyEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hyrule, [true])!;
         engine.Module().Code("""
-            .export SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank
+            .export SwapPRG, SwapToSavedPRG, CheckToOverwriteChrBank, RestoreBgChrBank
             SwapPRG = $C000
             SwapToSavedPRG = $C000
             CheckToOverwriteChrBank = $C000
+            RestoreBgChrBank = $C000
             """, "GauntletImports.s");
         rom.Global5050Jar(engine);
         rom.AddGauntlet(engine, palaces[6], mario);
@@ -222,9 +269,22 @@ public class GauntletPalaceTests
         Assert.IsTrue(result.success, string.Join("\n", result.messages));
         int hook = 0x1C010 + 0xE6F3 - 0xC000;
         Assert.AreEqual(mario ? vanilla[hook] : 0x20, result.romdata[hook]); // 0x20 is jsr
+        if (!mario)
+        {
+            // Link can't downstab Rebonack, but he can downstab the item Rebonack drops: cpy #1 / beq
+            int downstab = 0x1C010 + (result.romdata[hook + 1] | result.romdata[hook + 2] << 8) - 0xC000;
+            CollectionAssert.AreEqual(new byte[] { 0xC0, 0x01, 0xF0 }, result.romdata[(downstab + 10)..(downstab + 13)]);
+        }
+        // The brick palette keeps its 17 blocks of 4 tiles. Thunderbird's statue adds 15, which leave tiles $34 to $37 to the dragon head.
+        int tiles = 0x14010 + (result.romdata[0x14512] | result.romdata[0x14513] << 8) - 0x8000;
+        CollectionAssert.AreEqual(vanilla[0x142D7..0x1431B], result.romdata[tiles..(tiles + 68)]);
+        CollectionAssert.AreEqual(Enumerable.Range(0, 64).Where(tile => tile is < 0x34 or > 0x37).ToArray(), result.romdata[(tiles + 68)..(tiles + 128)].Select(tile => (int)tile).ToArray());
         // The hub statue always drops the red jar: jmp $A541 skips the Red Fokka. Global5050Jar's jsr and beq before it stay whole.
         Assert.AreEqual(0x20, result.romdata[0x16546]);
         CollectionAssert.AreEqual(new byte[] { 0xF0, 0x06, 0x4C, 0x41, 0xA5 }, result.romdata[0x16549..0x1654E]);
+        // The fairy (enemy 0) moves 4 pixels right and down from her place in the room data, to be opposite the dragon head.
+        int fairy = 0x14010 + (result.romdata[0x15455] | result.romdata[0x15456] << 8) - 0x8000;
+        CollectionAssert.AreEqual(new byte[] { 0xB5, 0x4E, 0x09, 0x04, 0x95, 0x4E, 0xB5, 0x2A, 0x09, 0x04, 0x95, 0x2A, 0x60 }, result.romdata[fairy..(fairy + 13)]);
     }
 
     [TestMethod]
@@ -322,6 +382,9 @@ public class GauntletPalaceTests
         Assert.IsTrue(result.success, result.messages);
         // With vanilla boss health the boss bar table is all zeros, and the assembler puts it on top of this enemy table.
         CollectionAssert.AreEqual(result.romdata![0x11551..0x11575], result.romdata[0x21551..0x21575]);
+        // The gate shares its screen with a jar and a fairy, so its item bit is the one of page 3: bmi, bvc, ldx #3, jmp $C2A6.
+        int doorBit = 0x1C010 + (result.romdata[0x1117] | result.romdata[0x1118] << 8) - 0xC000;
+        CollectionAssert.AreEqual(new byte[] { 0x30, 0x04, 0x50, 0x02, 0xA2, 0x03, 0x4C, 0xA6, 0xC2 }, result.romdata[(doorBit + 3)..(doorBit + 12)]);
         bool overhealth = attack != AttackEffectiveness.OHKO;
         Assert.AreEqual(overhealth ? 0x20 : 0xB5, result.romdata![0x1C010 + 0xE72F - 0xC000]); // jsr SubtractEnemyDamage, or lda $C2,x
         Assert.AreEqual(overhealth ? 12 : 24, result.romdata[0x16406]); // health for each bar segment

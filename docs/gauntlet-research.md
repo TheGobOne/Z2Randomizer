@@ -12,23 +12,38 @@ fixed distance.
 ## Layout
 
 ```
-Entrance (down) Connector -> Hub 1 -> Rebonack -> Gate 1 -> Hub 2 -> Barba -> Gate 2 -> Dark Link -> Thunderbird -> ending
-                             up: Horsehead                  up: Carock
-                             down: Helmethead               down: Gooma
+                Entrance
+                   |
+   Horsehead       |       Carock
+       |           |          |
+Rebonack - Hub - Center - Hub - Barba
+       |           |          |
+   Helmethead      |        Gooma
+                   |
+                  Gate - Dark Link - Thunderbird - ending
 ```
 
-- Both hubs are "GP 4 way refill room" with its fairy and red jar and without its other enemies. The elevator command
-  is `F1 5C` in place of `F1 50`, so the car starts at Y `$38`, level with the upper floor.
-- A gate is a blue door. Gate 1 opens when the first three bosses are dead, gate 2 when all six are. Keys, the Magic Key
-  and Fairy do not open it.
-- With Remove Thunderbird, gate 2 leads to the normal Dark Link room, with the fight and the ending.
+- The center and both hubs are the room "Gauntlet Hub": one screen, a level floor, a red jar in the dragon head and a
+  fairy opposite it. `FairyInit` centers her to the pixel. The floor is at row 10, because an elevator car stops
+  there without an offset. The walls of the shaft keep Link from stepping off the car above the floor and falling down
+  the shaft.
+- Vanilla puts Link on the left side of a room when its entry page is 0. In a one-screen room both sides are page 0, so
+  `FixSideviewTransitions` also looks at the exit: a left exit in the Great Palace enters page 0 from the right.
+- The gate is a blue door, in a one-screen room with its own fairy and red jar and a statue of Thunderbird. It opens
+  when all six bosses are dead. Keys, the Magic Key and Fairy do not open it.
+- With Remove Thunderbird, the gate leads to the normal Dark Link room, with the fight and the ending.
 
 ## Gates
 
-A gate is a guardian door (`GuardianDoor.s`) with table id `$40 + n`. It opens when the first n rooms of `GauntletMaps`
+The gate is a guardian door (`GuardianDoor.s`) with table id `$40 + n`. It opens when the n rooms of `GauntletMaps`
 are cleared. The door code tests each boss room's item bit for page 1, where the boss is. In the bit table at `$06C0`,
 that bit clears when Link gets the boss's drop, which is also when the screen unlocks. Page 0's bit is no use: only
 Carock, Rebonack and Barba clear it, when they die. The bits survive death and game over.
+
+The gate shares its only screen with the jar and the fairy, and taking either one clears that screen's bit. So the gate
+keeps its own state in the bit of page 3, which its room does not have (`CheckDoorBit`, `GATE_PAGE`). A guardian door
+opens only where the player can see it. That range ends at screen column `$F0`, because in a one-screen room the camera
+never brings the door closer.
 
 ## Dark Link before Thunderbird
 
@@ -57,7 +72,7 @@ Changing table entries leaves the steps' own code alone. Mario mode, stat tracki
    the dying boss's sparks are at `$9764` in bank 5 and `$9A46` in bank 4. Without the hook, Rebonack's death froze the game.
 
 6. Song numbers mean different songs in the Great Palace. The bosses request `$08`, which is the boss theme in palaces 1
-   to 6 and the credits theme here. The copy skips the request (`0x1322C` and `0x13EA5`: `A9 08 85 EB` to four `EA`), so
+   to 6 and the credits theme here. The copy skips the request (`0x1322C` and `0x13EA5`: `A9 08 85 EB`), so
    the palace theme keeps playing, as it does for Thunderbird. The normal boss theme is not in the Great Palace's song
    table, and all eight song slots are taken.
 
@@ -271,7 +286,7 @@ C#, small edits in about ten files plus one new generator:
 - `PalaceStyle.GAUNTLET`, added at the end of the enum so existing flag strings still parse. Exclude it from normal
   palaces. `DefaultWeight(0)` keeps it out of Random.
 - A generator with a fixed layout and a fixed palace length.
-- Six boss rooms built from Great Palace tiles. Barba needs openings at X `$18`, `$6B` and `$B8`. Rebonack's room
+- Six boss rooms built from Great Palace tiles. Barba comes up at X `$18`, `$6B` and `$B8` in palace 6. Rebonack's room
   must leave enemy slot 3 free.
 - `Palace.RandomizeEnemies` must skip gauntlet rooms, or it would read boss IDs as Great Palace enemies.
 - `Room.IsMiniBossCompatibleWithPalace` rejects these bosses in palace 7, and throws for Carock and Gooma.
@@ -283,9 +298,29 @@ and enemy bytes are written as they are.
 
 ## Boss rooms
 
-Horsehead and Carock share one sideview, with an elevator down. Helmethead and Gooma share another, with an elevator up.
-These four rooms are dead ends. The elevator is hidden while the boss locks the screen and returns at the unlock. Barba has its own sideview: the vanilla room up to the locked door, Great
-Palace curtains and three lava pits. None of the six rooms sets `is_boss_room`, because a palace may have only one.
+All six rooms are dead ends with three pages. The boss's arena is page 1, and each room has its own tiles and palette:
+
+| Boss | Room |
+|---|---|
+| Horsehead | A ruined roof under a blue sky, with statues on the tall pillars |
+| Helmethead | A dark crypt with a steel ceiling and teal drapes |
+| Rebonack | A throne hall with gold pillars and purple drapes |
+| Carock | A purple hall with green pillars and white drapes |
+| Gooma | A grey dungeon with dragon heads and purple drapes |
+| Barba | A cave with three lava pits |
+
+Horsehead and Carock have an elevator down, Helmethead and Gooma an elevator up. The elevator is hidden while the boss
+locks the screen and returns at the unlock. Link enters Rebonack's room from the right, so his
+init code at `0x12FB2` starts him at `$00E0` and he rides in from the left. At his own `$0220` Link would walk into him
+unseen on the way in, and could downstab him there. The screen lock looks at the boss's page, and `P346CallScrollCheck`
+in `Bosses.s` looks one page to the left of Rebonack's. The copy looks one page to the right.
+
+Barba's pits are two tiles wide, as wide as Barba, because Link has to jump back over them. The copy's table at `0x13127`
+puts him at X `$28`, `$78` and `$C8`, so the pits, the pillars and the roof are centered on the screen. A boss drops his
+item in the middle of the screen, which is a pit here, so the copy's item routine (`0x1299F`) moves it to X `$A8`.
+
+Object `1x` (a red strip) is solid, so it can't be on the floor of an arena. None of the six rooms sets `is_boss_room`,
+because a palace may have only one.
 `Room.IsMiniBossCompatibleWithPalace` allows Gooma and Carock when the room's target palace is 7 and the palace is 7.
 `Palaces.cs` copies palace 4's boss requirements to the Carock room (Reflect) and palace 5's to the Gooma room.
 
@@ -295,11 +330,49 @@ Carock's beams are outside banks 4 and 5. Bank 0 holds Link (or Mario) and bank 
 share enemy `$21`; `HelmetHeadGoomaFix` in `Bosses.s` tells them apart by map number. The copy reads the target out of
 the `jsr` in its own bank and patches the map number to the gauntlet's Helmethead room.
 
-Rebonack can't be downstabbed, mounted or on foot. The hook at `$E6F3` sends a downstab to `$E654`, the game's own shield
+## Thunderbird's statue
+
+The statue in the gate room is room object 4, which the Great Palace does not use. `DrawThunderbirdStatue` in `ROM.cs`
+draws Thunderbird's sprites over the dark brick wall into CHR bank `0x7F`, which is empty in the game. That bank replaces
+the room's first background bank, and it keeps the four tiles of the dragon head. The statue's 15 blocks are codes `$51`
+to `$5F` of the brick palette, so it has the color of the palace. Those codes come after the first solid one, so the
+solid check at `$8516` skips them and Link walks past the statue.
+
+The room objects are drawn before the game sets the graphics banks. `DrawStatue` therefore leaves a flag in `$070A`, and
+`LoadGauntletSpriteBanks` reads it. Mario mode writes a background bank register whenever it changes Mario's sprites. It
+writes bank 1's now, because bank 0 is the statue's.
+
+## Downstab
+
+Rebonack can't be downstabbed, mounted or on foot, but the item he drops can. The hook at `$E6F3` sends a downstab to `$E654`, the game's own shield
 block, which plays the clink and bounces Link. Mario mode replaces the code at `$E6F3` and reuses the bytes after it, so
 the hook is left out there and a stomp still hurts Rebonack. When you add a hook, search `Asm/z2mario` as well as `Asm`.
 
-## Checked in Mesen (branching layout)
+## Checked in Mesen (two wings)
+
+A script played the game with button presses only, in a seed with Instant Kill.
+
+- One run from the entrance to the ending: all six bosses, the gate, Dark Link, Thunderbird and the Triforce scene.
+- The gate stays shut with all bosses alive, also after Link takes the jar or the fairy and comes back, and with only
+  Barba alive and five keys. It opens when all six are dead, and is still open when Link comes back from Dark Link's room.
+- Link enters the one-screen hubs on the correct side from the left, the right, above and below, and rides or walks out
+  of all four sides. The fairy heals and the statue drops the red jar.
+- Rebonack rides in from the left as soon as his first wait ends, also after Link dies and returns, and with Hard Bosses
+  and Mario Mode. His room stays empty and open when Link comes back after the fight.
+- Rebonack can't be hit while he waits off the screen. A downstab takes the item he drops.
+- Barba comes up in all three pits. The script beat him at the middle and the right one. The item he drops can be taken,
+  and Link can jump back over the lava.
+- After a death, Link returns on the side he came in from: left in Barba's room, right in Rebonack's. Continue after a
+  game over starts at the entrance.
+- With Remove Thunderbird, one run from the entrance through all six bosses and the gate to Dark Link and the ending.
+- With shuffled palace colors, all six boss rooms stay readable, and Thunderbird's statue takes the palace's color.
+- The statue also looks right in Mario Mode, after the pause menu and on a second visit.
+- Rebonack's downstab block with real jump and down input: 17 downstabs mounted and 36 on foot, all blocked.
+
+Not played in this layout: Mario Mode past Rebonack's entry (only the hub and the gate room with the gate shut), and Hard
+Bosses past Rebonack.
+
+## Checked in Mesen (older layout with two gates)
 
 A script walked Link through the rooms and killed each boss through the boss's own collision code.
 
@@ -313,7 +386,7 @@ A script walked Link through the rooms and killed each boss through the boss's o
 - Dying in the Dark Link fight restarts his room. After a game over the cleared bosses stay cleared.
 - With Remove Thunderbird, gate 2 leads to the Dark Link fight and the ending.
 
-The two sections below are about the older layout, a straight line of rooms. The boss results still apply.
+The two sections below are about the first layout, a straight line of rooms. The boss results still apply.
 
 ## Checked in Mesen (Horsehead and Rebonack)
 
@@ -358,7 +431,6 @@ The two sections below are about the older layout, a straight line of rooms. The
 ## Not yet known
 
 - Whether a player can beat Rebonack in Mario mode. The test script could not hit past his shield with normal attacks.
-- Rebonack's downstab block with real jump and down input. The tests set Link's downstab state at the hit routine.
 - How hard Helmethead is with normal play. The walk-up test Link landed no hit in about 2,700 frames at the final spit
   rate and two at the 2x rate. The kill was seen with Link held beside him at head height.
 - How hard the whole palace is. No script fought all the bosses with normal attacks.
