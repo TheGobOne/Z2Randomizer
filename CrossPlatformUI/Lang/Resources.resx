@@ -1337,6 +1337,17 @@ Palaces only use item rooms where that enemy has space to fight, so you see fewe
 
 Works only when Normal Palace Style is not Vanilla or Vanilla Shuffle.</value>
 	</data>
+	<data name="ShuffleItemGuardians" xml:space="preserve">
+		<value>Shuffle Item Guardians</value>
+	</data>
+	<data name="ShuffleItemGuardiansToolTip" xml:space="preserve">
+		<value>Each palace item gets a random guardian: any of the six bosses from palaces 1 to 6, in any of those palaces.
+When this is off, the palace's own boss guards its items.
+
+The logic knows what a boss needs, such as Reflect for Carock. The boss at the end of each palace does not change.
+
+Works only with Item Guardian.</value>
+	</data>
 	<data name="BossGuardian" xml:space="preserve">
 		<value>Boss Guardian</value>
 	</data>

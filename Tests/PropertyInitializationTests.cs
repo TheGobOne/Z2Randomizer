@@ -57,6 +57,7 @@ public class PropertyInitializationTests
         Assert.IsEmpty(props.RemoveItems);
         Assert.IsFalse(props.LockedDoorsBlockFairy);
         Assert.IsFalse(props.ItemGuardian);
+        Assert.IsFalse(props.ShuffleItemGuardians);
         Assert.IsFalse(props.BossGuardian);
     }
 

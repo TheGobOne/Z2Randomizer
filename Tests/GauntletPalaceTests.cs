@@ -301,9 +301,10 @@ public class GauntletPalaceTests
     /// Uses a build with little free space in the fixed rom bank. Mario mode with a flute warp option does not fit.
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]
-    [DataRow(AttackEffectiveness.AVERAGE)]
-    [DataRow(AttackEffectiveness.OHKO)] // half damage would take two hits
-    public async Task ThunderbirdHasOverhealthUnlessOneHitKills(AttackEffectiveness attack)
+    [DataRow(AttackEffectiveness.AVERAGE, false)]
+    [DataRow(AttackEffectiveness.AVERAGE, true)]
+    [DataRow(AttackEffectiveness.OHKO, true)] // half damage would take two hits
+    public async Task ThunderbirdHasOverhealthUnlessOneHitKills(AttackEffectiveness attack, bool shuffleGuardians)
     {
         var vanilla = VanillaRomTestInputs.ReadBaseRom();
         var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug),
@@ -311,7 +312,7 @@ public class GauntletPalaceTests
         var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
         {
             Seed = "7", NormalPalaceStyle = PalaceStyle.RANDOM_WALK, GpStyle = PalaceStyle.GAUNTLET, AttackEffectiveness = attack,
-            LockedDoorsBlockFairy = false, ItemGuardian = true, BossGuardian = true, ShareSeedAcrossDifficulty = true,
+            LockedDoorsBlockFairy = false, ItemGuardian = true, ShuffleItemGuardians = shuffleGuardians, BossGuardian = true, ShareSeedAcrossDifficulty = true,
             MarioMode = true, RandomizeMusic = true, KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, FluteWarpMode = FluteWarpMode.NONE,
             ShuffleBossHP = EnemyLifeOption.VANILLA,
         };

@@ -80,11 +80,17 @@ internal static class GuardianDoors
             {
                 throw new ImpossibleException($"Guardian room {room.Name} has {guardians} guardians, not 1.");
             }
-            var group = room.PalaceGroup ?? throw new ImpossibleException($"Guardian room {room.Name} has no palace group.");
-            rows.Add(((byte)((int)group << 6 | room.Map), gate ? (byte)(GateRowId + 3 * ++gates) : room.HasTag(BossTag) ? BossRowId : GuardianEnemyId));
+            rows.Add((RoomKey(room), gate ? (byte)(GateRowId + 3 * ++gates) : room.HasTag(BossTag) ? BossRowId : GuardianEnemyId));
         }
         rows.Sort();
         return rows;
+    }
+
+    /// <summary>How the assembly tables name a placed room: its palace group and map.</summary>
+    internal static byte RoomKey(Room room)
+    {
+        var group = room.PalaceGroup ?? throw new ImpossibleException($"Guardian room {room.Name} has no palace group.");
+        return (byte)((int)group << 6 | room.Map);
     }
 
     /// <summary>
@@ -135,20 +141,32 @@ internal static class GuardianDoors
         {
             var items_ = sv.Commands.Where(cmd => cmd.IsItem()).ToList();
             if (items_.Count == 0 || items_.Any(cmd => InFront(cmd.AbsX))) { return null; }
-            var guardian = new EnemiesEditable(bossSource.Enemies!).Enemies.First(enemy => enemy.IdByte == BossEnemyId(bossSource.Boss));
+            var guardian = FindBoss(bossSource);
             // The boss's own requirements are added later (see Palaces.cs). They cannot be combined with the room's.
             if (!exitLeft || door.Page <= guardian.Page || !HasArena(sv, guardian.Page) || !room.LinkRequirements.IsEmpty()) { return null; }
-            converted.Boss = bossSource.Boss;
-            converted.Enemies = [3, .. guardian.Bytes];
-            // Bosses use these two bits. A cleared bit means the boss is already dead.
-            converted.SetItemBit(0, true);
-            converted.SetItemBit(guardian.Page, true);
-            converted.EnemyShuffle = null;
+            SetItemGuardian(converted, bossSource);
         }
         converted.Tags.AddRange([Tag, BossTag]);
         converted.Priority += PriorityBoost;
         return converted;
     }
+
+    /// <summary>
+    /// Makes the boss of <paramref name="bossRoom"/> the only enemy of a converted item room, where he stands in his own room.
+    /// Bosses 1 to 5 all stand on page 1, so a room that fits one of them fits the other four.
+    /// </summary>
+    internal static void SetItemGuardian(Room itemRoom, Room bossRoom)
+    {
+        var boss = FindBoss(bossRoom);
+        itemRoom.Boss = bossRoom.Boss;
+        itemRoom.Enemies = [3, .. boss.Bytes];
+        // Bosses use these two bits. A cleared bit means the boss is already dead.
+        itemRoom.SetItemBit(0, true);
+        itemRoom.SetItemBit(boss.Page, true);
+        itemRoom.EnemyShuffle = null;
+    }
+
+    private static EnemyEntry FindBoss(Room bossRoom) => new EnemiesEditable(bossRoom.Enemies!).Enemies.First(enemy => enemy.IdByte == BossEnemyId(bossRoom.Boss));
 
     /// <summary>The room's layout without its item, which the randomizer replaces.</summary>
     internal static string ItemRoomLayout(Room room)

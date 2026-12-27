@@ -119,13 +119,13 @@ public class Palaces
                         {
                             throw new UserFacingException("Custom Room Pool Issue", "Property enabled but CustomRoomPool.yaml file is not provided.");
                         }
-                        roomPool = new(palaceRooms, currentPalace, props, roomPoolConfig);
+                        roomPool = new(palaceRooms, currentPalace, props, roomPoolConfig, r);
                         break;
                     case RoomPoolOption.USE_CHECKBOXES:
-                        roomPool = new(palaceRooms, currentPalace, props);
+                        roomPool = new(palaceRooms, currentPalace, props, r);
                         break;
                     default:
-                        roomPool = new(palaceRooms, currentPalace, props, RoomPoolConfigs.Get(props.RoomPoolOption));
+                        roomPool = new(palaceRooms, currentPalace, props, RoomPoolConfigs.Get(props.RoomPoolOption), r);
                         break;
                 }
             }
@@ -246,15 +246,14 @@ public class Palaces
             room.SetEffectiveRequirements(source.GetEffectiveRequirements(true), true);
         }
 
-        // So does a boss that guards an item. The search for reachable items reads the Link requirements in Mario mode too.
-        foreach (Palace palace in new[] { palaces[3], palaces[4] })
+        // So does a boss that guards an item, in any palace. The search for reachable items reads the Link requirements in Mario mode too.
+        foreach (Room room in palaces.SelectMany(palace => palace.ItemRooms).Where(room => room.HasTag(GuardianDoors.BossTag)))
         {
-            var requirements = palace.BossRoom!.GetEffectiveRequirements(props.MarioMode);
-            foreach (Room room in palace.ItemRooms.Where(room => room.HasTag(GuardianDoors.BossTag)))
-            {
-                room.SetEffectiveRequirements(requirements, false);
-                room.SetEffectiveRequirements(requirements, true);
-            }
+            Room? source = room.Boss switch { Boss.CAROCK => palaces[3].BossRoom, Boss.GOOMA => palaces[4].BossRoom, _ => null };
+            if (source == null) { continue; }
+            var requirements = source.GetEffectiveRequirements(props.MarioMode);
+            room.SetEffectiveRequirements(requirements, false);
+            room.SetEffectiveRequirements(requirements, true);
         }
 
         foreach (Room room in palaces.SelectMany(i => i.ItemRooms).Where(i => i.Collectable == null))

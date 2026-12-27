@@ -30,23 +30,25 @@ public class RoomPool
 
     protected static readonly IEqualityComparer<byte[]> byteArrayEqualityComparer = new Util.StandardByteArrayEqualityComparer();
 
-    public RoomPool(PalaceRooms palaceRooms, int palaceNumber, RandomizerProperties props, RoomPoolSpec roomPoolSpec)
+    public RoomPool(PalaceRooms palaceRooms, int palaceNumber, RandomizerProperties props, RoomPoolSpec roomPoolSpec, Random? r = null)
     {
         var roomsForPalace = palaceRooms.CopyRoomsEligibleForPalace(palaceNumber);
         PalaceStyle palaceStyle = props.PalaceStyles[palaceNumber - 1];
         var allRooms = GatherRoomsFromSpec(palaceRooms, roomsForPalace, roomPoolSpec, palaceNumber, palaceStyle);
         ApplyRoomPoolExclusions(allRooms, roomPoolSpec, palaceNumber, palaceStyle);
-        BuildPool(allRooms, roomsForPalace, palaceNumber, props);
+        BuildPool(allRooms, roomsForPalace, palaceRooms.BundledRooms, palaceNumber, props, r);
     }
 
-    public RoomPool(PalaceRooms palaceRooms, int palaceNumber, RandomizerProperties props)
+    public RoomPool(PalaceRooms palaceRooms, int palaceNumber, RandomizerProperties props, Random? r = null)
     {
         var allRooms = GatherRoomsFromProps(palaceRooms, palaceNumber, props);
         ApplyPropertyExclusions(allRooms, props);
-        BuildPool(allRooms, palaceRooms, palaceNumber, props);
+        BuildPool(allRooms, palaceRooms, palaceRooms.BundledRooms, palaceNumber, props, r);
     }
 
-    private void BuildPool(List<Room> rooms, PalaceRooms palaceRooms, int palaceNumber, RandomizerProperties props)
+    /// <param name="allBundledRooms">The built-in rooms of every palace. <paramref name="palaceRooms"/> can lack the ones made for other palaces.</param>
+    /// <param name="r">Picks the bosses of Shuffle Item Guardians. No other option uses it.</param>
+    private void BuildPool(List<Room> rooms, PalaceRooms palaceRooms, PalaceRooms allBundledRooms, int palaceNumber, RandomizerProperties props, Random? r)
     {
         var palaceBossRoom = palaceRooms.BundledRooms.VanillaBossRoom(palaceNumber);
         var guardianLayouts = new HashSet<string>();
@@ -59,13 +61,18 @@ public class RoomPool
         // the mirror image of all three, so it keeps its normal item rooms. Random item counts rarely ask for this.
         bool itemGuardian = props.ItemGuardian && palaceNumber < 7
             && !(props.PalaceStyles[palaceNumber - 1] == PalaceStyle.MIRROR && props.PalaceLengths[palaceNumber - 1] < 16 && props.PalaceItemRoomCounts[palaceNumber - 1] > 1);
+        bool shuffleGuardians = itemGuardian && props.ShuffleItemGuardians;
+        // Only these rooms have Barba's lava pits, so he always brings one of them.
+        var barbaItemRooms = allBundledRooms.RoomsInInputOrder
+            .Where(room => shuffleGuardians && room.Enabled && room.HasItem && room.Boss == Boss.BARBA && !UsesOverriddenRoom(room) && rooms.All(other => other.Name != room.Name)).ToList();
         for (int i = 0; i < rooms.Count; i++) { rooms[i] = WithGuardian(rooms[i]); }
         // Few item rooms fit the palace's boss, so a pool with fewer than three that do also gets the other bundled ones.
         if (itemGuardian && rooms.Count(room => room.HasItem && GuardianDoors.IsGuardianRoom(room)) < 3)
         {
             var names = rooms.Select(room => room.Name).ToHashSet();
             var extras = palaceRooms.BundledRooms.RoomsInInputOrder
-                .Where(room => room.Enabled && room.HasItem && room.InPoolForPalace(palaceNumber) && !names.Contains(room.Name) && !UsesOverriddenRoom(room)).ToList();
+                .Where(room => room.Enabled && room.HasItem && room.InPoolForPalace(palaceNumber) && !names.Contains(room.Name) && !UsesOverriddenRoom(room)
+                    && !(shuffleGuardians && room.Boss == Boss.BARBA)).ToList();
             ApplyPropertyExclusions(extras, props);
             rooms.AddRange(extras.Select(WithGuardian).Where(GuardianDoors.IsGuardianRoom));
         }
@@ -83,10 +90,26 @@ public class RoomPool
         // Returns copies, so the shared room list stays untouched for later seeds and palaces.
         Room WithGuardian(Room room)
         {
-            var guardian = GuardianDoors.ConvertToGuardianRoom(room, palaceBossRoom, itemGuardian, props.BossGuardian);
+            bool randomBoss = shuffleGuardians && !room.IsBossRoom;
+            var bossRoom = randomBoss ? allBundledRooms.VanillaBossRoom(1) : palaceBossRoom;
+            var guardian = GuardianDoors.ConvertToGuardianRoom(room, bossRoom, itemGuardian, props.BossGuardian);
             // Item rooms that differed only in their enemies are the same room once the boss is their only enemy.
             bool isDuplicate = guardian is { HasItem: true } && !guardianLayouts.Add(GuardianDoors.ItemRoomLayout(guardian));
-            return guardian == null || isDuplicate ? room : guardian;
+            if (guardian == null || isDuplicate) { return room; }
+            return randomBoss ? WithRandomBoss(guardian) : guardian;
+        }
+
+        Room WithRandomBoss(Room itemRoom)
+        {
+            int bossPalace = r!.Next(1, barbaItemRooms.Count > 0 ? 7 : 6);
+            if (bossPalace < 6)
+            {
+                GuardianDoors.SetItemGuardian(itemRoom, allBundledRooms.VanillaBossRoom(bossPalace));
+                return itemRoom;
+            }
+            var barbaRoom = barbaItemRooms.Sample(r)!;
+            barbaItemRooms.Remove(barbaRoom);
+            return new Room(barbaRoom) { Priority = itemRoom.Priority };
         }
 
         bool UsesOverriddenRoom(Room room) => overriddenNames.Contains(room.Name) ||

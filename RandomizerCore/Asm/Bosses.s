@@ -9,12 +9,16 @@
 .if GAUNTLET
     .import IsGauntletRoom, IsNotThunderbird
 .endif
+.if SHUFFLED_GUARDIANS
+    .import FindShuffledGuardian, LoadShuffledGuardianSprites
+.endif
 
 ; Palace 1/2/5
 HORSEHEAD = $20
 HELMETHEAD = $21
 GOOMA = $21
 HELMETHEAD_FLOATING_HEAD = $22
+HELMETHEAD_BOSS = 2             ; his number in ShuffledGuardians.s
 
 ; Palace 3/4/6
 REBO_UNHORSED = $0a
@@ -120,6 +124,13 @@ DontSwitchMusicIfInPalace2:
 
 .reloc
 HelmetHeadGoomaFix:
+.if SHUFFLED_GUARDIANS
+    jsr FindShuffledGuardian    ; keeps X and Y
+    beq @BossRoom
+    eor #HELMETHEAD_BOSS
+    rts
+@BossRoom:
+.endif
 .if HELMETHEAD_ITEM_GUARDIAN
     lda #2                      ; palace 2 has more than one Helmethead room
     eor PalaceNumber
@@ -644,6 +655,9 @@ FREE_UNTIL $bcbc
 .reloc
 BossCheckPresenceBit:
     ; output: carry set if the room's boss is dead and the key is grabbed
+.if SHUFFLED_GUARDIANS
+    jsr LoadShuffledGuardianSprites
+.endif
     lda EnemyXPositionHi,x
     tax
     jsr CheckItemPresenceBitXInRoom
