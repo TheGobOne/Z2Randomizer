@@ -22,7 +22,7 @@ SPRITE_PALETTE_BLUE = $03
 TILE_DOOR_PLAIN = $74           ; the door's top and bottom tile. The middle tile has a keyhole.
 ; Screen columns where the player can see the door open.
 OPEN_LEFT = $10
-OPEN_RIGHT = $e0
+OPEN_RIGHT = $f1                ; a door in the last column of a room stays at $f0
 
 ; The closed door stops Link 20 or more pixels short of its X when he comes from the left, but up to
 ; 4 pixels past it when he comes from the right. Halfway between tells which side he is on.
@@ -162,10 +162,12 @@ GuardianDoorDraw:
     tya
     pha
 .ifdef GAUNTLET_GATES
+    bvc @Check                  ; bit 6 of GuardianId is set for a gate
     jsr OpenGauntletGate
+@Check:
 .endif
     ldx Enemy1XPositionHi
-    jsr CheckItemPresenceBitXInRoom
+    jsr CheckDoorBit
     bne @Closed
     lda Enemy1State2
     bne @Red                    ; already opening
@@ -222,16 +224,34 @@ GuardianDoorDraw:
     sta SpriteAttributes,y
     rts
 
-.ifdef GAUNTLET_GATES
+.ifndef GAUNTLET_GATES
+CheckDoorBit = CheckItemPresenceBitXInRoom
+.else
+; The gate, a jar and a fairy are on the room's only screen, and taking one of those clears the screen's bit.
+; So the gate uses the bit of a screen that the room does not have.
+GATE_PAGE = 3
+.reloc
+; In: X = the door's page. Z set when the door is open for good.
+CheckDoorBit:
+    bit GuardianId
+    bmi @Check
+    bvc @Check
+    ldx #GATE_PAGE
+@Check:
+    jmp CheckItemPresenceBitXInRoom
+
+.segment "PRG0"
+.org $9106
+    jsr CheckDoorBit            ; was jsr CheckItemPresenceBitXInRoom (the door only appears when its bit is set)
+
+.segment "PRG5"                 ; mapped while the gate is drawn
 .import GauntletMaps
 .reloc
-; Clears the item bit of a gate's page once its bosses are dead. A boss room is cleared when the bit of
+; Clears a gate's bit once its bosses are dead. A boss room is cleared when the bit of
 ; page 1, where the boss is, is clear: Link has taken what the boss dropped.
 OpenGauntletGate:
     lda GuardianId
-    sec
-    sbc #GATE_ID
-    bcc @Done                   ; another guardian door
+    and #GATE_ID - 1
     tay
 @Next:
     lda GauntletMaps - 1,y
@@ -245,7 +265,7 @@ OpenGauntletGate:
     bne @Done
     dey
     bne @Next
-    ldx Enemy1XPositionHi
+    ldx #GATE_PAGE
     jmp ClearItemPresenceBitXInRoom
 @Done:
     rts

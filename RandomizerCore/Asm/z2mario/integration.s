@@ -49,12 +49,12 @@ BankSwitchMarioCHR:
       lda boss_ChrBank
       sta SpChrBank0Reg + 3
   @noboss:
-    lda CurrentCHRBank ; we need to write a BG bank register due to MMC5 jank
+    lda CurrentCHRBank ; we need to write a BG bank register due to MMC5 jank. Not bank 0: the gauntlet's statue changes it
     asl
     asl
     clc
-    adc #4
-    sta BgChrBank0Reg
+    adc #5
+    sta BgChrBank1Reg
     lda #0
     sta ReloadCHRBank
   +

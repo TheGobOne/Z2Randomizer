@@ -2,13 +2,13 @@
 # They have no group, so no other palace style can pick them.
 
 # One screen with a level floor and an exit on every side. The generator uses it three times. The elevator car starts at
-# the floor, so Link can walk across the shaft. The dragon head drops a red jar, and there is a fairy on the right.
+# the floor, so Link can walk across the shaft. The dragon head drops a red jar, and a fairy floats opposite it.
 - name: Gauntlet Hub
   author: TheGobOne
   enabled: true
   target_palace_number: 7
   sideview: "1A0001086201310013933093509370F2F1500006010671F23300"
-  enemies: "0542055C00"
+  enemies: "0542053D00"
   connections: "1111"
 
 # Each boss is on page 1 (the second screen), which becomes the arena when the screen locks. It has a flat floor and no
@@ -26,7 +26,7 @@
   author: TheGobOne
   enabled: true
   target_palace_number: 7
-  sideview: "2A403F20D20DF5500006B0900106B090D600104F22AF21F8520022F8920A910A22F85200124320F8D40F"
+  sideview: "2C403F20D20DF5500006B0900106B090D600104F20AF23F8520022F8920A910A22F85200124320A320F8D40F"
   enemies: "037C61"
   connections: "0010"
   boss: HELMETHEAD
@@ -51,7 +51,7 @@
   author: TheGobOne
   enabled: true
   target_palace_number: 7
-  sideview: "2A400F10D20DF5500006B0900106B090D60012AF11F95101420012F94100410011F94200520211F9D40F"
+  sideview: "2C400F10D20DF5500006B0900106B090D60010AF13F95101420012F94100410011F94200520211A310F9D40F"
   enemies: "036C61"
   connections: "0010"
   boss: GOOMA
@@ -60,19 +60,20 @@
   author: TheGobOne
   enabled: true
   target_palace_number: 7
-  sideview: "2E400E00DE011024202330224021F3115201110A30F6F21110222120120A30F65102F111122221213120D10BD20F"
+  sideview: "2E400E00DE011024202330224021F4115201110A30F61123F1112021130A30F65102F111112221213120D10BD20F"
   enemies: "037B61"
   connections: "1000"
   boss: BARBA
 
-# The locked door opens when all six bosses are dead. No key opens it.
+# The locked door opens when all six bosses are dead. No key opens it. The fairy and
+# the dragon head with the red jar are the same as in the hubs.
 - name: Gauntlet Gate
   author: TheGobOne
   tags: ["GuardianDoor", "GauntletGate"]
   enabled: true
   target_palace_number: 7
-  sideview: "18200F08D208F5500006B0900106B090DC0E8205D308D50E"
-  enemies: "01"
+  sideview: "1A000F08D2085104A042F4500006B0900106B0907101D40E8105"
+  enemies: "0559054C00"
   connections: "0011"
 # Dark Link's vanilla room, open on both sides. The fight is here. The palace still ends in the vanilla
 # room, which plays only the Triforce scene (see Asm/Gauntlet.s).

@@ -11,7 +11,7 @@ To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the ne
 
 - The same seed and flags can give a different game than in beta 2. Everyone in a race needs the same beta.
 - When the Great Palace runs out of rooms for No Duplicate Rooms (By Layout), the app builds the remaining rooms with No Duplicate Rooms (By Layout and Enemy Set). It tells you when it did this and how to avoid it. In beta 2 these seeds failed.
-- The Gauntlet has a new layout: a small hub in the center and one on each side, with three bosses around each side hub. You can fight them in any order. The blue door below the center opens when all six are dead.
+- The Gauntlet has a new layout: a small hub in the center and one on each side, with three bosses around each side hub. You can fight them in any order. The blue door below the center opens when all six are dead. Its room has a fairy, a red jar and a statue of Thunderbird.
 - Each Gauntlet boss has a new room, and Rebonack now rides in from the left.
 - Mirror palaces with Item Guardian always exit to the overworld after the boss.
 - With Instant Kill, no boss or enemy has more health than one hit takes. Rebonack and Thunderbird still need two hits.
