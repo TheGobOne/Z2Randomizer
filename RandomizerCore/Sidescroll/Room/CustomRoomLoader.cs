@@ -11,10 +11,7 @@ namespace Z2Randomizer.RandomizerCore.Sidescroll.Room;
 /// <summary>The loaded room set, when available, and the load diagnostics.</summary>
 public sealed record CustomRoomLoadResult(PalaceRooms? Rooms, IReadOnlyList<RoomDiagnostic> Diagnostics)
 {
-    public string? LoadedRoomsHash { get; } = Rooms is { } rooms
-        ? DeterministicHash.Combine(DeterministicHash.Seed,
-            rooms.RoomsInInputOrder.OrderBy(room => room.Name, StringComparer.Ordinal)).ToString("x8")
-        : null;
+    public string? LoadedRoomsHash { get; } = Rooms?.DefinitionsHash;
 
     public PalaceRooms RequireRooms() => Rooms ?? throw new UserFacingException("Custom Room Pool Issue",
         string.Join(Environment.NewLine, Diagnostics.Where(d => d.Severity == RoomDiagnosticSeverity.Error)));

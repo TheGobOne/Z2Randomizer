@@ -49,6 +49,10 @@ public partial class PalaceRooms
     /// </summary>
     internal IReadOnlyList<Room> RoomsInInputOrder { get; }
 
+    /// <summary>A hash of the room definitions. It does not depend on which files they came from.</summary>
+    public string DefinitionsHash => DeterministicHash.Combine(DeterministicHash.Seed,
+        RoomsInInputOrder.OrderBy(room => room.Name, StringComparer.Ordinal)).ToString("x8");
+
     /// <summary>
     /// All rooms from the starting set of rooms (normally <c>PalaceRooms.json</c>),
     /// including enabled and disabled rooms in every group.

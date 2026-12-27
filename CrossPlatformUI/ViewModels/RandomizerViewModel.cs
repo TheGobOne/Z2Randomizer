@@ -64,6 +64,8 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
 
     private CancellationTokenSource? customRoomRefresh;
     private (string Rooms, string Spec, RoomDiagnostic[] Warnings)? acknowledgedWarnings;
+    // Set when the app had to pick another pool file, until the player has seen the message.
+    private RoomDiagnostic? missingPoolFile;
 
     private static bool IsFlagStringValid(string flags) => FlagPasteParser.IsValidFlagString(flags);
 
@@ -234,7 +236,10 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         bool replaceSaved = files.Count != 0 && !files.Contains(saved);
         if (replaceSaved)
         {
-            Main.Config.CustomRoomPoolFile = files.Contains(CustomRoomLoader.SpecFilename) ? CustomRoomLoader.SpecFilename : files[0];
+            var replacement = files.Contains(CustomRoomLoader.SpecFilename) ? CustomRoomLoader.SpecFilename : files[0];
+            missingPoolFile = new("MissingRoomPoolFile", RoomDiagnosticSeverity.Warning, "", null, null, false,
+                $"{saved} is not in the {CustomRoomLoader.SpecFolder} folder. The Pool File is now {replacement}. To use {saved} again, put it back, press Reload Rooms and choose it.");
+            Main.Config.CustomRoomPoolFile = replacement;
         }
         this.RaisePropertyChanged(nameof(SelectedRoomPoolFile));
         return replaceSaved;
@@ -278,14 +283,15 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
                 return null;
             }
 
-            RoomPoolText = $"{snapshot.Spec.Description}\n\n(Hash: {hash})".TrimStart();
-            var warnings = diagnostics.ToArray();
+            RoomPoolText = $"{snapshot.Spec.Description}\n\n(Pool hash: {snapshot.Spec.Hash}, rooms hash: {hash})".TrimStart();
+            RoomDiagnostic[] warnings = missingPoolFile is { } missing ? [missing, .. diagnostics] : [.. diagnostics];
             bool accepted = true;
             if (warnings.Length != 0 && (reviewAgain || acknowledgedWarnings is not { } previous ||
                 previous.Rooms != hash || previous.Spec != snapshot.Spec.Hash || !previous.Warnings.SequenceEqual(warnings)))
             {
                 accepted = await Main.RoomDiagnostics.ShowAsync(warnings, allowContinue: true);
                 refresh.Token.ThrowIfCancellationRequested();
+                missingPoolFile = null;
                 if (accepted) { acknowledgedWarnings = (hash, snapshot.Spec.Hash, warnings); }
                 else { acknowledgedWarnings = null; }
             }

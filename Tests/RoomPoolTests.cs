@@ -302,12 +302,17 @@ public class RoomPoolTests
         {
             Seed = "8", NormalPalaceStyle = PalaceStyle.RECONSTRUCTED, GpStyle = PalaceStyle.RECONSTRUCTED, RoomPoolOption = RoomPoolOption.CUSTOM,
         };
-        var spec = RoomPoolSpecDeserializer.FromString(Util.ReadAllTextFromFile(Path.Combine(CustomRoomLoader.SpecFolder, "Gob's Rooms.yaml")));
-        var hyrule = new Hyrule((options, debug) => new Desktop.Common.DesktopJsEngine(options, debug), TestRoomFiles.LoadBundledWithBaseRom(), spec);
+        config.CustomRoomPoolFile = "Gob's Rooms.yaml";
+        var spec = RoomPoolSpecDeserializer.FromString(Util.ReadAllTextFromFile(Path.Combine(CustomRoomLoader.SpecFolder, config.CustomRoomPoolFile)));
+        var rooms = TestRoomFiles.LoadBundledWithBaseRom();
+        // The app shows this hash before the seed starts.
+        string roomsHash = rooms.DefinitionsHash;
+        var hyrule = new Hyrule((options, debug) => new Desktop.Common.DesktopJsEngine(options, debug), rooms, spec);
 
         var result = await hyrule.Randomize(VanillaRomTestInputs.ReadBaseRom(), config, _ => Task.CompletedTask, CancellationToken.None);
 
         Assert.IsTrue(result.success, result.messages);
+        StringAssert.Contains(hyrule.GenerateSpoiler(), $"Room pool: Gob's Rooms.yaml (pool hash: {spec.Hash}, rooms hash: {roomsHash})");
     }
 
     #region Test Spec Presets

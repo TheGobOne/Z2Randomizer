@@ -172,6 +172,7 @@ public class Hyrule
     private readonly NewAssemblerFn NewAssembler;
     private readonly PalaceRooms palaceRooms;
     private readonly RoomPoolSpec? roomPool;
+    private string roomPoolFile = "";
 
     // HACK: A few places in the app need to check if we are using mario mode, and i didn't feel like refactoring them
     // to have another bool parameter passed in.
@@ -218,6 +219,7 @@ public class Hyrule
             Hash = "";
             World.ResetStats();
             Z2MarioModeEnabled = config.MarioMode;
+            roomPoolFile = config.CustomRoomPoolFile;
 
             SeedHash = MD5Hash.ComputeHashInt(Encoding.UTF8.GetBytes(config.Seed!));
             r = new Random(SeedHash + restarts);
@@ -2732,6 +2734,11 @@ public class Hyrule
         sb.AppendLine("Flags: " + props.Flags);
         sb.AppendLine("Seed: " + props.Seed);
         sb.AppendLine("Hash: " + Hash.Replace(" ", ""));
+        if (props.RoomPoolOption == RoomPoolOption.CUSTOM && roomPool != null)
+        {
+            // The flags don't hold the pool. Players compare these with the hashes on the Palaces tab.
+            sb.AppendLine($"Room pool: {roomPoolFile} (pool hash: {roomPool.Hash}, rooms hash: {palaceRooms.DefinitionsHash})");
+        }
 
         sb.AppendLine(westHyrule.GenerateSpoiler());
         sb.AppendLine(deathMountain.GenerateSpoiler());
