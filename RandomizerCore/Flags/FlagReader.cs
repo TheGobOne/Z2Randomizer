@@ -107,6 +107,9 @@ public class FlagReader
         return ret;
     }
 
+    /// <summary>Whether every bit has been read.</summary>
+    public bool AtEnd => index == bits.Count;
+
     /// <summary>
     /// Reads a single bit and returns it as a boolean value.
     /// </summary>

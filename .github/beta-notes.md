@@ -7,6 +7,10 @@ Gob Stuff beta 3 is a test build of Zelda II Randomizer. It fixes the bugs that 
 
 To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the new folder. Also copy your own files from `RoomPools`, `Rooms` and `Music`. The beta does not change your normal Z2R settings, and it does not check for updates.
 
+## New
+
+- Shuffle Item Guardians on the Palaces tab, below Item Guardian. Any of the six bosses from palaces 1 to 6 can guard an item in any of those palaces. Each item room gets its own random boss.
+
 ## Changed
 
 - The same seed and flags can give a different game than in beta 2. Everyone in a race needs the same beta.
@@ -72,6 +76,7 @@ In the app and tools:
 
 - Set GP Palace Style to Gauntlet and play the Great Palace to the end. Each blue door should stay shut until the bosses before it are dead.
 - Turn on Item Guardian and Boss Guardian, and play a few palaces in different palace styles. The red door should stay shut until the enemy that guards it is dead.
+- Turn on Shuffle Item Guardians and fight the bosses that are not in their own palace. Tell us about any wrong graphics or colors.
 - Turn on No Duplicate Rooms (By Layout) and play the Great Palace.
 - Tell us about any crash, any wrong graphics in a boss fight, and any seed you cannot finish.
 

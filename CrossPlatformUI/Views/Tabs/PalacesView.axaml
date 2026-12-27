@@ -75,6 +75,7 @@
             <z:Z2ComboBox Flag="PalaceItemRoomCount" />
             <z:Z2ComboBox Flag="BossRoomsExitType" />
             <z:Z2CheckBox Flag="ItemGuardian" />
+            <z:Z2CheckBox Flag="ShuffleItemGuardians" />
             <z:Z2CheckBox Flag="BossGuardian" />
 
             <StackPanel Margin="0">

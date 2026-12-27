@@ -943,6 +943,12 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     private bool bossGuardian = false;
     public bool bossGuardianIncluded() => guardiansIncluded();
 
+    // Keep this the last option in the flag string, so that flag strings from beta 1 and beta 2 still load.
+    [Reactive]
+    [ConditionallyIncludeInFlags]
+    private bool shuffleItemGuardians = false;
+    public bool shuffleItemGuardiansIncluded() => itemGuardianIncluded() && itemGuardian;
+
     //Meta
     [Reactive]
     [Required]
@@ -978,6 +984,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
     public static bool DeserializeBool(FlagReader flags, string name)
     {
+        // Flag strings from beta 1 and beta 2 end before this option.
+        if (name == nameof(shuffleItemGuardians) && flags.AtEnd) { return false; }
         return flags.ReadBool();
     }
 
@@ -1357,6 +1365,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.KeyLogic = keyLogicIncluded() ? keyLogic : KeyLogicOption.FAIRY_OR_MAGICKEY;
         properties.ItemGuardian = itemGuardianIncluded() && itemGuardian;
         properties.BossGuardian = bossGuardianIncluded() && bossGuardian;
+        properties.ShuffleItemGuardians = shuffleItemGuardiansIncluded() && shuffleItemGuardians;
         properties.LockedDoorsBlockFairy = lockedDoorsBlockFairy ?? GetIndeterminateFlagValue(r);
         properties.BlockersAnywhere = blockingRoomsInAnyPalaceIncluded() && blockingRoomsInAnyPalace;
         properties.RemoveLongDeadEnds = removeLongDeadEndsIncluded() && removeLongDeadEnds;

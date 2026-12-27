@@ -2579,7 +2579,9 @@ FaceExitSide:
         var a = asm.Module();
         byte helmetRoom = palaces[1].BossRoom!.Map;
         a.Assign("HelmetRoom", helmetRoom);
-        a.Assign("HELMETHEAD_ITEM_GUARDIAN", palaces[1].ItemRooms.Any(room => room.Boss == Boss.HELMETHEAD) ? 1 : 0);
+        List<Room> shuffledGuardians = props.ShuffleItemGuardians ? palaces.SelectMany(palace => palace.ItemRooms).Where(GuardianDoors.IsGuardianRoom).ToList() : [];
+        a.Assign("SHUFFLED_GUARDIANS", shuffledGuardians.Count > 0 ? 1 : 0);
+        a.Assign("HELMETHEAD_ITEM_GUARDIAN", !props.ShuffleItemGuardians && palaces[1].ItemRooms.Any(room => room.Boss == Boss.HELMETHEAD) ? 1 : 0);
         SetBossHpBarDivisors(a, randomizedStats);
         a.Assign("RANDOM_BOSS_ITEM", props.BossItem ? 1 : 0);
         bool gauntlet = props.PalaceStyles[6] == PalaceStyle.GAUNTLET;
@@ -2592,23 +2594,43 @@ FaceExitSide:
         a.Assign("GAUNTLET_TBIRD_OVERHEALTH", gauntlet && props.AttackEffectiveness != AttackEffectiveness.OHKO ? 1 : 0);
         a.Assign("HORIZONTAL_BOSS_BARS_GP", props.HorizontalBossBarsGP ? 1 : 0);
         a.Code(Util.ReadResource($"Z2Randomizer.RandomizerCore.Asm.Bosses.s"), "Bosses.s");
+        if (shuffledGuardians.Count > 0) { AddShuffledGuardians(asm, shuffledGuardians); }
     }
+
+    /// <summary>Lets any boss from palaces 1 to 6 guard an item in any of those palaces.</summary>
+    private static void AddShuffledGuardians(Assembler asm, List<Room> rooms)
+    {
+        var a = asm.Module();
+        a.Assign("SHUFFLED_GUARDIAN_COUNT", rooms.Count);
+        a.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.ShuffledGuardians.s"), "shuffled_guardians.s");
+        a.Segment("PRG4");
+        a.Reloc();
+        a.Label("ShuffledGuardianKeys");
+        a.Byt(rooms.Select(GuardianDoors.RoomKey).ToArray());
+        a.Reloc();
+        a.Label("ShuffledGuardianBosses");
+        a.Byt([0, .. rooms.Select(room => (byte)room.Boss)]);
+        a.Reloc();
+        a.Label("ShuffledGuardianSpriteBanks");
+        a.Byt(Enumerable.Range((int)Boss.HORSEHEAD, 6).Select(boss => (byte)(BossSpriteBank((Boss)boss) + 2)).ToArray());
+    }
+
+    // The first of the two sprite banks of the boss's own palace. A palace's sprite set is 2 * the byte
+    // in the table at $CD2A, and its first bank is 4 * set + 4. Horsehead borrows palace 2's, as in Bosses.s.
+    private static int BossSpriteBank(Boss boss) => boss switch
+    {
+        Boss.HORSEHEAD or Boss.HELMETHEAD => 0x2C,
+        Boss.REBONACK or Boss.BARBA => 0x64,
+        Boss.CAROCK => 0x54,
+        Boss.GOOMA => 0x5C,
+        _ => throw new ImpossibleException($"{boss} is not a boss of palaces 1 to 6."),
+    };
 
     /// <summary>Lets the Great Palace run bosses from palaces 1 to 6. See <see cref="BuildGauntletBossBank"/>.</summary>
     public void AddGauntlet(Assembler asm, Palace greatPalace, bool marioMode)
     {
         var rooms = greatPalace.AllRooms.Where(GauntletPalaceGenerator.IsGauntletBossRoom).ToList();
         static string Bytes(IEnumerable<int> values) => string.Join(",", values.Select(value => "$" + value.ToString("X2")));
-        // The first of the two sprite banks of the boss's own palace. A palace's sprite set is 2 * the byte
-        // in the table at $CD2A, and its first bank is 4 * set + 4. Horsehead borrows palace 2's, as in Bosses.s.
-        static int SpriteBank(Boss boss) => boss switch
-        {
-            Boss.HORSEHEAD or Boss.HELMETHEAD => 0x2C,
-            Boss.REBONACK or Boss.BARBA => 0x64,
-            Boss.CAROCK => 0x54,
-            Boss.GOOMA => 0x5C,
-            _ => throw new ImpossibleException($"{boss} is not in the Gauntlet."),
-        };
         static int EnemyTables(Boss boss) => boss.GetPalaceGroup() == PalaceGrouping.Palace346 ? 0xA9 : 0x94;
         var a = asm.Module();
         if (marioMode)
@@ -2641,7 +2663,7 @@ FaceExitSide:
                 .byte {Bytes(rooms.Select(room => (int)room.Map))}
             .reloc
             GauntletSpriteBanks:
-                .byte {Bytes(rooms.Select(room => SpriteBank(room.Boss) + 2))}
+                .byte {Bytes(rooms.Select(room => BossSpriteBank(room.Boss) + 2))}
             .reloc
             GauntletEnemyTables:
                 .byte {Bytes([0x94, .. rooms.Select(room => EnemyTables(room.Boss))])}
@@ -2708,12 +2730,13 @@ FaceExitSide:
         int mapCall = 0x13AD3 + copy;
         if (GetByte(mapCall) != 0x20) { throw new ImpossibleException("The Gauntlet found no call to the Helmethead check."); }
         int mapCheck = GetShort(mapCall + 2, mapCall + 1) - 0x8000 + bank4 + copy;
-        // lda #room / eor MapNumber, or lda #2 / eor PalaceNumber when palace 2's item room has a Helmethead too
-        if (GetBytes(mapCheck, 6) is not [0xA9, _, 0x4D, 0x61 or 0x6C, 0x05, 0x60])
+        // lda #room / eor MapNumber, or lda #2 / eor PalaceNumber when palace 2's item room has a Helmethead too.
+        // With Shuffle Item Guardians it starts with jsr FindShuffledGuardian / beq / eor.
+        if (GetBytes(mapCheck, 6) is not ([0xA9, _, 0x4D, 0x61 or 0x6C, 0x05, 0x60] or [0x20, _, _, 0xF0, _, 0x49]))
         {
             throw new ImpossibleException("The Gauntlet found an unexpected Helmethead check.");
         }
-        Put(mapCheck, [0xA9, helmetheadMap, 0x4D, 0x61, 0x05]);
+        Put(mapCheck, [0xA9, helmetheadMap, 0x4D, 0x61, 0x05, 0x60]);
         // Other patches use the free bytes of bank 4 in order, so the routines and the table below go wherever the copy still has some.
         byte[] PlaceBytes(byte[] code)
         {

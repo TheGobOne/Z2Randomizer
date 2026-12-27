@@ -2,6 +2,7 @@ using CrossPlatformUI.Presets;
 using Desktop.Common;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Enemy;
+using Z2Randomizer.RandomizerCore.Flags;
 using Z2Randomizer.RandomizerCore.Sidescroll;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
@@ -192,6 +193,115 @@ public class GuardianOptionTests
     }
 
     [TestMethod]
+    [DataRow(false, false, false)]
+    [DataRow(true, false, false)]
+    [DataRow(true, true, true)]
+    public void ShuffleNeedsItemGuardian(bool shuffle, bool items, bool expected)
+    {
+        var config = Config(false, items, false);
+        config.ShuffleItemGuardians = shuffle;
+        var roundTrip = new RandomizerConfiguration(config.SerializeFlags());
+        Assert.AreEqual(expected, roundTrip.ShuffleItemGuardians);
+        Assert.AreEqual(expected, roundTrip.Export(new Random(42)).ShuffleItemGuardians);
+    }
+
+    [TestMethod]
+    public void FlagStringsFromBeforeShuffleItemGuardiansLoad()
+    {
+        int shorter = 0;
+        // Together these add 0 to 5 bits to the string, so it ends at every place in a 6-bit character.
+        foreach (int lifeCap in new[] { 8, 7 })
+        foreach (bool swapPalaces in new[] { false, true })
+        foreach (bool shuffleEncounters in new[] { false, true })
+        {
+            var config = Config(false, true, true);
+            (config.LifeLevelCap, config.PalacesCanSwapContinents, config.ShuffleEncounters, config.ShuffleItemGuardians) = (lifeCap, swapPalaces, shuffleEncounters, true);
+            string on = config.SerializeFlags();
+            config.ShuffleItemGuardians = false;
+            string flags = config.SerializeFlags();
+            // The option is the last bit. When it is alone in the last character, the older string is one character shorter.
+            bool alone = FlagBuilder.ENCODING_TABLE.IndexOf(on[^1]) == 0b100000 && flags[^1] == FlagBuilder.ENCODING_TABLE[0];
+            string old = alone ? flags[..^1] : flags;
+            shorter += alone ? 1 : 0;
+            Assert.AreEqual(flags, new RandomizerConfiguration(old).SerializeFlags());
+        }
+        Assert.IsTrue(shorter > 0);
+    }
+
+    [TestMethod]
+    [DataRow("groups_include: [VANILLA, V4_0, V5_0]")]
+    [DataRow("groups_include: [VANILLA]")]
+    [DataRow("groups_include: [V5_0]")]
+    public void ShuffledItemRoomsHaveAnyBossInAnyPalace(string pool)
+    {
+        var props = PoolProps(noDuplicateLayouts: true);
+        props.ShuffleItemGuardians = true;
+        var spec = RoomPoolSpecDeserializer.FromString(pool)!;
+        var rooms = LoadRooms();
+        var r = new Random(1);
+        for (int palace = 1; palace <= 6; palace++)
+        {
+            var bosses = new Dictionary<Boss, int>();
+            for (int i = 0; i < 40; i++)
+            {
+                var itemRooms = new RoomPool(rooms, palace, props, spec, r).ItemRooms;
+                Assert.IsTrue(itemRooms.Count >= 3 && itemRooms.All(GuardianDoors.IsGuardianRoom), $"palace {palace}");
+                Assert.AreEqual(itemRooms.Count, itemRooms.Select(GuardianDoors.ItemRoomLayout).Distinct().Count(), $"palace {palace} repeats a layout");
+                Assert.AreEqual(1, itemRooms.Select(room => room.Priority).Distinct().Count(), $"palace {palace} prefers some bosses");
+                foreach (var room in itemRooms)
+                {
+                    bosses[room.Boss] = bosses.GetValueOrDefault(room.Boss) + 1;
+                    Assert.AreEqual(room.Boss == Boss.BARBA, room.Name.StartsWith("Barba Item Room"), $"{room.Boss} in {room.Name}");
+                    var boss = new EnemiesEditable(room.Enemies!).Enemies.Single();
+                    var ownRoom = rooms.VanillaBossRoom((int)room.Boss);
+                    Assert.AreEqual(room.Boss, ownRoom.Boss);
+                    CollectionAssert.AreEqual(new EnemiesEditable(ownRoom.Enemies!).Enemies[0].Bytes, boss.Bytes, $"{room.Boss} must stand where he does in his own room");
+                    Assert.AreEqual(1, boss.Page, "a room that fits one boss fits the others only if they all stand on the same page");
+                }
+            }
+            CollectionAssert.AreEquivalent(PalaceBosses, bosses.Keys, $"palace {palace}");
+            int total = bosses.Values.Sum();
+            foreach (var (boss, count) in bosses) { Assert.IsTrue(count > total / 12 && count < total / 4, $"palace {palace}: {boss} {count} of {total}"); }
+        }
+        // Later palaces and seeds use the same source rooms.
+        Assert.IsFalse(rooms.RoomsInInputOrder.Any(room => room.HasItem && GuardianDoors.IsGuardianRoom(room) && room.Boss != Boss.BARBA));
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public async Task ShuffledGuardiansReachTheRomWithTheirRequirements(bool mario, bool hardBosses)
+    {
+        var bosses = new HashSet<Boss>();
+        for (int seed = 1; seed <= 4; seed++)
+        {
+            var config = Config(false, true, true);
+            config.ShuffleItemGuardians = true;
+            config.PalaceItemRoomCount = PalaceItemRoomCount.TWO;
+            config.MarioMode = mario;
+            config.HardBosses = hardBosses;
+            config.Seed = seed.ToString();
+            var (hyrule, rom) = await VanillaRomTestInputs.Generate(config);
+            var itemRooms = hyrule.palaces.Where(palace => palace.Number < 7).SelectMany(palace => palace.ItemRooms).ToList();
+            Assert.AreEqual(12, itemRooms.Count);
+            foreach (var room in itemRooms)
+            {
+                bosses.Add(room.Boss);
+                Assert.IsTrue(GuardianDoors.IsGuardianRoom(room), room.Name);
+                bool Needs(RequirementType requirement) => room.GetEffectiveRequirements(mario).Contains(requirement);
+                Assert.AreEqual(room.Boss == Boss.CAROCK, Needs(RequirementType.REFLECT), $"{room.Boss}, seed {seed}");
+                Assert.AreEqual(mario && room.Boss == Boss.GOOMA, Needs(RequirementType.HAMMER), $"{room.Boss}, seed {seed}");
+            }
+            // The lists in bank 4, which the rom searches by room.
+            byte[] bank4 = rom[0x10010..0x14010];
+            Assert.IsTrue(bank4.AsSpan().IndexOf(itemRooms.Select(GuardianDoors.RoomKey).ToArray()) >= 0, $"seed {seed}");
+            Assert.IsTrue(bank4.AsSpan().IndexOf([(byte)0, .. itemRooms.Select(room => (byte)room.Boss)]) >= 0, $"seed {seed}");
+        }
+        Assert.AreEqual(6, bosses.Count);
+    }
+
+    [TestMethod]
     [DataRow(true, "groups_include: [VANILLA, V4_0, V5_0]", 1, 10, false)]
     [DataRow(false, "groups_include: [VANILLA, V4_0, V5_0]", 3, 10, true)]
     [DataRow(false, "groups_include: [VANILLA, V5_0]\ntags_exclude: [Expert]", 1, 10, false)] // the only item room open on both sides is a split room
@@ -318,12 +428,16 @@ public class GuardianOptionTests
 
     /// The builds with the least free space in the fixed rom bank.
     [TestMethod]
-    [DataRow(FluteWarpMode.VISITED_PALACES)]
-    [DataRow(FluteWarpMode.VISITED_TOWNS)]
-    [DataRow(FluteWarpMode.CLEARED_PALACES)]
-    public async Task GuardianDoorsFitIntoTheFullestRom(FluteWarpMode flute)
+    [DataRow(FluteWarpMode.VISITED_PALACES, false)]
+    [DataRow(FluteWarpMode.VISITED_TOWNS, false)]
+    [DataRow(FluteWarpMode.CLEARED_PALACES, false)]
+    [DataRow(FluteWarpMode.VISITED_PALACES, true)]
+    [DataRow(FluteWarpMode.VISITED_TOWNS, true)]
+    [DataRow(FluteWarpMode.CLEARED_PALACES, true)]
+    public async Task GuardianDoorsFitIntoTheFullestRom(FluteWarpMode flute, bool shuffle)
     {
         var config = Config(false, true, true); // blocking Fairy only at guardian doors takes the most space
+        config.ShuffleItemGuardians = shuffle;
         config.MarioMode = true;
         config.RandomizeMusic = true;
         config.KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE;
@@ -337,16 +451,24 @@ public class GuardianOptionTests
 
     /// Two item rooms, no repeats and only vanilla rooms: the hardest case for the few rooms that fit a boss.
     [TestMethod]
-    [DataRow(PalaceStyle.RECONSTRUCTED)]
-    [DataRow(PalaceStyle.SEQUENTIAL)]
-    [DataRow(PalaceStyle.RANDOM_WALK)]
-    [DataRow(PalaceStyle.VANILLA_WEIGHTED)]
-    [DataRow(PalaceStyle.TOWER)]
-    [DataRow(PalaceStyle.MIRROR)]
-    [DataRow(PalaceStyle.CHAOS)]
-    public async Task EveryPalaceCanHaveTwoBossItemRooms(PalaceStyle style)
+    [DataRow(PalaceStyle.RECONSTRUCTED, false)]
+    [DataRow(PalaceStyle.SEQUENTIAL, false)]
+    [DataRow(PalaceStyle.RANDOM_WALK, false)]
+    [DataRow(PalaceStyle.VANILLA_WEIGHTED, false)]
+    [DataRow(PalaceStyle.TOWER, false)]
+    [DataRow(PalaceStyle.MIRROR, false)]
+    [DataRow(PalaceStyle.CHAOS, false)]
+    [DataRow(PalaceStyle.RECONSTRUCTED, true)]
+    [DataRow(PalaceStyle.SEQUENTIAL, true)]
+    [DataRow(PalaceStyle.RANDOM_WALK, true)]
+    [DataRow(PalaceStyle.VANILLA_WEIGHTED, true)]
+    [DataRow(PalaceStyle.TOWER, true)]
+    [DataRow(PalaceStyle.MIRROR, true)]
+    [DataRow(PalaceStyle.CHAOS, true)]
+    public async Task EveryPalaceCanHaveTwoBossItemRooms(PalaceStyle style, bool shuffle)
     {
         var config = Config(true, true, true, style);
+        config.ShuffleItemGuardians = shuffle;
         config.PalaceItemRoomCount = PalaceItemRoomCount.TWO;
         config.NoDuplicateRoomsByEnemies = true;
         config.NoDuplicateRoomsByLayout = true;
@@ -358,7 +480,7 @@ public class GuardianOptionTests
         {
             Assert.AreEqual(2, palace.ItemRooms.Count, $"palace {palace.Number}");
             bool tooShort = style == PalaceStyle.MIRROR && hyrule.Props.PalaceLengths[palace.Number - 1] < 16;
-            Assert.IsTrue(palace.ItemRooms.All(room => tooShort ? !GuardianDoors.IsGuardianRoom(room) : room.Boss == PalaceBosses[palace.Number - 1]), $"palace {palace.Number}");
+            Assert.IsTrue(palace.ItemRooms.All(room => tooShort ? !GuardianDoors.IsGuardianRoom(room) : shuffle ? GuardianDoors.IsGuardianRoom(room) : room.Boss == PalaceBosses[palace.Number - 1]), $"palace {palace.Number}");
         }
     }
 

@@ -20,6 +20,7 @@ If you want the official version, get it from [Ellendar/Z2Randomizer](https://gi
 
 - Gauntlet Great Palace: fight all the previous bosses before you unlock Thunderbird and Dark Link. It is very challenging. Have the Shield and Life spells and enough levels. Set GP Palace Style to Gauntlet. ([How it works](docs/gauntlet-research.md))
 - Item Guardian and Boss Guardian: the key door in front of a palace item, or behind a palace boss, becomes a red door. No key opens it and Fairy cannot pass it. It opens when you kill the strong enemy that guards it.
+- Shuffle Item Guardians: any of the six bosses from palaces 1 to 6 can guard an item in any of those palaces. (Next beta)
 - Fire Spell 50/50 Random/Dash: Pair With Random or Replace With Dash, with an equal chance of each.
 - Room pool files: put your pools in the `RoomPools` folder and pick one under Pool File on the Palaces tab. The Create custom rooms button opens a page where you click rooms to build a pool.
 - Gob's Rooms: a hand-picked room pool that comes with the app. Set Room Pool to Custom, then pick `Gob's Rooms.yaml`.
