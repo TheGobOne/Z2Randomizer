@@ -459,7 +459,7 @@ public class Hyrule
                 sharedHash = CalculateHash(sharedSeedFlags, SeedHash, CalculateRomHash(), sharedRngState);
 
                 config.ApplyDifficultyOnlySettings(props, difficultyRng!);
-                ReplaceDifficultyStartingItemsInWorld(difficultyRng!);
+                ReplaceDifficultyStartingItemsInWorld(difficultyRng!, texts);
                 randomizedStats.RandomizeDifficultyOnly(difficultyRng!);
             }
 
@@ -771,8 +771,8 @@ public class Hyrule
     // shared shuffle (StartCandle/StartCross were false at Export time). If
     // the final difficulty flags have the player starting with either item,
     // swap that item's world pickup for a minor item so the seed doesn't
-    // hand out a duplicate.
-    private void ReplaceDifficultyStartingItemsInWorld(Random r)
+    // hand out a duplicate. The texts already exist by then, so they change too.
+    private void ReplaceDifficultyStartingItemsInWorld(Random r, List<Text> texts)
     {
         Collectable[] difficultyStartingItems = [Collectable.CANDLE, Collectable.CROSS];
         Collectable[] minorItems = Enum.GetValues<Collectable>().Where(i => i.IsMinorItem()).ToArray();
@@ -786,6 +786,10 @@ public class Hyrule
                 {
                     break;
                 }
+            }
+            for (int i = 0; i < texts.Count; i++)
+            {
+                texts[i] = texts[i].ReplaceCollectable(item, replacementItem);
             }
         }
     }

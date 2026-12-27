@@ -1,4 +1,5 @@
 ﻿using System.Text.RegularExpressions;
+using CrossPlatformUI.Presets;
 using Z2Randomizer.RandomizerCore;
 
 namespace Z2Randomizer.Tests;
@@ -25,6 +26,44 @@ public class HintsTests
             string[] parts = hint.Split('$');
             Assert.IsFalse(parts.Any(i => i.Length > MAX_HINT_LENGTH), "Hint has a part that is too long: " + hint);
         }
+    }
+
+    /// <summary>Every difficulty of a shared seed has the same world, but the Candle or Cross that Link starts with is swapped for a small item.</summary>
+    [TestMethod]
+    public async Task TextsNameTheItemThatReplacesAStartingItem()
+    {
+        // In this seed two wizards have the Candle and the Cross.
+        static async Task<byte[]> Generate(bool start) => (await VanillaRomTestInputs.Generate(new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            Seed = "3",
+            ShareSeedAcrossDifficulty = true,
+            StartWithCandle = start,
+            StartWithCross = start,
+            IncludeSpellsInShuffle = true,
+            IncludeQuestItemsInShuffle = true,
+            EnableTownNameHints = true,
+            UseCommunityText = false,
+        })).Rom;
+        byte[] without = await Generate(false), with = await Generate(true);
+
+        foreach (string text in (string[])["YOU GOT$THE$CANDLE", "CANDLE$town", "YOU GOT$THE$CROSS", "CROSS$town"])
+        {
+            byte[] bytes = Util.ToGameText(text, true);
+            Assert.IsTrue(without.AsSpan().IndexOf(bytes) >= 0, $"This seed no longer has \"{text}\". Use another seed.");
+            Assert.IsFalse(with.AsSpan().IndexOf(bytes) >= 0, text);
+        }
+    }
+
+    [TestMethod]
+    public void OnlyATextAboutTheReplacedItemChanges()
+    {
+        var table = new Text("I FOUND A$%$UNDER THE$TABLE.", Collectable.CROSS);
+        var replaced = table.ReplaceCollectable(Collectable.CROSS, Collectable.BLUE_JAR);
+
+        Assert.AreEqual(new Text("I FOUND A$BLUE JAR$UNDER THE$TABLE."), replaced);
+        Assert.AreSame(table, table.ReplaceCollectable(Collectable.CANDLE, Collectable.KEY));
+        var river = new Text("I CAN HELP$YOU CROSS.");
+        Assert.AreSame(river, river.ReplaceCollectable(Collectable.CROSS, Collectable.KEY));
     }
 
     [TestMethod]

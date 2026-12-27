@@ -18,6 +18,10 @@ public class Text : IEquatable<Text>
     public string RawText { get; private set; }
     public byte[] EncodedText { get; private set; }
 
+    // Only set when the text names a collectable.
+    private readonly string? template;
+    private readonly Collectable? collectable;
+
     public Text()
     {
         RawText = "I know$nothing";
@@ -43,6 +47,8 @@ public class Text : IEquatable<Text>
 
     public Text(string text, Collectable collectable)
     {
+        template = text;
+        this.collectable = collectable;
         RawText = text;
         if (RawText.Contains("%%"))
         {
@@ -65,6 +71,10 @@ public class Text : IEquatable<Text>
         RawText = rawText;
         EncodedText = encodedText;
     }
+
+    /// <summary>The same text about <paramref name="replacement"/> if it names <paramref name="toReplace"/>, else this text.</summary>
+    public Text ReplaceCollectable(Collectable toReplace, Collectable replacement)
+        => collectable == toReplace ? new Text(template!, replacement) : this;
 
     public bool ValidateDialogText()
     {

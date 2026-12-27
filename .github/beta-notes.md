@@ -32,7 +32,7 @@ Seeds and items:
 
 Hints and spoiler:
 
-- The Bagu and Upstab hints could be wrong. A hint could also name a Candle or Cross that is not in the game.
+- The Bagu and Upstab hints could be wrong. A hint, a person in a town or a town sign could also name a Candle or Cross that is not in the game.
 - The spoiler now lists the real number of rooms in a shortened vanilla palace.
 
 In the game:

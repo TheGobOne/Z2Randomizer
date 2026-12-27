@@ -96,6 +96,8 @@ public class CustomTexts
 
     public const int WEST_TEXT_COUNT = 52;
     private const int MAX_TEXT_LENGTH = 3134;
+    // The Candle and the Cross can each become LINK DOLL or SMALL KEY in one person's text and on one sign.
+    private const int DIFFICULTY_ITEM_TEXT_GROWTH = 2 * (3 + 4);
     private const int numberOfTextEntries = 98;
 
     // On the off chance we do something that eats up space in PRG3, we can limit
@@ -692,7 +694,7 @@ public class CustomTexts
             {
                 GenerateTownNameHints(texts, locations, props.LinkedFireSpell != null);
             }
-        } while (TextLength(texts) > MAX_TEXT_LENGTH);
+        } while (TextLength(texts) > MAX_TEXT_LENGTH - (shareSeedAcrossDifficulty ? DIFFICULTY_ITEM_TEXT_GROWTH : 0));
 
         return texts;
     }
@@ -724,13 +726,7 @@ public class CustomTexts
     }
     private static Text GenerateTownSignHint(Collectable spell, bool linkedFire)
     {
-        string text = spell.EnglishText();
-        if (spell == Collectable.FIRE_SPELL && linkedFire)
-        {
-            text = "FIRE!$SPELL";
-        }
-        text += "$town";
-        return new Text(text);
+        return spell == Collectable.FIRE_SPELL && linkedFire ? new Text("FIRE!$SPELL$town") : new Text("%%$town", spell);
     }
 
     private static Text GenerateTownsfolkText(List<Text> texts, Random r, TownType town, TownMap townMap,
@@ -797,9 +793,7 @@ public class CustomTexts
             }
             else
             {
-                string rawText;
-                rawText = "I FOUND A$%$UNDER THE$TABLE.";
-                return new Text(rawText.Replace("%", mirrorItem.SingleLineText()));
+                return new Text("I FOUND A$%$UNDER THE$TABLE.", mirrorItem);
             }
         }
         return null;
