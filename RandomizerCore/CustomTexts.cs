@@ -123,7 +123,7 @@ public class CustomTexts
     private const int HELPFUL_HINTS_COUNT = 4;
 
     //private static readonly Dictionary<Town, int> spellTextIndexes = { 15, 24, 35, 46, 70, 81, 93, 96 };
-    private static readonly Dictionary<int, int> townsfolkTextIndexes = new()
+    internal static readonly Dictionary<int, int> townsfolkTextIndexes = new()
     {
         { (int)VanillaTownMap.RAURU_WIZARD, 15 },
         { (int)VanillaTownMap.RUTO_WIZARD, 24 },
@@ -611,8 +611,13 @@ public class CustomTexts
 
         // Make a new RNG for community text so that it doesn't affect the final hash.
         var nonhashRNG = new Random(hashRNG.Next());
+        List<Text> originalTexts = [.. texts];
         do
         {
+            // A try that was too long must not leave its texts for the next try to copy.
+            texts.Clear();
+            texts.AddRange(originalTexts);
+
             if (props.ReplaceFireWithDash)
             {
                 texts[70] = new Text("USE THIS$TO GO$FAST");
@@ -629,7 +634,7 @@ public class CustomTexts
             {
                 Location baguLocation = locations.FirstOrDefault(i => i.Town?.Type == TownType.BAGU)!
                     ?? throw new Exception("Bagu location not found while generating text");
-                texts[riverManTextIndex] = GenerateBaguWoodsHint(baguLocation);
+                texts[riverManTextIndex] = GenerateBaguWoodsHint(baguLocation, props);
             }
             else if (props.UseCommunityText)
             {
@@ -658,7 +663,7 @@ public class CustomTexts
                 }
                 else
                 {
-                    hint = Text.GenerateHelpfulHint(upstabLoc!, Collectable.UPSTAB, props.IncludeSpellsInShuffle, HELPFUL_HINTS_TREAT_BAGU_AS_TOWN);
+                    hint = Text.GenerateHelpfulHint(upstabLoc!, Collectable.UPSTAB, props.HelpfulHints == HelpfulHintOption.TOWNS_SEPARATE, HELPFUL_HINTS_TREAT_BAGU_AS_TOWN);
                 }
                 texts[upstabClosedDoorTextIndex] = hint;
                 /*
@@ -696,59 +701,18 @@ public class CustomTexts
         return texts;
     }
 
-    private static Text GenerateBaguWoodsHint(Location bagu)
+    private static Text GenerateBaguWoodsHint(Location bagu, RandomizerProperties props)
     {
-        int baguy = bagu.Y;
-        int bagux = bagu.Xpos;
-        string hint = "BAGU IN$";
-        if (baguy < 25)
+        bool fullSize = props.WestBiome.UsesVanillaMap() || props.WestSize == OverworldSizeOption.LARGE;
+        int rows = fullSize ? World.MAP_ROWS_FULL : props.WestSize.GetMeta().Height;
+        int columns = fullSize ? World.MAP_COLS_FULL : props.WestSize.GetMeta().Width;
+        string[,] areas =
         {
-            if (bagux < 21)
-            {
-                hint += "NORTHWEST$";
-            }
-            else if (bagux < 42)
-            {
-                hint += "NORTH$";
-            }
-            else
-            {
-                hint += "NORTHEAST$";
-            }
-        }
-        else if (baguy < 50)
-        {
-            if (bagux < 21)
-            {
-                hint += "WEST$";
-            }
-            else if (bagux < 42)
-            {
-                hint += "CENTER";
-            }
-            else
-            {
-                hint += "EAST$";
-            }
-        }
-        else
-        {
-            if (bagux < 21)
-            {
-                hint += "SOUTHWEST$";
-            }
-            else if (bagux < 42)
-            {
-                hint += "SOUTH$";
-            }
-            else
-            {
-                hint += "SOUTHEAST$";
-            }
-        }
-        hint += "WOODS";
-        Text baguHint = new Text(hint);
-        return baguHint;
+            { "NORTHWEST", "NORTH", "NORTHEAST" },
+            { "WEST", "CENTER", "EAST" },
+            { "SOUTHWEST", "SOUTH", "SOUTHEAST" },
+        };
+        return new Text($"BAGU IN${areas[bagu.Y * 3 / rows, bagu.Xpos * 3 / columns]}$WOODS");
     }
 
     private static void GenerateTownNameHints(List<Text> texts, IEnumerable<Location> locations, bool linkedFire)
