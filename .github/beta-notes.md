@@ -27,6 +27,7 @@ Seeds and items:
 - Random starting items could go over the Starting Item Limit or replace a Candle or Cross that you chose.
 - Prevent Spell Item Chains could still leave a chain.
 - With a start inside a palace, some seeds could not be finished: an item you needed, such as the Raft, was behind locked doors without enough keys. The palace's own keys are now enough to reach such an item. With Locked Doors Block Fairy, mixes that shuffle neither the overworld items nor the palace items can now fail with an error more often.
+- With Remove Thunderbird and a Sequential, Random Walk or Tower Great Palace, seeds never finished.
 - With Item Guardian, some palaces had only one item room layout to choose from, so it could repeat.
 - When the overworld cannot be built, the seed now starts over up to three times.
 
