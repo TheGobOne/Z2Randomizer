@@ -28,19 +28,23 @@ Seeds and items:
 - Prevent Spell Item Chains could still leave a chain.
 - With a start inside a palace, some seeds could not be finished: an item you needed, such as the Raft, was behind locked doors without enough keys. The palace's own keys are now enough to reach such an item. With Locked Doors Block Fairy, mixes that shuffle neither the overworld items nor the palace items can now fail with an error more often.
 - With Remove Thunderbird and a Sequential, Random Walk or Tower Great Palace, seeds did not finish.
+- With short Mirror palaces, Boss Rooms Exit to: More Palace and no vanilla rooms, some seeds could not be made, most often with only v5.0 rooms. These palaces now exit to the overworld after the boss.
 - With Item Guardian, some palaces had only one item room layout to choose from, so it could repeat.
 - When the overworld cannot be built, the seed now starts over up to three times.
 
 Hints and spoiler:
 
 - The Bagu and Upstab hints could be wrong. A hint, a person in a town or a town sign could also name a Candle or Cross that is not in the game.
+- In Mario Mode without community text, a wizard could offer a spell with the wrong text.
 - The spoiler now lists the real number of rooms in a shortened vanilla palace.
+- With a custom room pool, the spoiler now names the pool file. The spoiler and the Palaces tab show a pool hash and a rooms hash. If both match, two players have the same pool.
 
 In the game:
 
 - Randomize Knockback made Link a little too fast at top speed.
 - The Dash spell, Dash Always On and Randomize Knockback could freeze Link's walking animation.
 - After a fight with the harder Carock, shots of other bosses could curve.
+- With Instant Kill, Thunderbird was blue from the start. He is now red until you cast Thunder, as usual.
 - Playing the flute in the same moment as entering a town or cave could leave bad data behind with Flute Warp.
 
 In the app and tools:
@@ -49,6 +53,9 @@ In the app and tools:
 - The Random character sprite kept its first pick for the next seeds. If you copy your settings from beta 2, choose Random again.
 - Output file names without `.nes` are corrected, so a spoiler no longer overwrites another one.
 - A seed is made even if the settings cannot be saved. The app now also names a music file that does not load, and tells you when it cannot write to its folder.
+- If your pool file is no longer in the RoomPools folder, the app now tells you which file it uses instead.
+- You can now change tabs and reach Search with the arrow keys. Tab also goes back to Search while it is open.
+- `CommandLine/Sample.json` crashed when you used it with `-c`.
 - Many tooltips had wrong ranges, lists or option names.
 - Wiki links in the dark theme and the Hints tab in the light theme are easier to read. Lists, number boxes and text boxes now have names for screen readers.
 - The Rooms folder's README has a full list of the room file fields.
