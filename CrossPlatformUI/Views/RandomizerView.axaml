@@ -147,7 +147,7 @@
                                 </z:Z2TextBox.InnerLeftContent>
                                 <z:Z2TextBox.InnerRightContent>
                                     <Button ToolTip.Tip="Clear the search" AutomationProperties.Name="Clear the search"
-                                            Classes="Flat" Padding="0" Width="32" Height="32"
+                                            Classes="Flat" Padding="0" Width="32" Height="32" KeyboardNavigation.IsTabStop="False"
                                             IsVisible="{Binding SearchViewModel.HasQuery}"
                                             Command="{Binding SearchViewModel.Clear}">
                                         <PathIcon Theme="{StaticResource ToolbarIconTheme}" Data="{StaticResource IconClose}" Width="20" Height="20" />

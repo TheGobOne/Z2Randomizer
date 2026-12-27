@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace CrossPlatformUI.Views;
 
@@ -10,7 +12,7 @@ namespace CrossPlatformUI.Views;
 /// <see cref="FirstRowCount"/> items are placed on the first row and
 /// the remaining items on the second row.
 /// </summary>
-public class MultiRowTabsPanel : Panel
+public class MultiRowTabsPanel : Panel, INavigableContainer
 {
     private const int TrailingColumnSpan = 2;
     private const double TrailingGap = 12;
@@ -49,6 +51,12 @@ public class MultiRowTabsPanel : Panel
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == KeyboardNavigation.TabOnceActiveElementProperty)
+        {
+            // The Tab key would skip the whole strip while the selected tab is a hidden one, like Search.
+            if (change.NewValue is Control { IsVisible: false } && FirstRowContent is { } content) { KeyboardNavigation.SetTabOnceActiveElement(this, content); }
+            return;
+        }
         if (change.Property != FirstRowContentProperty) return;
 
         // The ItemsPresenter uses Children for its tab indices.
@@ -62,6 +70,34 @@ public class MultiRowTabsPanel : Panel
             LogicalChildren.Add(newContent);
             VisualChildren.Add(newContent);
         }
+    }
+
+    /// <summary>
+    /// The control an arrow key moves to. Left and Right go through the first row, <see cref="FirstRowContent"/> and the
+    /// second row. Up and Down go to the nearest control in another row, and only they leave <see cref="FirstRowContent"/>:
+    /// the other keys move the cursor in its text.
+    /// </summary>
+    IInputElement? INavigableContainer.GetControl(NavigationDirection direction, IInputElement? from, bool wrap)
+    {
+        List<Control> stops = [.. visibleTabs];
+        if (FirstRowContent is { IsVisible: true } content) { stops.Insert(Math.Clamp(FirstRowCount, 0, stops.Count), content); }
+        int index = from is Control control ? stops.IndexOf(control) : -1;
+        if (index < 0 || from == FirstRowContent && direction is not (NavigationDirection.Up or NavigationDirection.Down)) { return null; }
+
+        var bounds = stops[index].Bounds;
+        return direction switch
+        {
+            NavigationDirection.First => stops[0],
+            NavigationDirection.Last => stops[^1],
+            NavigationDirection.Left => stops.ElementAtOrDefault(index - 1),
+            NavigationDirection.Right => stops.ElementAtOrDefault(index + 1),
+            NavigationDirection.Up => Nearest(stop => stop.Bounds.Center.Y < bounds.Top),
+            NavigationDirection.Down => Nearest(stop => stop.Bounds.Center.Y > bounds.Bottom),
+            _ => null,
+        };
+
+        Control? Nearest(Func<Control, bool> inRow) =>
+            stops.Where(inRow).MinBy(stop => Point.Distance(stop.Bounds.Center, bounds.Center));
     }
 
     protected override Size MeasureOverride(Size availableSize)
