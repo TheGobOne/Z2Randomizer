@@ -43,6 +43,8 @@ SetLinkYRecoil:
   sta LinkYVelocityHi
   rts
 
+; Mario mode replaces the walking code that this changes
+.ifndef ENABLE_Z2_MARIO
 .segment "PRG0"
 
 
@@ -90,3 +92,4 @@ CheckIfSlowDownNeeded:
   jmp AccelerateSpeed ; continue speeding up in the correct direction
 @AtMaxSpeed:
   jmp KeepSpeed
+.endif ; ENABLE_Z2_MARIO

@@ -3,6 +3,7 @@ using Desktop.Common;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Enemy;
 using Z2Randomizer.RandomizerCore.Sidescroll;
+using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
 
@@ -187,6 +188,18 @@ public class GuardianOptionTests
             Assert.IsTrue(itemRooms.Count >= 3, $"palace {palace} can have three item rooms, but only {itemRooms.Count} fit");
             if (byName || byLayout) { Assert.AreEqual(itemRooms.Count, itemRooms.Select(GuardianDoors.ItemRoomLayout).Distinct().Count()); }
         }
+    }
+
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void MirrorPalacesOnlyContinuePastTheBossWithoutItemGuardians(bool itemGuardian, bool expected)
+    {
+        var props = PoolProps();
+        using var rewrites = props.AllowRewrites();
+        props.ItemGuardian = itemGuardian;
+        var pool = new RoomPool(LoadRooms(), 1, props, RoomPoolSpecDeserializer.FromString("groups_include: [VANILLA, V4_0, V5_0]")!);
+        Assert.AreEqual(expected, MirrorPalaceGenerator.CanContinuePastBoss(pool));
     }
 
     [TestMethod]

@@ -1279,9 +1279,10 @@ CheckController1ForUpAMagic:
     {
         return await engine.Apply(rawdata);
     }
-    public void RandomizeKnockback(Assembler asm, Random RNG)
+    public void RandomizeKnockback(Assembler asm, Random RNG, bool marioMode)
     {
         var a = asm.Module();
+        if (marioMode) { a.Assign("ENABLE_Z2_MARIO", 1); }
         // 0x23 is the max enemy id and we have 3 tables for each randomized value
         byte enemy_count = 0x24;
         byte[] x_arr = new byte[enemy_count];
@@ -1309,6 +1310,27 @@ CheckController1ForUpAMagic:
             a.Byt(y_hi_arr);
         }
         a.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Recoil.s"), "recoil.s");
+    }
+
+    /// <summary>
+    /// The table of walk animation times ends at Link's normal top speed. A dash or a hard knockback is faster, and
+    /// reads the code after the table, which can hold one walk picture for 173 frames.
+    /// </summary>
+    public void FixFastWalkAnimation(Assembler asm)
+    {
+        asm.Module().Code("""
+.segment "PRG0"
+.org $9458
+    jsr LoadWalkAnimationTime
+.reloc
+LoadWalkAnimationTime:
+    cpy #5
+    bcc @InTable
+        ldy #4
+@InTable:
+    lda $93b7,y
+    rts
+""", "fast_walk_animation.s");
     }
 
     public void BlockFairyThroughLockedDoors(Assembler asm, bool guardianDoorsOnly)
@@ -1862,6 +1884,8 @@ ActualLavaDeath:                     ; original code that we replaced
         }
     }
 
+    internal const byte OHKO_DAMAGE = 192;
+
     public void UseOHKOMode(Assembler asm)
     {
         var a = asm.Module();
@@ -1875,7 +1899,7 @@ ActualLavaDeath:                     ; original code that we replaced
         };
         for (var i = 0; i < 8; i++)
         {
-            WriteHPValue(0x1E67D + i, 192);
+            WriteHPValue(0x1E67D + i, OHKO_DAMAGE);
         }
         WriteHPValue(0x05432, 193);
         WriteHPValue(0x09432, 193);
@@ -2689,8 +2713,8 @@ FaceExitSide:
             throw new ImpossibleException("The Gauntlet found an unexpected Helmethead check.");
         }
         Put(mapCheck, [0xA9, helmetheadMap, 0x4D, 0x61, 0x05]);
-        // Other patches use the free bytes of bank 4 in order, so the two routines below go wherever the copy still has some.
-        byte[] PlaceRoutine(byte[] code)
+        // Other patches use the free bytes of bank 4 in order, so the routines and the table below go wherever the copy still has some.
+        byte[] PlaceBytes(byte[] code)
         {
             foreach (var (start, end) in Bank4FreeRanges.Reverse())
             {
@@ -2708,17 +2732,17 @@ FaceExitSide:
         }
 
         // The flying heads spit every 64 frames, not every 128.
-        Edit(0x13D79, [0xBD, 0x01, 0x04], PlaceRoutine([0xBD, 0x01, 0x04, 0x0A, 0x60])); // lda $0401,x / asl a / rts
+        Edit(0x13D79, [0xBD, 0x01, 0x04], PlaceBytes([0xBD, 0x01, 0x04, 0x0A, 0x60])); // lda $0401,x / asl a / rts
 
         // Helmethead spits when the frame counter is a multiple of 43, 6 times in 256 frames. Vanilla: every 128 frames, 2 times.
         // lda $12 / sec / loop: sbc #43 / bcs loop / cmp #(256 - 43) / rts
         Edit(0x13AED, [0xA5, 0x12, 0x29, 0x7F],
-            [.. PlaceRoutine([0xA5, 0x12, 0x38, 0xE9, 0x2B, 0xB0, 0xFC, 0xC9, 0xD5, 0x60]), 0xEA]);
+            [.. PlaceBytes([0xA5, 0x12, 0x38, 0xE9, 0x2B, 0xB0, 0xFC, 0xC9, 0xD5, 0x60]), 0xEA]);
 
         // Carock shoots at $E8 of his attack timer. He shoots again at $E0 and at $D8. Below $D0 he leaves.
         // cmp #$E8 / beq fire / cmp #$E0 / beq fire / cmp #$D8 / bne done / fire: lda #2 / jmp $AED3 / done: rts
         Edit(0x12EAB, [0xC9, 0xE8, 0xD0, 0x05, 0xA9, 0x02, 0x20, 0xD3, 0xAE],
-            [.. PlaceRoutine([0xC9, 0xE8, 0xF0, 0x08, 0xC9, 0xE0, 0xF0, 0x04, 0xC9, 0xD8, 0xD0, 0x05, 0xA9, 0x02, 0x4C, 0xD3, 0xAE, 0x60]),
+            [.. PlaceBytes([0xC9, 0xE8, 0xF0, 0x08, 0xC9, 0xE0, 0xF0, 0x04, 0xC9, 0xD8, 0xD0, 0x05, 0xA9, 0x02, 0x4C, 0xD3, 0xAE, 0x60]),
                0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA]);
 
         // Harder Carock makes a beam fast half the time: "and #1 / beq". The Gauntlet's beams are always fast, so
@@ -2758,6 +2782,7 @@ FaceExitSide:
         // One-hit-KO mode picks boss health so that Rebonack still falls off his horse first.
         if (ohko) { return; }
 
+        byte[] divisorLows = new byte[7];
         // The boss bar shows up to twice the vanilla health. The table index is the one in RomMap.bossHpAddresses.
         SetHealth(0, 2 * 32);                                       // Horsehead
         SetHealth(1, 2 * 48);                                       // Helmethead
@@ -2766,14 +2791,16 @@ FaceExitSide:
         SetHealth(4, 2 * 16);                                       // Carock
         SetHealth(5, 255);                                          // Gooma, 2 * 144 does not fit in a byte
         SetHealth(6, 255);                                          // Barba, 2 * 192 does not fit either
+        // Bosses.s: $9c4a is lda Bank4BossHpDivisorLo,y. The assembler can put that table on top of equal vanilla
+        // bytes, such as enemy data, so the copy gets a table of its own.
+        Put(0x11C5B + copy, PlaceBytes(divisorLows)[1..]);
 
         void SetHealth(int bossIndex, byte health)
         {
             Put(RomMap.bossHpAddresses[bossIndex] + copy, health);
-            // Bosses.s: $9c4a is lda Bank4BossHpDivisorLo,y. The low byte is the part left over by the whole divisor.
-            int divisorLow = GetShort(0x11C5C, 0x11C5B) - 0x8000 + bank4 + bossIndex;
+            // The low byte is the part left over by the whole divisor.
             int divisor = VanillaBossHealth(bossIndex) / 8;
-            Put(divisorLow + copy, (byte)(health % divisor * (256 / divisor)));
+            divisorLows[bossIndex] = (byte)(health % divisor * (256 / divisor));
         }
 
         static int VanillaBossHealth(int bossIndex) => bossIndex switch

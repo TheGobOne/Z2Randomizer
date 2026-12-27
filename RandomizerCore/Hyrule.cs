@@ -70,7 +70,8 @@ public class Hyrule
     private const int OVERWORLD_ROUND_LIMIT = 2;
     // A room pool that cannot fill one set of palaces can usually fill the next one.
     private const int PALACE_RESTART_LIMIT = 5;
-    // Running out of terrain attempts can take 25 seconds, so allow only a few restarts for it.
+    // Running out of terrain attempts can take very long (a hard map made about 14 attempts a second in a Debug build),
+    // so allow only a few restarts for it.
     private const int TERRAIN_RESTART_LIMIT = 3;
     // Mixes with few working palace placements needed up to 6 restarts in tests.
     private const int RESTART_LIMIT = 15;
@@ -3963,7 +3964,13 @@ FlagHudUpdate:
 
         if (props.RandomizeKnockback)
         {
-            rom.RandomizeKnockback(engine, r);
+            rom.RandomizeKnockback(engine, r, props.MarioMode);
+        }
+
+        // Mario mode has its own walking code.
+        if ((props.RandomizeKnockback || props.ReplaceFireWithDash || props.DashAlwaysOn) && !props.MarioMode)
+        {
+            rom.FixFastWalkAnimation(engine);
         }
 
         if (props.HardBosses)

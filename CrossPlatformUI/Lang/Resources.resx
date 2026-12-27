@@ -330,7 +330,7 @@ Hints for items in towns will display the name of that town instead of the conti
 
   • The blocking lady in Ruto, Mido, and Darunia will give a hint to the required item&apos;s
     location (Trophy, Medicine, and Child).
-  • With Include Town Quest Items in Shuffle enabled, this also applies to Saria (Mirror)
+  • With Include Mirror &amp; Water in Shuffle enabled, this also applies to Saria (Mirror)
     and Nabooru (Water).
   • With Include Sword Techniques in Shuffle enabled, you can get hints about the
     locations of Downstab and Upstab by talking to the closed door of the Mido Church and
@@ -357,9 +357,9 @@ retroactively generate a spoiler file for a non-spoiler seed.</value>
 	</data>
 	<data name="ShufflePalaceItemsToolTip" xml:space="preserve">
 <value>Each normal palace contains one item room by default (the Item Rooms Per Palace setting can
-change this). When selected, this shuffles which item
-is available in this palace with a different palace item, or with a general item if &quot;Mix
-Overworld and Palace Items&quot; is selected.</value>
+change this). When selected, this shuffles which item is available in this palace with a
+different palace item, or with a general item if &quot;Mix Overworld and Palace Items&quot; is
+selected.</value>
 	</data>
 	<data name="ShuffleOverworldItemsToolTip" xml:space="preserve">
 <value>Shuffles all of the items available in the overworld with other overworld items (or with a
@@ -821,7 +821,8 @@ Enable at your own risk.</value>
 	<data name="NormalPalaceLengthToolTip" xml:space="preserve">
 <value>Sets how long palaces are. Short is 50% to 65% of the full length, Medium 60% to 80%, Full
 85% to 115% and Random 50% to 115%. The exact way this is handled varies by palace style.
-Vanilla palaces keep their length.</value>
+Vanilla and Vanilla Shuffle palaces keep their length with Full. The other settings remove
+rooms from them, down to a minimum for each palace.</value>
 	</data>
 	<data name="RandomStylesAllowVanillaToolTip" xml:space="preserve">
 <value>If selected, random palace styles can include vanilla or vanilla(shuffled).</value>
@@ -846,7 +847,7 @@ linear.</value>
 <value>Item Rooms Per Palace</value>
 	</data>
 	<data name="PalaceItemRoomCountToolTip" xml:space="preserve">
-<value>Lets you select the number of item rooms per palace: 0-2 or Random.
+<value>Lets you select the number of item rooms per palace: Zero to Two, or Random.
 
  • Extra palace items (beyond the first) default to 200 P-Bags, but can be replaced or
    shuffled depending on other settings.
@@ -862,7 +863,8 @@ linear.</value>
    Including the P-Bag caves in the item shuffle makes more room.
 
 Random Item Rooms Per Palace:
- • Each palace gets 0–3 item rooms (varies by palace length/style).
+ • Each palace gets 1–3 item rooms (varies by palace length/style). Only Random (Include
+   Zero) can also give 0.
  • Clouds in the entrance screen and Ironknuckle statues by the entrance elevator
    indicate how many items there are in the palace.</value>
 	</data>
@@ -887,8 +889,8 @@ requires it.</value>
 	</data>
 	<data name="RemoveTBirdToolTip" xml:space="preserve">
 <value>If selected, Thunderbird will not appear in Great Palace. This does nothing when the Great
-Palace style is Vanilla. For generated styles, one additional normal room will appear
-instead.</value>
+Palace style is Vanilla. With Vanilla Shuffle, the room is taken out. For generated styles,
+one additional normal room will appear instead.</value>
 	</data>
     <data name="RoomPoolOption" xml:space="preserve">
 <value>Room Pool</value>
@@ -1010,7 +1012,9 @@ statue will be removed.
 
 If the palace continues after the boss, palace item rooms may be behind the boss room.
 
-Tower palace style always exits after the boss and is not affected by this setting.</value>
+Tower palace style always exits after the boss and is not affected by this setting. Mirror
+palaces also exit after the boss with Item Guardian, or when the room pool has no item room
+that is open on both sides (such as the Vanilla pool).</value>
 	</data>
 	<data name="PalaceDropStyle" xml:space="preserve">
 <value>Drops Must Connect to</value>
@@ -1059,7 +1063,8 @@ Gauntlet: Fight all the previous bosses before unlocking Thunderbird and Dark Li
 	<data name="GpLengthToolTip" xml:space="preserve">
 <value>Sets how long palaces are. Short is 50% to 65% of the full length, Medium 60% to 80%, Full
 85% to 115% and Random 50% to 115%. The exact way this is handled varies by palace style.
-Vanilla palaces keep their length.</value>
+Vanilla and Vanilla Shuffle palaces keep their length with Full. The other settings remove
+rooms from them, down to a minimum for each palace.</value>
 	</data>
 	<data name="ShuffleLifeRefillAmountToolTip" xml:space="preserve">
 <value>Causes the life spell to recover a random amount between 1-5 bars instead of the vanilla
@@ -1137,6 +1142,8 @@ Available Modes:
     chosen from your checked items.
   • With Shuffle Starting Items enabled, unchecked items may be added with a 25% chance
     each, but the total number of items will never exceed the limit.
+  • With Allow Difficulty Levels, random items leave two places of the limit free for the
+    Candle and the Cross.
 
 (Note that the total number of starting items may still be below the limit, depending on
 the results of the random rolls.)
@@ -1168,7 +1175,7 @@ Options: 1-8
 Adjust the minimum and maximum starting hearts. The actual starting number will be
 randomly selected between these values (inclusive).
 
-Total Hearts:
+Seed Max:
 Options: 1-8, +1, +2, +3, +4, Random
 
 Adjusts the total number of heart containers available:
@@ -1831,7 +1838,7 @@ on Controller 1</value>
 	<data name="LockedDoorsBlockFairyToolTip" xml:space="preserve">
 	<value>Prevent Fairy from slipping through locked palace doors without a key.
 With Fairy or Magic Key logic, palaces require Magic Key instead of Fairy.
-Removing Magic Key requires Keys Per Palace Solvable key logic and disables Blockers Anywhere.</value>
+Removing Magic Key requires Keys Per Palace key logic and disables Blocking Rooms in Any Palace.</value>
 	</data>
 	<data name="RemoveMagicKey" xml:space="preserve">
 		<value>Remove Magic Key</value>
@@ -1839,6 +1846,7 @@ Removing Magic Key requires Keys Per Palace Solvable key logic and disables Bloc
 	<data name="RemoveMagicKeyToolTip" xml:space="preserve">
 		<value>Play without Magic Key so you have to rely on keys (or Fairy) to open all doors.
 The Magic Key is removed and the seed is guaranteed to be beatable without it.
-    Removing both Magic Key and Fairy's ability to traverse doors requires Keys Per Palace Solvable key logic and disables Blockers Anywhere.</value>
+Removing both Magic Key and Fairy's ability to traverse doors requires Keys Per Palace key logic
+and disables Blocking Rooms in Any Palace.</value>
 	</data>
 </root>

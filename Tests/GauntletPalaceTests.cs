@@ -312,11 +312,14 @@ public class GauntletPalaceTests
             Seed = "7", NormalPalaceStyle = PalaceStyle.RANDOM_WALK, GpStyle = PalaceStyle.GAUNTLET, AttackEffectiveness = attack,
             LockedDoorsBlockFairy = false, ItemGuardian = true, BossGuardian = true, ShareSeedAcrossDifficulty = true,
             MarioMode = true, RandomizeMusic = true, KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, FluteWarpMode = FluteWarpMode.NONE,
+            ShuffleBossHP = EnemyLifeOption.VANILLA,
         };
 
         var result = await hyrule.Randomize(vanilla, config, _ => Task.CompletedTask, CancellationToken.None);
 
         Assert.IsTrue(result.success, result.messages);
+        // With vanilla boss health the boss bar table is all zeros, and the assembler puts it on top of this enemy table.
+        CollectionAssert.AreEqual(result.romdata![0x11551..0x11575], result.romdata[0x21551..0x21575]);
         bool overhealth = attack != AttackEffectiveness.OHKO;
         Assert.AreEqual(overhealth ? 0x20 : 0xB5, result.romdata![0x1C010 + 0xE72F - 0xC000]); // jsr SubtractEnemyDamage, or lda $C2,x
         Assert.AreEqual(overhealth ? 12 : 24, result.romdata[0x16406]); // health for each bar segment

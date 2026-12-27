@@ -78,9 +78,9 @@ public class MirrorPalaceGenerator : RandomWalkCoordinatePalaceGenerator
         );
     }
 
+    // GetItemRoomShapes also lists shapes whose rooms were all removed, so count the rooms.
     internal static bool CanContinuePastBoss(RoomPool roomPool)
-        => roomPool.ItemRooms.All(GuardianDoors.IsGuardianRoom)
-            || roomPool.GetItemRoomShapes().Contains(RoomExitType.HORIZONTAL_PASSTHROUGH);
+        => roomPool.GetItemRoomsForShape(RoomExitType.HORIZONTAL_PASSTHROUGH).Count > 0;
 
     /// Only the the boss room shape and its mirror are allowed
     protected override IEnumerable<RoomExitType> GetItemRoomShapes(RoomPool roomPool, Palace palace)

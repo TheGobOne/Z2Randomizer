@@ -220,6 +220,27 @@ public class StatRandomizerTests
     }
 
     [TestMethod]
+    public void InstantKillKillsShuffledEnemiesAndBossesInOneHit()
+    {
+        const int myuHp = RomMap.WEST_ENEMY_HP_TABLE + (int)EnemiesWest.MYU;
+        int barbaHp = RomMap.bossHpAddresses[6];
+        var rom = CreateRom();
+        rom.Put(myuHp, (byte)192);
+        rom.Put(barbaHp, (byte)192);
+        var randomizer = new StatRandomizer(rom, CreateProperties(props =>
+        {
+            props.AttackEffectiveness = AttackEffectiveness.OHKO;
+            props.ShuffleEnemyHP = props.ShuffleBossHP = EnemyLifeOption.VERY_HIGH;
+        }));
+
+        randomizer.Randomize(new Random(0));
+        randomizer.Write(rom);
+
+        Assert.AreEqual((byte)192, rom.GetByte(myuHp));
+        Assert.AreEqual((byte)192, rom.GetByte(barbaHp));
+    }
+
+    [TestMethod]
     [DataRow(3, 5)]
     [DataRow(8, 10)]
     [DataRow(11, 11)]

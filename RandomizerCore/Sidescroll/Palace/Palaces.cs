@@ -126,6 +126,7 @@ public class Palaces
                 }
             }
             // In a Mirror palace, the item room has to match a boss room that is open on both sides.
+            // Guardian item rooms never do, and short palaces with them often have no layout past the boss.
             if (palaceStyle == PalaceStyle.MIRROR && !MirrorPalaceGenerator.CanContinuePastBoss(roomPool))
             {
                 props.BossRoomsExitToPalace[currentPalace - 1] = false;

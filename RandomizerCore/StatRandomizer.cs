@@ -814,12 +814,14 @@ public class StatRandomizer
         return nextVal;
     }
 
-    protected static void RandomizeInsideArray(Random r, byte[] array, int index, double lower, double upper)
+    protected void RandomizeInsideArray(Random r, byte[] array, int index, double lower, double upper)
     {
         var vanillaVal = array[index];
         int minVal = (int)(vanillaVal * lower);
         int maxVal = (int)(vanillaVal * upper);
-        var newVal = (byte)Math.Min(r.Next(minVal, maxVal), 255);
+        // More health than one hit takes would break Instant Kill.
+        int limit = props.AttackEffectiveness == AttackEffectiveness.OHKO ? ROM.OHKO_DAMAGE : 255;
+        var newVal = (byte)Math.Min(r.Next(minVal, maxVal), limit);
         array[index] = newVal;
     }
 

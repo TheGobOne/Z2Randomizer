@@ -1049,8 +1049,9 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         {
             using var rewrites = itemAllocationFailures > 0 ? properties.AllowRewrites() : null;
             //Start Configuration
+            // Players of a shared seed can choose the Candle and Cross differently, so random items always leave room for both.
             ShuffleStartingCollectables(includeDifficulty ? POSSIBLE_STARTING_ITEMS : POSSIBLE_SHARED_STARTING_ITEMS,
-                startItemsLimit.AsInt(), shuffleStartingItems, properties, r);
+                startItemsLimit.AsInt(), shuffleStartingItems, properties, r, includeDifficulty ? 0 : POSSIBLE_DIFFICULTY_STARTING_ITEMS.Length);
             ShuffleStartingCollectables(POSSIBLE_STARTING_SPELLS, startSpellsLimit.AsInt(), shuffleStartingSpells, properties, r);
 
             // Give North Palace its chance to roll now. Other Random cases are rolled later.
@@ -1864,7 +1865,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     {
         if (lockedDoorsBlockFairy != false && removeMagicKey && (!keyLogicIncluded() || keyLogic != KeyLogicOption.KEYS_PER_PALACE_SOLVABLE))
         {
-            throw new UserFacingException("Incompatible Removal Flags", "Removing Magic Key while Fairy is blocked by locked doors requires Keys Per Palace Solvable key logic.");
+            throw new UserFacingException("Incompatible Removal Flags", "Removing Magic Key while Fairy is blocked by locked doors requires Keys Per Palace key logic.");
         }
     }
 
@@ -1983,7 +1984,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     }
 
     private void ShuffleStartingCollectables(Collectable[] possibleCollectables, int itemLimit, bool shuffleRandom,
-        RandomizerProperties properties, Random r)
+        RandomizerProperties properties, Random r, int keepFreeOfRandomItems = 0)
     {
         List<Collectable> startingItems = [];
 
@@ -2006,7 +2007,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         {
             foreach (Collectable collectable in randomPossibleCollectables)
             {
-                if (startingItems.Count >= itemLimit)
+                if (startingItems.Count >= itemLimit - keepFreeOfRandomItems)
                 {
                     break;
                 }

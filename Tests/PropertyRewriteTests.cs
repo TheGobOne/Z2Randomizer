@@ -133,6 +133,27 @@ public class PropertyRewriteTests
         AssertProtected(props);
     }
 
+    /// Players of a shared seed must get the same shared items, whether or not they choose the Cross.
+    [TestMethod]
+    public void AChosenCrossFitsInTheStartItemsLimitOfASharedSeed()
+    {
+        var config = new RandomizerConfiguration { StartWithGlove = true, ShuffleStartingItems = true, StartItemsLimit = StartingResourceLimit.TWO };
+        for (int seed = 0; seed < 50; seed++)
+        {
+            config.StartWithCross = false;
+            var without = config.Export(new Random(seed), includeDifficulty: false);
+            config.StartWithCross = true;
+            var props = config.Export(new Random(seed), includeDifficulty: false);
+            Collectable[] shared = [Collectable.GLOVE, Collectable.RAFT, Collectable.BOOTS, Collectable.FLUTE, Collectable.HAMMER, Collectable.MAGIC_KEY];
+            CollectionAssert.AreEqual(shared.Where(item => without.StartsWithCollectable(item)).ToArray(), shared.Where(item => props.StartsWithCollectable(item)).ToArray());
+
+            config.ApplyDifficultyOnlySettings(props, new Random(seed));
+
+            Assert.IsTrue(props.StartsWithCollectable(Collectable.GLOVE) && props.StartsWithCollectable(Collectable.CROSS), $"seed {seed}");
+            Assert.AreEqual(2, shared.Append(Collectable.CANDLE).Append(Collectable.CROSS).Count(item => props.StartsWithCollectable(item)), $"seed {seed}");
+        }
+    }
+
     [TestMethod]
     public void RandomStartingLocationKeepsItsNorthPalaceRoll()
     {
