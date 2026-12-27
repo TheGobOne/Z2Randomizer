@@ -1914,6 +1914,7 @@ ActualLavaDeath:                     ; original code that we replaced
         WriteHPValue(0x15446, 192);
         WriteHPValue(0x15448, 192);
         WriteHPValue(0x15453, 193);
+        WriteHPValue(0x15ED7, 0xB0); // bcs for beq at $9ec7: Thunderbird is red, the sign that he needs Thunder, at 192 health or more
         WriteHPValue(0x12951, 227); // Rebonack HP
     }
 
