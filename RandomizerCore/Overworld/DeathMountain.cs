@@ -502,6 +502,8 @@ sealed class DeathMountain : World
             .Where(kvp => kvp.Value.Count == 1)
             .OrderBy(kvp => DistanceSquared(kvp.Key, center.X, center.Y))
             .ToList();
+        // Tiny maps can lose too many caves for two pairs. Each pair is listed from both ends.
+        if (validCaves.Count < 4) { throw new TerrainGenerationException(); }
         var first = validCaves[0];
         var second = validCaves.First(kvp => kvp.Key != first.Key && kvp.Key != first.Value[0]);
         var primaryPair = (Left: first.Key, Right: first.Value[0]);

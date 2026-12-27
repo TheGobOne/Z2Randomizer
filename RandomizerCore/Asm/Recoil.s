@@ -55,11 +55,12 @@ SetLinkYRecoil:
 
 AccelerateSpeed = $9405
 ClampSpeed = $9417
+KeepSpeed = $9419
 
 .reloc
 CheckIfSlowDownNeeded:
   ; Skip if we are already at max speed
-  beq @Continue
+  beq @AtMaxSpeed
   php
   cpy #0
   beq @GoingRight
@@ -87,3 +88,5 @@ CheckIfSlowDownNeeded:
 @Continue:
   clc
   jmp AccelerateSpeed ; continue speeding up in the correct direction
+@AtMaxSpeed:
+  jmp KeepSpeed

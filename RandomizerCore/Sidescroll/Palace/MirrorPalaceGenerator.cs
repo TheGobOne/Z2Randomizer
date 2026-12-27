@@ -78,6 +78,10 @@ public class MirrorPalaceGenerator : RandomWalkCoordinatePalaceGenerator
         );
     }
 
+    internal static bool CanContinuePastBoss(RoomPool roomPool)
+        => roomPool.ItemRooms.All(GuardianDoors.IsGuardianRoom)
+            || roomPool.GetItemRoomShapes().Contains(RoomExitType.HORIZONTAL_PASSTHROUGH);
+
     /// Only the the boss room shape and its mirror are allowed
     protected override IEnumerable<RoomExitType> GetItemRoomShapes(RoomPool roomPool, Palace palace)
     {

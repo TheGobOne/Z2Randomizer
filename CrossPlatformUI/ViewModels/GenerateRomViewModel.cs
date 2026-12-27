@@ -72,7 +72,16 @@ Seed: {config.Seed}
             tokenSource = new CancellationTokenSource();
             ProgressHeading = "Generating";
             ProgressBody = "Starting Seed Generation";
-            await App.PersistState();
+            string settingsWarning = "";
+            try
+            {
+                await App.PersistState();
+            }
+            catch (Exception e)
+            {
+                NLog.LogManager.GetCurrentClassLogger().Error(e, "Unable to save the settings.");
+                settingsWarning = $"\n\nYour settings could not be saved: {e.Message}";
+            }
             var createAsm = App.Current?.Services?.GetService<Hyrule.NewAssemblerFn>();
             var files = App.Current?.Services?.GetService<IFileSystemService>();
             var host = (HostScreen as MainViewModel)!;
@@ -87,19 +96,22 @@ Seed: {config.Seed}
             {
                 try
                 {
+                    // The flags leave out options that do not apply. Reset those, so the seed matches its flags.
+                    config.DeserializeFlags(config.SerializeFlags());
                     var services = App.Current!.Services!;
                     var roomLoader = services.GetRequiredService<RoomLoaderService>();
                     var romdata = host.RomFileViewModel.RomData.ToArray();
                     var palaceRooms = custom?.Result.RequireRooms() ?? await roomLoader.GetPalaceRooms(new VanillaRoomData(romdata));
+                    CharacterSprite? randomSprite = null;
                     if (config.Sprite == CharacterSprite.RANDOM)
                     {
                         var spriteLoader = services.GetRequiredService<SpriteLoaderService>();
                         var spriteRandom = new Random();
                         var sprites = await spriteLoader.Sprites.FirstAsync();
                         var candidates = sprites.Where(sprite => sprite != CharacterSprite.RANDOM).ToArray();
-                        config.Sprite = candidates[spriteRandom.Next(candidates.Length)];
+                        randomSprite = candidates[spriteRandom.Next(candidates.Length)];
                     }
-                    var randomizer = new Hyrule(createAsm!, palaceRooms, custom?.Spec);
+                    var randomizer = new Hyrule(createAsm!, palaceRooms, custom?.Spec) { SpriteOverride = randomSprite };
                     var output = await Task.Run(async () => await randomizer.Randomize(romdata, config, UpdateProgress, tokenSource.Token));
                     if (!tokenSource.IsCancellationRequested && output.success)
                     {
@@ -158,7 +170,7 @@ Seed: {config.Seed}
                             await files!.SaveGeneratedBinaryFile(spoilerMapFilename, new Spoiler(randomizer.ROMData).CreateSpoilerImage(randomizer.worlds), Main.OutputFilePath);
                         }
                         ProgressHeading = "Generation Complete";
-                        ProgressBody = $"Hash: {randomizer.Hash}\n\nFile: {filename}";
+                        ProgressBody = $"Hash: {randomizer.Hash}\n\nFile: {filename}{settingsWarning}";
                     }
                     else if (!output.success)
                     {

@@ -125,6 +125,11 @@ public class Palaces
                         break;
                 }
             }
+            // In a Mirror palace, the item room has to match a boss room that is open on both sides.
+            if (palaceStyle == PalaceStyle.MIRROR && !MirrorPalaceGenerator.CanContinuePastBoss(roomPool))
+            {
+                props.BossRoomsExitToPalace[currentPalace - 1] = false;
+            }
             Palace palace;
             int attempts = 0;
             int attemptLimit = !usesCustomPool ? BuiltInPoolAttemptLimit

@@ -142,7 +142,14 @@ public sealed partial class App : Application // , IDisposable
             case IClassicDesktopStyleApplicationLifetime desktop:
                 desktop.Exit += (_, _) =>
                 {
-                    PersistStateInternal().Wait();
+                    try
+                    {
+                        PersistStateInternal().Wait();
+                    }
+                    catch (Exception e)
+                    {
+                        NLog.LogManager.GetCurrentClassLogger().Error(e, "Unable to save the settings.");
+                    }
                 };
                 // isLaunchingNew.OnNext(Unit.Default);
                 var context = main;

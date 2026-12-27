@@ -233,6 +233,9 @@ TwisterWarp:
   ; reveal the hidden destination if we are warping there
   jsr RevealHiddenDestIfNeeded
 @load:
+  ; drop the returns to the hook and to the overworld frame, which must not go on after a warp
+  pla
+  pla
   pla
   pla
   jmp AreaLoadTrigger

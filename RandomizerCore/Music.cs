@@ -303,28 +303,18 @@ internal class MusicRandomizer
     {
         foreach (var libPath in libPaths)
         {
-            string libData = File.ReadAllText(libPath, Encoding.UTF8);
-
             try
             {
+                string libData = File.ReadAllText(libPath, Encoding.UTF8);
                 songs.AddRange(loader(libData).Where(song => includeDiverse || !song.Tags.Contains("diverse")));
             }
-            catch (ParsingError ex)
+            catch (Exception ex)
             {
-                StringBuilder sb = new();
-                sb.AppendLine($"Error loading custom music from '{libPath}'");
-
-                string? atStr = ex.AtString;
-                if (atStr is not null)
-                    sb.AppendLine(atStr);
-
-                sb.AppendLine();
-
-                sb.AppendLine(ex.Message);
-                if (ex.Submessage is not null)
-                    sb.AppendLine(ex.Submessage);
-
-                throw new Exception(sb.ToString(), ex);
+                var parsingError = ex as ParsingError;
+                string?[] details = [parsingError?.AtString, ex.Message, parsingError?.Submessage];
+                throw new UserFacingException("Custom Music Issue",
+                    $"Could not load the music file '{Path.GetFileName(libPath)}'. Fix it, or take it out of the Music folder.\n\n"
+                    + string.Join("\n", details.Where(line => line != null)));
             }
         }
     }

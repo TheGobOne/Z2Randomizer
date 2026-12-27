@@ -1050,8 +1050,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             using var rewrites = itemAllocationFailures > 0 ? properties.AllowRewrites() : null;
             //Start Configuration
             ShuffleStartingCollectables(includeDifficulty ? POSSIBLE_STARTING_ITEMS : POSSIBLE_SHARED_STARTING_ITEMS,
-                startItemsLimit, shuffleStartingItems, properties, r);
-            ShuffleStartingCollectables(POSSIBLE_STARTING_SPELLS, startSpellsLimit, shuffleStartingSpells, properties, r);
+                startItemsLimit.AsInt(), shuffleStartingItems, properties, r);
+            ShuffleStartingCollectables(POSSIBLE_STARTING_SPELLS, startSpellsLimit.AsInt(), shuffleStartingSpells, properties, r);
 
             // Give North Palace its chance to roll now. Other Random cases are rolled later.
             if (startingLocation.IsMetastyle() && r.Next(9) == 0)
@@ -1397,13 +1397,6 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                 case PalaceStyle.TOWER:
                     bossRoomsExitToPalace[i] = false;
                     break;
-                case PalaceStyle.MIRROR:
-                    if (!properties.AllowV4Rooms && !properties.AllowV5_0Rooms)
-                    {
-                        // Vanilla has no passthrough item rooms to match a passthrough boss room
-                        bossRoomsExitToPalace[i] = false;
-                    }
-                    break;
             }
         }
         bossRoomsExitToPalace[6] = false;
@@ -1732,7 +1725,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     public void ApplyDifficultyOnlySettings(RandomizerProperties properties, Random r)
     {
         using var rewrites = properties.AllowRewrites();
-        ShuffleStartingCollectables(POSSIBLE_DIFFICULTY_STARTING_ITEMS, startItemsLimit, shuffleStartingItems, properties, r);
+        int sharedItems = POSSIBLE_SHARED_STARTING_ITEMS.Count(item => properties.StartsWithCollectable(item));
+        ShuffleStartingCollectables(POSSIBLE_DIFFICULTY_STARTING_ITEMS, startItemsLimit.AsInt() - sharedItems, shuffleStartingItems, properties, r);
         ResolveStartingTechniques(properties, r, includeDifficulty: true);
         properties.StartLives = ResolveStartingLives(r, includeDifficulty: true);
         properties.StartAtk = startingAttackLevel;
@@ -1883,6 +1877,11 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     {
         ValidateRemovalOptions();
 
+        if (normalPalaceStyle == PalaceStyle.GAUNTLET)
+        {
+            throw new UserFacingException("Incompatible Palace Flags", "Gauntlet only works as the Great Palace style. Choose another Normal Palace Style.");
+        }
+
         (int overworldMinorItemCount, int palaceMinorItemCount) = CountPossibleMinorItems();
         if (mixOverworldAndPalaceItemsIncluded() && mixOverworldAndPalaceItems == true)
         {
@@ -1983,11 +1982,9 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         };
     }
 
-    private void ShuffleStartingCollectables(Collectable[] possibleCollectables, StartingResourceLimit limit, bool shuffleRandom,
+    private void ShuffleStartingCollectables(Collectable[] possibleCollectables, int itemLimit, bool shuffleRandom,
         RandomizerProperties properties, Random r)
     {
-        int itemLimit = limit.AsInt();
-
         List<Collectable> startingItems = [];
 
         Collectable[] randomPossibleCollectables = new Collectable[possibleCollectables.Length];
@@ -2194,7 +2191,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             spellStartMinorItemCount += shuffleStartingSpells || startWithSpellSpell ? 1 : 0;
             spellStartMinorItemCount += shuffleStartingSpells || startWithThunder ? 1 : 0;
 
-            overworldMinorItemCount += Math.Min(shuffleStartingItems ? 8 : spellStartMinorItemCount, startSpellsLimit.AsInt());
+            overworldMinorItemCount += Math.Min(spellStartMinorItemCount, startSpellsLimit.AsInt());
         }
 
         if (townQuestLocationsAreMinorItemsIncluded() && townQuestLocationsAreMinorItems)

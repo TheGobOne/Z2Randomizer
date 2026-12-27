@@ -70,6 +70,8 @@ public class Hyrule
     private const int OVERWORLD_ROUND_LIMIT = 2;
     // A room pool that cannot fill one set of palaces can usually fill the next one.
     private const int PALACE_RESTART_LIMIT = 5;
+    // Running out of terrain attempts can take 25 seconds, so allow only a few restarts for it.
+    private const int TERRAIN_RESTART_LIMIT = 3;
     // Mixes with few working palace placements needed up to 6 restarts in tests.
     private const int RESTART_LIMIT = 15;
 
@@ -181,6 +183,9 @@ public class Hyrule
 #endif
 
     public string Hash { get; private set; }
+
+    /// <summary>Used in place of the configured sprite, so that a random pick stays out of the settings.</summary>
+    public CharacterSprite? SpriteOverride { get; init; }
 
     //This entire class structure is hot fucking garbage, but refactoring it such that it makes sense is
     //going to be a massive project, so for now we're just ignoring the fact that basically every property
@@ -363,7 +368,15 @@ public class Hyrule
             diagnostics.Stage("overworld");
 #endif
             firstProcessOverworldTimestamp = DateTime.Now;
-            bool everythingReachable = await ProcessOverworld(progress, ct);
+            bool everythingReachable;
+            try
+            {
+                everythingReachable = await ProcessOverworld(progress, ct);
+            }
+            catch (TerrainGenerationException) when (restarts < TERRAIN_RESTART_LIMIT)
+            {
+                return null;
+            }
 
             if (ct.IsCancellationRequested)
             {
@@ -511,7 +524,7 @@ public class Hyrule
 #endif
             if (randomizeMusic)
             {
-                string musicDir = "Music";
+                string musicDir = Path.Combine(AppContext.BaseDirectory, "Music");
                 List<string> jsonLibPaths = new(),
                     yamlLibPaths = new();
                 if (Directory.Exists(musicDir))
@@ -768,7 +781,7 @@ public class Hyrule
             {
                 if (location.ReplaceCollectable(item, replacementItem))
                 {
-                    return;
+                    break;
                 }
             }
         }
@@ -846,11 +859,11 @@ public class Hyrule
             westHyrule.pbagCave.SetCollectables([collectable]);
             shufflableItems.Add(collectable);
 
-            collectable = (Collectable)ROMData.GetByte(RomMap.WEST_PBAG_CAVE_COLLECTABLE);
+            collectable = (Collectable)ROMData.GetByte(RomMap.EAST_PBAG_CAVE1_COLLECTABLE);
             eastHyrule.pbagCave1.SetCollectables([collectable]);
             shufflableItems.Add(collectable);
 
-            collectable = (Collectable)ROMData.GetByte(RomMap.WEST_PBAG_CAVE_COLLECTABLE);
+            collectable = (Collectable)ROMData.GetByte(RomMap.EAST_PBAG_CAVE2_COLLECTABLE);
             eastHyrule.pbagCave2.SetCollectables([collectable]);
             shufflableItems.Add(collectable);
             globalShuffleLocations.Add([westHyrule.pbagCave, eastHyrule.pbagCave1, eastHyrule.pbagCave2]);
@@ -1028,7 +1041,7 @@ public class Hyrule
                 foreach (Location palaceLocation in palaceItemLocs)
                 {
                     shufflableItemLocations.Add(palaceLocation);
-                    itemsToActuallyShuffle.Add(palaceLocation.GetAllCollectables());
+                    itemsToActuallyShuffle.Add(palaceLocation.GetAllCollectables().Select(c => props.StartsWithCollectable(c) ? minorItems.Sample(r) : c));
                 }
                 duplicateItemPlacementCandidates.AddRange(shufflableItemLocations);
                 DoShuffle(itemsToActuallyShuffle, shufflableItemLocations);
@@ -1364,7 +1377,9 @@ public class Hyrule
             locationsThatContainWizards.AddRange([westHyrule.sariaNorth, eastHyrule.nabooru]);
         }
 
-        List<Location> possibleReplacementLocations = ItemLocations().ToList();
+        // Another of these towns would start a new chain, and unmixed palace items must stay in palaces.
+        List<Location> possibleReplacementLocations = ItemLocations().Except(locationsThatContainWizards)
+            .Where(location => location.Palace == null || props.MixOverworldPalaceItems).ToList();
         foreach (Location wizardLocation in locationsThatContainWizards)
         {
             bool replaced = false;
@@ -1788,17 +1803,7 @@ public class Hyrule
                 timestamp = DateTime.Now;
                 if (!westHyrule.AllReached)
                 {
-                    Diag.Trace("terrain", $"event=begin world=westHyrule attempts={totalWestGenerationAttempts}");
-                    while (!westHyrule.Terraform(props, ROMData))
-                    {
-                        Diag.Retry("terrain.retry", totalWestGenerationAttempts + 1, $"world=westHyrule limit={TERRAIN_GENERATION_ATTEMPT_LIMIT}");
-                        if (++totalWestGenerationAttempts == TERRAIN_GENERATION_ATTEMPT_LIMIT)
-                        {
-                            throw new Exception("Failed to generate West Continent");
-                        }
-                    }
-                    totalWestGenerationAttempts++;
-                    Diag.Trace("terrain", $"event=end world=westHyrule attempts={totalWestGenerationAttempts}");
+                    GenerateTerrain(westHyrule, nameof(westHyrule), ref totalWestGenerationAttempts, ct);
                 }
                 westHyrule.ResetVisitabilityState();
                 timeSpentBuildingWest += (int)DateTime.Now.Subtract(timestamp).TotalMilliseconds;
@@ -1813,17 +1818,7 @@ public class Hyrule
                 timestamp = DateTime.Now;
                 if (!deathMountain.AllReached)
                 {
-                    Diag.Trace("terrain", $"event=begin world=deathMountain attempts={totalDeathMountainGenerationAttempts}");
-                    while (!deathMountain.Terraform(props, ROMData))
-                    {
-                        Diag.Retry("terrain.retry", totalDeathMountainGenerationAttempts + 1, $"world=deathMountain limit={TERRAIN_GENERATION_ATTEMPT_LIMIT}");
-                        if (++totalDeathMountainGenerationAttempts == TERRAIN_GENERATION_ATTEMPT_LIMIT)
-                        {
-                            throw new Exception("Failed to generate Death Mountain");
-                        }
-                    }
-                    totalDeathMountainGenerationAttempts++;
-                    Diag.Trace("terrain", $"event=end world=deathMountain attempts={totalDeathMountainGenerationAttempts}");
+                    GenerateTerrain(deathMountain, nameof(deathMountain), ref totalDeathMountainGenerationAttempts, ct);
                 }
                 deathMountain.ResetVisitabilityState();
                 timeSpentBuildingDM += (int)DateTime.Now.Subtract(timestamp).TotalMilliseconds;
@@ -1838,17 +1833,7 @@ public class Hyrule
                 timestamp = DateTime.Now;
                 if (!eastHyrule.AllReached)
                 {
-                    Diag.Trace("terrain", $"event=begin world=eastHyrule attempts={totalEastGenerationAttempts}");
-                    while (!eastHyrule.Terraform(props, ROMData))
-                    {
-                        Diag.Retry("terrain.retry", totalEastGenerationAttempts + 1, $"world=eastHyrule limit={TERRAIN_GENERATION_ATTEMPT_LIMIT}");
-                        if (++totalEastGenerationAttempts == TERRAIN_GENERATION_ATTEMPT_LIMIT)
-                        {
-                            throw new Exception("Failed to generate East Continent");
-                        }
-                    }
-                    totalEastGenerationAttempts++;
-                    Diag.Trace("terrain", $"event=end world=eastHyrule attempts={totalEastGenerationAttempts}");
+                    GenerateTerrain(eastHyrule, nameof(eastHyrule), ref totalEastGenerationAttempts, ct);
                 }
                 eastHyrule.ResetVisitabilityState();
                 timeSpentBuildingEast += (int)DateTime.Now.Subtract(timestamp).TotalMilliseconds;
@@ -1863,17 +1848,7 @@ public class Hyrule
                 timestamp = DateTime.Now;
                 if (!mazeIsland.AllReached)
                 {
-                    Diag.Trace("terrain", $"event=begin world=mazeIsland attempts={totalMazeIslandGenerationAttempts}");
-                    while (!mazeIsland.Terraform(props, ROMData))
-                    {
-                        Diag.Retry("terrain.retry", totalMazeIslandGenerationAttempts + 1, $"world=mazeIsland limit={TERRAIN_GENERATION_ATTEMPT_LIMIT}");
-                        if (++totalMazeIslandGenerationAttempts == TERRAIN_GENERATION_ATTEMPT_LIMIT)
-                        {
-                            throw new Exception("Failed to generate Maze Island");
-                        }
-                    }
-                    totalMazeIslandGenerationAttempts++;
-                    Diag.Trace("terrain", $"event=end world=mazeIsland attempts={totalMazeIslandGenerationAttempts}");
+                    GenerateTerrain(mazeIsland, nameof(mazeIsland), ref totalMazeIslandGenerationAttempts, ct);
                 }
                 mazeIsland.ResetVisitabilityState();
                 timeSpentBuildingMI += (int)DateTime.Now.Subtract(timestamp).TotalMilliseconds;
@@ -1917,6 +1892,21 @@ public class Hyrule
             everythingReachable = IsEverythingReachable();
         } while (!everythingReachable && ++rounds < OVERWORLD_ROUND_LIMIT);
         return everythingReachable;
+    }
+
+    private void GenerateTerrain(World world, string name, ref int totalAttempts, CancellationToken ct)
+    {
+        Diag.Trace("terrain", $"event=begin world={name} attempts={totalAttempts}");
+        int failures = 0;
+        while (!world.Terraform(props, ROMData))
+        {
+            ct.ThrowIfCancellationRequested();
+            totalAttempts++;
+            Diag.Retry("terrain.retry", totalAttempts, $"world={name} limit={TERRAIN_GENERATION_ATTEMPT_LIMIT}");
+            if (++failures >= TERRAIN_GENERATION_ATTEMPT_LIMIT) { throw new TerrainGenerationException(); }
+        }
+        totalAttempts++;
+        Diag.Trace("terrain", $"event=end world={name} attempts={totalAttempts}");
     }
 
     private async void UpdateProgress(Func<string, Task> progress, ProgressEnum v)
@@ -2267,7 +2257,7 @@ public class Hyrule
 
             // Mario mode sprites and colors are too weird to allow changing it atm 
             // maybe after we fix the bugs with it...
-            rom.UpdateSprite(props.CharSprite, true, props.ChangeItemSprites, props.ChangeEnemySprites);
+            rom.UpdateSprite(SpriteOverride ?? props.CharSprite, true, props.ChangeItemSprites, props.ChangeEnemySprites);
             rom.UpdateSpritePalette(props.TunicColor, props.SkinTone, props.OutlineColor, props.ShieldColor, props.BeamSprite);
         }
 

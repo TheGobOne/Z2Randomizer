@@ -345,34 +345,26 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         })
             .DisposeWith(disposables);
 
+        // The flags that the app wrote itself. Reading them back would clear the options that they leave out.
+        string currentFlags = "";
+
         // flag updates from RandomizerConfiguration always overwrites our flag input
         SubscribeExtensions.Subscribe(Main.FlagsObservable, flags =>
         {
+            currentFlags = flags;
             FlagsValid = true;
             FlagInput = flags;
         })
             .DisposeWith(disposables);
 
         SubscribeExtensions.Subscribe(
-            this.WhenAnyValue(viewModel => viewModel.FlagInput)
-                .WithLatestFrom(Main.FlagsObservable, (Input, Current) => (Input, Current)),
-            tuple =>
+            this.WhenAnyValue(viewModel => viewModel.FlagInput),
+            input =>
             {
-                var isNew = tuple.Input != tuple.Current;
-                if (isNew)
+                FlagsValid = input == currentFlags || IsFlagStringValid(input);
+                if (FlagsValid && input != currentFlags)
                 {
-                    bool isValid = IsFlagStringValid(tuple.Input);
-                    FlagsValid = isValid;
-                    if (isValid)
-                    {
-                        Main.Config.DeserializeFlags(tuple.Input);
-                    }
-                }
-                else if (!FlagsValid)
-                {
-                    // The input matches the currently loaded flags (always valid), but the flag is
-                    // stale after a prior invalid paste left it false.
-                    FlagsValid = true;
+                    Main.Config.DeserializeFlags(input);
                 }
             })
             .DisposeWith(disposables);
@@ -512,6 +504,13 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
             Main.Config.ShuffleMagicExperience = true;
             Main.Config.ShuffleLifeExperience = true;
         })
+            .DisposeWith(disposables);
+
+        SubscribeExtensions.Subscribe(
+            Main.Config.WhenAnyValue(x => x.ShuffleAttackExperience, x => x.ShuffleMagicExperience, x => x.ShuffleLifeExperience)
+                .Select(t => t.Property1 && t.Property2 && t.Property3)
+                .DistinctUntilChanged(),
+            all => Main.ShuffleAllExpState = all)
             .DisposeWith(disposables);
 
         // At most one of the "no duplicate rooms" settings may be on:
