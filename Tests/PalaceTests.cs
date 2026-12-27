@@ -221,6 +221,46 @@ public class PalaceTests
         Assert.Fail($"No valid palace with {props.PalaceLengths[0]} rooms");
     }
 
+    /// Remove Thunderbird used to reject every Great Palace of these three styles.
+    [TestMethod]
+    [DataRow(PalaceStyle.SEQUENTIAL)]
+    [DataRow(PalaceStyle.RANDOM_WALK)]
+    [DataRow(PalaceStyle.TOWER)]
+    public async Task GreatPalaceCanBeBuiltWithoutThunderbird(PalaceStyle style)
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            GpStyle = style,
+            GpLength = PalaceLengthOption.SHORT,
+            RoomPoolOption = RoomPoolOption.V5_0,
+            TBirdRequired = false,
+            RemoveTBird = true,
+        };
+        var r = new Random(1);
+        var props = config.Export(r);
+        using var rewrites = props.AllowRewrites();
+        props.PalaceLengths = Palaces.RollPalaceLengths(config, props, new MockRandomMinRoll());
+        Assert.IsTrue(props.RemoveTbird);
+        var pool = new RoomPool(TestRoomFiles.LoadBundledWithBaseRom(), 7, props, RoomPoolConfigs.Get(config.RoomPoolOption));
+        PalaceGenerator generator = style switch
+        {
+            PalaceStyle.SEQUENTIAL => new SequentialPlacementCoordinatePalaceGenerator(),
+            PalaceStyle.RANDOM_WALK => new RandomWalkCoordinatePalaceGenerator(),
+            _ => new TowerCoordinatePalaceGenerator(),
+        };
+
+        for (int attempt = 0; attempt < 2000; attempt++)
+        {
+            var palace = await generator.GeneratePalace(props, pool, r, props.PalaceLengths[6], 7, attempt);
+            if (palace.IsValid)
+            {
+                Assert.IsNull(palace.TbirdRoom);
+                return;
+            }
+        }
+        Assert.Fail($"No valid Great Palace with {props.PalaceLengths[6]} rooms");
+    }
+
     private static RandomizerConfiguration BuildConfig(PalaceLengthOption option) => new()
     {
         NormalPalaceLength = option,
