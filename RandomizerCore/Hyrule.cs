@@ -632,7 +632,7 @@ public class Hyrule
         return MD5Hash.ComputeHash(Encoding.UTF8.GetBytes(
             flags +
             seedHash +
-            romHash +
+            Util.ByteArrayToHexString(romHash) +
             Util.ByteArrayToHexString(rngState)
         ));
     }
