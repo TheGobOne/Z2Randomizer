@@ -41,9 +41,6 @@ for rid in "${rids[@]}"; do
     # catch any that still slip through, such as ones from referenced packages
     find "$publish_dir" -name '*.pdb' -delete
 
-    # The marker file keeps the settings in a Settings folder beside the program.
-    touch "$publish_dir/portable_mode.txt"
-
     zip_path="$PWD/$out_root/Z2Randomizer-$version-$rid.zip"
     rm -f "$zip_path"
     (cd "$publish_dir" && zip -q -r -9 "$zip_path" .)

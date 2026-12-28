@@ -1,4 +1,5 @@
 
+using CrossPlatformUI;
 using CrossPlatformUI.Services;
 
 namespace Desktop.Common;
@@ -40,7 +41,9 @@ public class DesktopFileService : IFileSystemService
         }
         else
         {
-            SettingsBasePath = Path.Combine(OSBasePath, "Z2Randomizer");
+            // Apart from the official Z2R folder, so the two never overwrite each other. Every Gob Stuff beta uses this one.
+            SettingsBasePath = Path.Combine(OSBasePath, "Z2Randomizer-gob-stuff");
+            ImportSettings(Path.Combine(OSBasePath, "Z2Randomizer"), SettingsBasePath);
         }
         SpriteBasePath = Path.Combine(AppContext.BaseDirectory, "Sprites");
         RoomsBasePath = Path.Combine(AppContext.BaseDirectory, "Rooms");
@@ -57,6 +60,21 @@ public class DesktopFileService : IFileSystemService
         {
             // A locked file must not stop the app from starting. The next start tries again.
             try { File.Move(oldPool, newPool); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    // On the first start, the app begins with a copy of the normal Z2R settings, and of the pool file that initsu's version keeps there.
+    public static void ImportSettings(string officialFolder, string ownFolder)
+    {
+        if (Directory.Exists(ownFolder)) { return; }
+        Directory.CreateDirectory(ownFolder);
+        foreach (var name in new[] { App.SETTINGS_FILENAME, "CustomRoomPool.yaml" })
+        {
+            var file = Path.Combine(officialFolder, name);
+            if (!File.Exists(file)) { continue; }
+            // Without the copy, the app starts with the default settings.
+            try { File.Copy(file, Path.Combine(ownFolder, name)); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
     }
