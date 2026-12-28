@@ -319,6 +319,13 @@ public class Requirements : IDeterministicHash
         return false;
     }
 
+    /// Returns these requirements for a mirrored room. Routes that name EAST or WEST swap, because the room's exits swap.
+    public Requirements Mirrored() => new(IndividualRequirements, CompositeRequirements,
+        ComplexRequirements.Select(c => c with { Routes = c.Routes?.Select(r => new RequirementRoute(FlipEastWest(r.From), FlipEastWest(r.To))).ToArray() }).ToArray());
+
+    private static Direction[]? FlipEastWest(Direction[]? directions) =>
+        directions?.Select(d => d == Direction.EAST ? Direction.WEST : d == Direction.WEST ? Direction.EAST : d).ToArray();
+
     public static bool ComplexRequirementTargetMatches(ComplexRequirement complexRequirement, RequirementTarget target)
     {
         return target is RequirementTarget.ANY

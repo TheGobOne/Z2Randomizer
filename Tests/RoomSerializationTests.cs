@@ -72,6 +72,27 @@ public class RoomSerializationTests
     }
 
     [TestMethod]
+    public void MirroredRoomSwapsEastAndWestRoutesInBothRequirementSets()
+    {
+        // Palace 4 room 33: the door is on the east side, so the east exit needs a key.
+        var room = new Room("""
+            {"name":"Door","author":"Test","targetPalaceNumber":null,"connections":"1011",
+             "sideview":"06208808F754","enemies":"01",
+             "requirements":[{"target":"EXIT","requires":["KEY"],"routes":[{"to":["EAST"]},{"from":["EAST"]}]}],
+             "marioRequirements":[{"target":"EXIT","requires":["KEY"],"routes":[{"to":["EAST"]},{"from":["EAST"]}]}]}
+            """);
+
+        Room mirrored = room.Mirror<PalaceObject, EnemiesPalace125>();
+
+        Assert.IsTrue(room.LinkRequirements.ExitRequiresKey(Direction.NORTH, Direction.EAST));
+        Assert.IsFalse(room.LinkRequirements.ExitRequiresKey(Direction.NORTH, Direction.WEST));
+        Assert.IsTrue(mirrored.LinkRequirements.ExitRequiresKey(Direction.NORTH, Direction.WEST));
+        Assert.IsFalse(mirrored.LinkRequirements.ExitRequiresKey(Direction.NORTH, Direction.EAST));
+        Assert.IsTrue(mirrored.GetEffectiveRequirements(isMario: true).ExitRequiresKey(Direction.NORTH, Direction.WEST));
+        Assert.IsTrue(mirrored.Mirror<PalaceObject, EnemiesPalace125>().LinkRequirements.ExitRequiresKey(Direction.NORTH, Direction.EAST));
+    }
+
+    [TestMethod]
     public void ElevatorPageFollowsSideviewAndMirroredWidth()
     {
         var room = new Room("""

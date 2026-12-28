@@ -56,7 +56,6 @@ internal static class GuardianDoors
     /// <summary>
     /// Link always enters in front of the door, on the side of the guardian. Logic must never need him to
     /// cross from behind the door to the front, so the room has to block that route or have no exit there.
-    /// Mirroring does not flip a room's requirements, so guardian rooms carry the NoMirror tag.
     /// </summary>
     internal static bool CanCrossFromBehind(Room room, int guardianX, int doorX)
     {

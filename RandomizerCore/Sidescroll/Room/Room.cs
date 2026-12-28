@@ -884,6 +884,8 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
             HasLeftExit ? (byte)0 : (byte)0xFC,
         ];
         mirror.SetConnections(mirroredConnections);
+        mirror.LinkRequirements = LinkRequirements.Mirrored();
+        mirror.MarioRequirements = MarioRequirements.Mirrored();
 
         return mirror;
     }
