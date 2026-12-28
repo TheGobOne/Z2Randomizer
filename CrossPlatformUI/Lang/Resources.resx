@@ -1013,9 +1013,9 @@ statue will be removed.
 If the palace continues after the boss, palace item rooms may be behind the boss room.
 
 Tower palace style always exits after the boss and is not affected by this setting. Mirror
-palaces also exit after the boss with Item Guardian, or when the room pool has no item room
-that is open on both sides (such as the Vanilla pool, and most palaces with v5.0 rooms but
-no v4.0 rooms). Without vanilla rooms, so do short ones with two or three item rooms.</value>
+palaces also exit after the boss when the room pool has only vanilla rooms. Some other Mirror
+palaces, such as short ones with v5.0 rooms but no v4.0 rooms, have no layout that continues
+past the boss. The seed then stops with an error.</value>
 	</data>
 	<data name="PalaceDropStyle" xml:space="preserve">
 <value>Drops Must Connect to</value>

@@ -1414,6 +1414,14 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                 case PalaceStyle.TOWER:
                     bossRoomsExitToPalace[i] = false;
                     break;
+                case PalaceStyle.MIRROR:
+                    if (roomPoolOption == RoomPoolOption.VANILLA
+                        || roomPoolOption == RoomPoolOption.USE_CHECKBOXES && !properties.AllowV4Rooms && !properties.AllowV5_0Rooms)
+                    {
+                        // Vanilla has no passthrough item rooms to match a passthrough boss room
+                        bossRoomsExitToPalace[i] = false;
+                    }
+                    break;
             }
         }
         bossRoomsExitToPalace[6] = false;

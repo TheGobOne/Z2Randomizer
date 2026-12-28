@@ -129,13 +129,6 @@ public class Palaces
                         break;
                 }
             }
-            // In a Mirror palace, the item room has to match a boss room that is open on both sides.
-            // Guardian item rooms never do, and short palaces with them often have no layout past the boss.
-            // The v5.0 rooms have no such item room either, except an expert one that only some palaces allow.
-            if (palaceStyle == PalaceStyle.MIRROR && !MirrorPalaceGenerator.CanContinuePastBoss(roomPool, props.PalaceItemRoomCounts[currentPalace - 1], palaceSize))
-            {
-                props.BossRoomsExitToPalace[currentPalace - 1] = false;
-            }
             Palace palace;
             int attempts = 0;
             int attemptLimit = !usesCustomPool ? BuiltInPoolAttemptLimit
@@ -172,13 +165,14 @@ public class Palaces
                     if (!usesCustomPool)
                     {
                         throw new PalaceGenerationException("Palace Generation Failed", $"Could not build {PalaceName(currentPalace)} after {attempts} attempts.\n\n"
-                            + "Try another palace style, room pool or palace length" + (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview ? ", or turn off No Duplicate Rooms." : "."));
+                            + "Try another palace style, room pool or palace length" + (props.BossRoomsExitToPalace[currentPalace - 1] ? ", or set Boss Rooms Exit to Overworld" : "") + (props.NoDuplicateRooms || props.NoDuplicateRoomsBySideview ? ", or turn off No Duplicate Rooms." : "."));
                     }
                     var message = $"Could not generate {PalaceName(currentPalace)} with the custom room pool after {attempts} attempts.";
                     if (unfilledRoomShape is { } shape)
                     {
                         message += $" One attempted layout needed a {shape.ToString().Replace('_', ' ')} room that the pool could not fill.";
                     }
+                    if (props.BossRoomsExitToPalace[currentPalace - 1]) { message += " Setting Boss Rooms Exit to Overworld can help."; }
                     throw CustomPoolFailure(message, props);
                 }
             } while (!palace.IsValid);

@@ -139,7 +139,51 @@ public class PalaceTests
         Assert.Fail($"No valid palace with {props.PalaceLengths[0]} rooms");
     }
 
-    /// Short Mirror palaces, bosses that exit to the palace, and no vanilla rooms. None of these seeds could be made.
+    /// A short Mirror palace with no layout past its boss stops the seed. The setting does not change.
+    [TestMethod]
+    [Timeout(120000)]
+    public async Task ShortMirrorPalaceThatMustExitToPalaceStopsWithAnError()
+    {
+        var config = new RandomizerConfiguration("AAABvvyhAKChiAAAACRzZECFADhH+AAAAABAAAAAAAARJA")
+        {
+            Seed = "1", Includev4_0Rooms = false, Includev5_0Rooms = true, PalaceItemRoomCount = PalaceItemRoomCount.ONE,
+            BossRoomsExitType = BossRoomsExitType.PALACE,
+        };
+
+        var error = await Assert.ThrowsExactlyAsync<PalaceGenerationException>(() => VanillaRomTestInputs.Generate(config));
+        StringAssert.Contains(error.Message, "Boss Rooms Exit");
+    }
+
+    /// More Palace holds in every Mirror palace. Only a pool of vanilla rooms cannot do it.
+    [TestMethod]
+    [Timeout(120000)]
+    [DataRow(PalaceLengthOption.FULL, false, PalaceItemRoomCount.ONE, RoomPoolOption.USE_CHECKBOXES, true, true)]
+    [DataRow(PalaceLengthOption.FULL, true, PalaceItemRoomCount.ONE, RoomPoolOption.USE_CHECKBOXES, true, true)]
+    [DataRow(PalaceLengthOption.SHORT, false, PalaceItemRoomCount.ZERO, RoomPoolOption.USE_CHECKBOXES, true, true)]
+    [DataRow(PalaceLengthOption.FULL, false, PalaceItemRoomCount.ONE, RoomPoolOption.V5_0, false, true, DisplayName = "A fixed pool with newer rooms")]
+    [DataRow(PalaceLengthOption.SHORT, false, PalaceItemRoomCount.ONE, RoomPoolOption.USE_CHECKBOXES, false, false)]
+    [DataRow(PalaceLengthOption.SHORT, false, PalaceItemRoomCount.ONE, RoomPoolOption.VANILLA, true, false)]
+    public async Task MirrorPalacesContinuePastTheBoss(
+        PalaceLengthOption length, bool itemGuardian, PalaceItemRoomCount itemRooms, RoomPoolOption pool, bool v5Checkbox, bool continues)
+    {
+        var (hyrule, _) = await VanillaRomTestInputs.Generate(new RandomizerConfiguration
+        {
+            Seed = "1", NormalPalaceStyle = PalaceStyle.MIRROR, GpStyle = PalaceStyle.RECONSTRUCTED, NormalPalaceLength = length,
+            RoomPoolOption = pool, IncludeVanillaRooms = !v5Checkbox, Includev5_0Rooms = v5Checkbox,
+            ItemGuardian = itemGuardian, PalaceItemRoomCount = itemRooms, BossRoomsExitType = BossRoomsExitType.PALACE,
+            ShufflePalaceItems = true, ShuffleOverworldItems = true, MixOverworldAndPalaceItems = true,
+            StartWithCandle = true, StartWithGlove = true, StartWithRaft = true, StartWithBoots = true,
+            StartWithFlute = true, StartWithCross = true, StartWithHammer = true, StartWithMagicKey = true,
+        });
+        foreach (var palace in hyrule.palaces.Take(6))
+        {
+            var boss = palace.BossRoom!;
+            int exits = new[] { boss.Left, boss.Right, boss.Up, boss.Down }.Count(room => room != null);
+            Assert.AreEqual(continues, exits > 1, $"palace {palace.Number}");
+        }
+    }
+
+    /// Short Mirror palaces with no vanilla rooms still make seeds when the bosses exit to the overworld.
     [TestMethod]
     [DataRow("1", false, true, false, PalaceItemRoomCount.ONE)]
     [DataRow("1", false, true, true, PalaceItemRoomCount.ONE)]
@@ -149,6 +193,7 @@ public class PalaceTests
         await VanillaRomTestInputs.Generate(new RandomizerConfiguration("AAABvvyhAKChiAAAACRzZECFADhH+AAAAABAAAAAAAARJA")
         {
             Seed = seed, Includev4_0Rooms = v4, Includev5_0Rooms = v5, IncludeExpertRooms = expert, PalaceItemRoomCount = itemRooms,
+            BossRoomsExitType = BossRoomsExitType.OVERWORLD,
         });
     }
 
