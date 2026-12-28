@@ -32,6 +32,9 @@ public class PresetItem
     public string? Description { get; }
     public bool IsCustom { get; }
     public RandomizerConfiguration Config { get; }
+
+    // Screen readers read this for each preset in the list.
+    public override string ToString() => Name;
 }
 
 public sealed class PresetDiffRow : ReactiveObject
