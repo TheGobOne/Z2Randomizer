@@ -7,6 +7,7 @@ namespace Z2Randomizer.Tests;
 /// <summary>
 /// The game's fireball routine at bank 4 $9BE5 drops the shot when Link is closer than $14 pixels. Barba and Helmethead's
 /// flying heads use it. The hook in Asm/Bosses.s gives them the nearest aim instead, so Link cannot stop the fireballs by standing close.
+/// The routine also drops a shot when the enemy does not face Link, so a flying head now turns to Link first.
 /// </summary>
 [TestClass]
 public class FireballAimTests
@@ -47,6 +48,17 @@ public class FireballAimTests
                 0x4A,             // lsr
                 0x60,             // rts
             }, At(hook[1] | hook[2] << 8, 8));
+
+            // A flying head turns to Link before its shot. Barba keeps the game's call, so he still drops a shot when he faces away.
+            var head = At(0xBD6F, 3);
+            Assert.AreEqual(0x20, head[0]); // jsr
+            CollectionAssert.AreEqual(new byte[]
+            {
+                0x18,             // clc
+                0x20, 0x91, 0xDC, // jsr $dc91: face Link
+                0x4C, 0xE5, 0x9B, // jmp $9be5: the game's fireball routine
+            }, At(head[1] | head[2] << 8, 7));
+            CollectionAssert.AreEqual(new byte[] { 0x20, 0xE5, 0x9B }, At(0xB195, 3));
         }
     }
 }
