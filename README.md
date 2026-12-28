@@ -8,9 +8,9 @@ It is built on the `testing` branch of [initsu/Z2Randomizer](https://github.com/
 
 You need your own ROM of the original US game.
 
-1. Download the newest `gob-stuff-beta-N` zip from the [Releases page](https://github.com/TheGobOne/Z2Randomizer/releases). The betas are for Windows.
+1. Download the newest `gob-stuff-beta-N` zip for your system from the [Releases page](https://github.com/TheGobOne/Z2Randomizer/releases): Windows, Linux (`linux-x64`), Apple Silicon Mac (`osx-arm64`) or Intel Mac (`osx-x64`). We have not tested the Linux and Mac builds yet.
 2. Unzip it to a new folder. Do not use Program Files.
-3. Run `Z2Randomizer.exe`, choose your ROM and your options, then press Generate.
+3. Run `Z2Randomizer.exe`, choose your ROM and your options, then press Generate. On Linux and Mac, follow the install steps on the release page to start the app.
 
 Do not use flag strings from other Z2R versions. They may not load, or may load with different options.
 

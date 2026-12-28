@@ -1,10 +1,12 @@
 name: Gob Stuff beta release
 
-# Pushing a tag such as gob-stuff-beta-1 builds the Windows app and posts it as a pre-release.
+# Pushing a tag such as gob-stuff-beta-1 builds the app for Windows, Linux and macOS and posts it as a pre-release.
+# Starting it by hand only builds the Linux and macOS zips, as a test.
 on:
   push:
     tags:
       - 'gob-stuff-beta-*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,7 +16,34 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
 
 jobs:
+  linux-macos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout codebase
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build zips
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/build-release.sh "$TAG" linux-x64 osx-arm64 osx-x64
+
+      - name: Upload zips to artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-macos
+          path: dist/*.zip
+          compression-level: 0
+
   release:
+    needs: linux-macos
+    if: github.ref_type == 'tag'
     runs-on: windows-latest
     steps:
       - name: Checkout codebase
@@ -41,8 +70,14 @@ jobs:
           New-Item portable_mode.txt -ItemType File | Out-Null
           Compress-Archive -Path * -DestinationPath "../../../Z2Randomizer-$env:TAG-Windows.zip"
 
+      - name: Download Linux and macOS zips
+        uses: actions/download-artifact@v8
+        with:
+          name: linux-macos
+          path: linux-macos
+
       - name: Create pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create $env:TAG "Z2Randomizer-$env:TAG-Windows.zip" --prerelease --title $env:TAG --notes-file .github/beta-notes.md
+        run: gh release create $env:TAG "Z2Randomizer-$env:TAG-Windows.zip" (Get-ChildItem linux-macos/*.zip).FullName --prerelease --title $env:TAG --notes-file .github/beta-notes.md

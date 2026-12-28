@@ -5,6 +5,11 @@ Gob Stuff beta 3 is a test build of Zelda II Randomizer. It fixes the bugs that 
 1. Download `Z2Randomizer-gob-stuff-beta-3-Windows.zip` below and unzip it to a new folder. Do not use Program Files.
 2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-3]`. If Windows SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
 
+For Linux or Mac, unzip the file for your system to a new folder and open a terminal in it:
+
+- Linux (`linux-x64`): run `./Z2Randomizer`.
+- Mac (`osx-arm64` for Apple Silicon, `osx-x64` for Intel): run `xattr -dr com.apple.quarantine .`, then `./Z2Randomizer`. The app is not signed by Apple.
+
 To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the new folder. Also copy your own files from `RoomPools`, `Rooms` and `Music`. The beta does not change your normal Z2R settings, and it does not check for updates.
 
 ## New
