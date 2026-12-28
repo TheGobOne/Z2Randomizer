@@ -404,7 +404,17 @@
     "vanillaMap": 8,
     "group": "vanilla",
     "targetPalaceNumber": null,
-    "connections": "1101"
+    "connections": "1101",
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"to": ["EAST"]},
+          {"from": ["EAST"]}
+        ]
+      }
+    ]
   },
   {
     "name": "P3 Walled-off Jumps Over Lava Room",
@@ -477,7 +487,16 @@
     "group": "vanilla",
     "targetPalaceNumber": null,
     "connections": "1011",
-    "suppressWarnings": ["MultipleExitElevators"]
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"to": ["WEST"]},
+          {"from": ["WEST"]}
+        ]
+      }
+    ]
   },
   {
     "name": "Vanilla P4 M17",
@@ -490,10 +509,22 @@
     "connections": "1101",
     "requirements": [
       {
-        "target": "KEY",
-        "requires": [
-          ["JUMP", "GLOVE", "UPSTAB"]
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"to": ["EAST"]},
+          {"from": ["EAST"]}
         ]
+      },
+      {
+        "target": "KEY",
+        "requires": [["JUMP", "GLOVE", "UPSTAB"]],
+        "routes": [{"from": ["EAST"]}]
+      },
+      {
+        "target": "KEY",
+        "requires": [["KEY", "JUMP", "GLOVE", "UPSTAB"]],
+        "routes": [{"from": ["WEST", "SOUTH"]}]
       }
     ]
   },
@@ -535,7 +566,16 @@
     "group": "vanilla",
     "targetPalaceNumber": null,
     "connections": "1011",
-    "suppressWarnings": ["MultipleExitElevators"]
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"to": ["WEST"]},
+          {"from": ["WEST"]}
+        ]
+      }
+    ]
   },
   {
     "name": "Vanilla P4 M23",
@@ -796,7 +836,17 @@
     "group": "vanilla",
     "tags": ["NoKeyTransform"],
     "targetPalaceNumber": null,
-    "connections": "1101"
+    "connections": "1101",
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"to": ["WEST"]},
+          {"from": ["WEST"]}
+        ]
+      }
+    ]
   },
   {
     "name": "Vanilla P5 M49",

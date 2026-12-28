@@ -234,20 +234,22 @@ public class Palace(int number, bool palaceItemsAreShufflable)
     /// Keys the player would currently have on hand (starting keys plus keys found
     /// in the accessible area, minus keys spent opening doors).
     /// </param>
-    private readonly record struct AreaBetweenDoors(
+    /// <param name="ItemRooms">Accessible item rooms when checking progression.</param>
+    private sealed record AreaBetweenDoors(
         List<Room> AccessibleRooms,
         List<Room> UnopenedDoorRooms,
-        int KeysOnHand
+        int KeysOnHand,
+        List<Room>? ItemRooms
     );
 
     /// <summary>
     /// Checks the palace's key logic. The search expands the unlocked area from
-    /// the entrance and makes sure the player can open all locked doors no
-    /// matter which affordable door they choose next.
+    /// the entrance and makes sure the player can open every locked door,
+    /// regardless of which doors they unlock first.
     /// <para>
-    /// If a door order stalls and key creation is enabled, the solver attempts
-    /// to add a key in a room the player can reach. It repeats this until the
-    /// palace becomes solvable or the stalled order cannot be repaired.
+    /// If the player can get stuck and key creation is enabled, try to place
+    /// a key somewhere they can still reach. Repeat until the palace is
+    /// solvable or another key cannot help.
     /// </para>
     /// </summary>
     /// <returns>True if the palace is solvable (or was made solvable by adding keys).</returns>
@@ -265,6 +267,41 @@ public class Palace(int number, bool palaceItemsAreShufflable)
             }
         }
 
+        // An extra key may let the player open a different door first.
+        // Start again at the entrance after each placement.
+        while (true)
+        {
+            var deadlock = ExploreDoorChoices(initialRequireables, bossesDropKeys, startingKeys, KeySearch.FindDeadlocks).FirstOrDefault();
+            if (deadlock == null)
+            {
+                // All doors successfully opened. A later check with fewer
+                // requireables can fail without invalidating this result.
+                KeyLogicSolved = true;
+                return true;
+            }
+
+            // If no unopened door borders this area, the remaining doors are
+            // unreachable with these requireables. Another key cannot help.
+            if (deadlock.UnopenedDoorRooms.Count == 0)
+            {
+                return false;
+            }
+
+            // Try again if we can create a key.
+            if (!createKeys || !TryPlaceKey(deadlock.AccessibleRooms, r!))
+            {
+                return false;
+            }
+        }
+    }
+
+    private enum KeySearch { FindDeadlocks, FindReachableItems }
+
+    // Whenever the player has a choice, try each door they have enough keys
+    // to open. Follow each choice until the player can't open another door.
+    private IEnumerable<AreaBetweenDoors> ExploreDoorChoices(IReadOnlyCollection<RequirementType> initialRequireables,
+        bool bossesDropKeys, int startingKeys, KeySearch goal)
+    {
         var entrance = AllRooms.First(room => room.IsEntrance);
         var doorCosts = new Dictionary<Room, int>(ReferenceEqualityComparer.Instance);
         foreach (Room room in AllRooms)
@@ -277,81 +314,52 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                 doorCosts.TryAdd(room, lockedDoors);
             }
         }
-        if (doorCosts.Count == 0)
-        {
-            KeyLogicSolved = true;
-            return true;
-        }
 
         // Use the palace's small keys to pay for its locked doors. Grant KEY to
         // the room's requirements only after its doors have been paid for.
         HashSet<RequirementType> requireables = [.. initialRequireables.Where(req => req != RequirementType.KEY && req != RequirementType.MAGIC_KEY)];
         HashSet<RequirementType> requireablesIncludingKey = new(requireables) { RequirementType.KEY };
 
-        // A new key can make previously unaffordable door choices possible.
-        // FindStalledArea starts at the entrance with a fresh search each time.
-        while (FindStalledArea() is { } stalledArea)
+        // The same set of opened door rooms gives the same reachable area and
+        // key balance, regardless of the order in which they were opened.
+        var visited = new HashSet<HashSet<Room>>(HashSet<Room>.CreateSetComparer());
+        var pending = new Stack<HashSet<Room>>();
+        pending.Push(new HashSet<Room>(ReferenceEqualityComparer.Instance));
+
+        while (pending.TryPop(out var openedDoorRooms))
         {
-            // If no unopened door borders this area, the remaining doors are
-            // unreachable with these requireables. Another key cannot help.
-            if (!createKeys || stalledArea.UnopenedDoorRooms.Count == 0)
+            // Once all doors are open, the player can't get stuck. If we're
+            // looking for items, we still need to see what's behind the last door.
+            if (goal == KeySearch.FindDeadlocks && openedDoorRooms.Count == doorCosts.Count)
             {
-                return false;
+                continue;
+            }
+            if (!visited.Add(openedDoorRooms))
+            {
+                continue;
             }
 
-            Debug.Assert(r != null, "Random argument must be non-null when createKeys is set");
-            if (!TryPlaceKey(stalledArea.AccessibleRooms, r!))
+            AreaBetweenDoors area = ComputeArea(openedDoorRooms);
+            bool anyAffordableDoor = false;
+            // Push in reverse so the first door found from the entrance is
+            // checked first. Search order affects where a new key is placed.
+            for (int i = area.UnopenedDoorRooms.Count - 1; i >= 0; i--)
             {
-                return false;
-            }
-        }
-
-        // A later item reachability check can fail with fewer requireables.
-        // Preserve a successful full-inventory check across those calls.
-        KeyLogicSolved = true;
-        return true;
-
-        // Find the first door order that leaves unopened doors and no affordable
-        // next choice. If every affordable order opens all doors, return null.
-        AreaBetweenDoors? FindStalledArea()
-        {
-            // The same set of opened door rooms gives the same reachable area and
-            // key balance, regardless of the order in which they were opened.
-            var visited = new HashSet<HashSet<Room>>(HashSet<Room>.CreateSetComparer());
-            var pending = new Stack<HashSet<Room>>();
-            pending.Push(new HashSet<Room>(ReferenceEqualityComparer.Instance));
-
-            while (pending.TryPop(out var openedDoorRooms))
-            {
-                if (openedDoorRooms.Count == doorCosts.Count || !visited.Add(openedDoorRooms))
+                Room doorRoom = area.UnopenedDoorRooms[i];
+                if (doorCosts[doorRoom] > area.KeysOnHand)
                 {
                     continue;
                 }
 
-                AreaBetweenDoors area = ComputeArea(openedDoorRooms);
-                bool anyAffordableDoor = false;
-                // Push in reverse so the first door found from the entrance is
-                // checked first. Search order affects where a new key is placed.
-                for (int i = area.UnopenedDoorRooms.Count - 1; i >= 0; i--)
-                {
-                    Room doorRoom = area.UnopenedDoorRooms[i];
-                    if (doorCosts[doorRoom] > area.KeysOnHand)
-                    {
-                        continue;
-                    }
-
-                    // Keep existing sets intact so they remain valid in visited.
-                    pending.Push(new HashSet<Room>(openedDoorRooms, ReferenceEqualityComparer.Instance) { doorRoom });
-                    anyAffordableDoor = true;
-                }
-
-                if (!anyAffordableDoor)
-                {
-                    return area;
-                }
+                // Keep existing sets intact so they remain valid in visited.
+                pending.Push(new HashSet<Room>(openedDoorRooms, ReferenceEqualityComparer.Instance) { doorRoom });
+                anyAffordableDoor = true;
             }
 
-            return null;
+            if (!anyAffordableDoor)
+            {
+                yield return area;
+            }
         }
 
         // Compute the currently unlocked area from the entrance for this set of
@@ -360,6 +368,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
         AreaBetweenDoors ComputeArea(HashSet<Room> openedDoorRooms)
         {
             List<Room> accessibleRooms = [];
+            List<Room>? items = goal == KeySearch.FindReachableItems ? [] : null;
             List<Room> unopenedDoorRooms = [];
             var accessibleKeys = new Dictionary<Room, int>(ReferenceEqualityComparer.Instance);
             var visitedEntries = new HashSet<(Direction EnterFrom, Room Room)>(new RoomTupleComparer<Direction>());
@@ -383,10 +392,16 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                         unopenedDoorRooms.Add(room);
                     }
 
+                    int beforeDoor = room.KeysBeforeDoor(requireables, bossesDropKeys, enterFrom);
+                    if (beforeDoor > 0)
+                    {
+                        accessibleKeys[room] = Math.Max(accessibleKeys.GetValueOrDefault(room), beforeDoor);
+                    }
+
                     // A locked-door room may have free exits. When its complex
                     // requirements mention KEY, check each exit from the current
                     // entry direction to see whether it can be taken without a key.
-                    foreach (var next in room.FreeExitsInLockedDoorRoom(enterFrom))
+                    foreach (var next in room.FreeExitsInLockedDoorRoom(enterFrom, requireables))
                     {
                         pending.Enqueue(next);
                     }
@@ -394,6 +409,12 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                 }
 
                 var roomRequireables = doorOpened ? requireablesIncludingKey : requireables;
+                if (items != null && ItemRooms.Contains(room, ReferenceEqualityComparer.Instance)
+                    && !items.Contains(room, ReferenceEqualityComparer.Instance)
+                    && room.LinkRequirements.AreSatisfiedBy(roomRequireables, RequirementTarget.ITEM, enterFrom: enterFrom))
+                {
+                    items.Add(room);
+                }
                 int keys = room.Keys(roomRequireables, bossesDropKeys, enterFrom);
                 // A room may be reached from several sides. Count its keys only once,
                 // provided at least one reachable entry gives access to them.
@@ -414,7 +435,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
 
             int keysSpent = openedDoorRooms.Sum(room => doorCosts[room]);
             int keysOnHand = startingKeys + accessibleKeys.Values.Sum() - keysSpent;
-            return new AreaBetweenDoors(accessibleRooms, unopenedDoorRooms, keysOnHand);
+            return new AreaBetweenDoors(accessibleRooms, unopenedDoorRooms, keysOnHand, items);
         }
     }
 
@@ -442,6 +463,60 @@ public class Palace(int number, bool palaceItemsAreShufflable)
             }
         }
         return false;
+    }
+
+    private List<Room> GuaranteedItemRooms(IReadOnlyCollection<RequirementType> requireables, bool bossesDropKeys)
+    {
+        // If the player spends their only key on one door, they may
+        // miss the item behind another door. Keep only the item rooms they
+        // can reach no matter how they spend their keys.
+        List<Room>? guaranteed = null;
+        foreach (var area in ExploreDoorChoices(requireables, bossesDropKeys, 0, KeySearch.FindReachableItems))
+        {
+            if (guaranteed == null)
+            {
+                guaranteed = area.ItemRooms!;
+            }
+            else
+            {
+                guaranteed.RemoveAll(room => !area.ItemRooms!.Contains(room, ReferenceEqualityComparer.Instance));
+            }
+            if (guaranteed.Count == 0) break;
+        }
+        return guaranteed ?? [];
+    }
+
+    internal bool CanReachFixedItem(RandomizerProperties props, IReadOnlySet<RequirementType> requireables)
+    {
+        if (!props.RequiresSmallKeyValidation(Number))
+        {
+            return CanReachAnItemRoom(requireables);
+        }
+        return ItemRooms.Count > 0 && GuaranteedItemRooms(requireables, !props.BossItem)
+            .Contains(ItemRooms[0], ReferenceEqualityComparer.Instance);
+    }
+
+    private List<Collectable> GetItemsWithSmallKeys(HashSet<RequirementType> requireables, bool bossesDropKeys)
+    {
+        HashSet<Room> reached = new(ReferenceEqualityComparer.Instance);
+        List<Collectable> items = [];
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (Room room in GuaranteedItemRooms(requireables, bossesDropKeys))
+            {
+                if (!reached.Add(room)) continue;
+                var item = room.Collectable ?? throw new Exception("Unable to assess gettability of item room with no item");
+                items.Add(item);
+                // New requirements can expose more doors and keys. Recheck their costs.
+                if (item.AsRequirement() is { } req && requireables.Add(req))
+                {
+                    changed = true;
+                }
+            }
+        } while (changed && reached.Count < ItemRooms.Count);
+        return items;
     }
 
     public static int RoomDistance(Room room1, Room room2)
@@ -1448,10 +1523,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                 {
                     throw new Exception("Key logic granted all requireables should have been solved at this point");
                 }
-                if (!SolveKeyLogic(initialRequireables, !props.BossItem, 0, false, null))
-                {
-                    return [];
-                }
+                return GetItemsWithSmallKeys(requireables, !props.BossItem);
             }
             // Palace is key-solvable; add KEY to requireables.
             // If BlockersAnywhere is off, P6 location has MAGIC_KEY in AccessRequirements.

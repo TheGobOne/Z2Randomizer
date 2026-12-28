@@ -407,6 +407,32 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
 
     public bool HasTag(string tag) => Tags != null && Tags.Contains(tag);
 
+    /// <summary>
+    /// Counts the small keys Link can collect from this entrance while the room's doors are still locked.
+    /// </summary>
+    internal int KeysBeforeDoor(IReadOnlyCollection<RequirementType> requireables, bool bossesDropKeys, Direction enterFrom)
+    {
+        // Vanilla bosses are fought to the left of the exit door. Only the
+        // drop is guaranteed to be on this side, not any floor items.
+        if (IsBossRoom && enterFrom == Direction.WEST)
+        {
+            return bossesDropKeys && Boss != Boss.NONE && LinkRequirements.KeyIsAccessible(requireables, enterFrom) ? 1 : 0;
+        }
+
+        // If no pickup rule mentions the door, assume the key is behind it.
+        // Otherwise a room with no pickup restrictions could pay for its own lock.
+        if (!LinkRequirements.KeyPickupMentionsDoor())
+        {
+            return 0;
+        }
+
+        // Now check the side Link entered from. The solver leaves KEY out of
+        // requireables while the door is locked.
+        // In P4 M17, Link can get the key from the east with Jump, Glove and Upstab.
+        // From the west or south he also needs KEY, so he must use a key to get the key.
+        return LinkRequirements.KeyIsAccessible(requireables, enterFrom) ? CountSmallKeys() : 0;
+    }
+
     public int Keys(IReadOnlyCollection<RequirementType> requireables, bool bossesDropKeys, Direction? enterFrom = null)
     {
         if (!LinkRequirements.KeyIsAccessible(requireables, enterFrom))
@@ -822,7 +848,11 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
 
     public Room Mirror<S, E>() where S : struct, Enum where E : Enum
     {
-        Room mirror = new(this);
+        Room mirror = new(this)
+        {
+            LinkRequirements = LinkRequirements.MirrorRoutes(),
+            MarioRequirements = MarioRequirements.MirrorRoutes()
+        };
 
         if (!IsSecondarySegment && SideView.Length != 0)
         {
@@ -1020,7 +1050,8 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
 
     /// Exits of a locked-door room that can be used without spending a small key. Only rooms whose
     /// complex requirements contain a KEY requirement in some capacity have any such exits.
-    public IEnumerable<(Direction EnterFrom, Room Left)> FreeExitsInLockedDoorRoom(Direction enterFrom)
+    public IEnumerable<(Direction EnterFrom, Room Left)> FreeExitsInLockedDoorRoom(Direction enterFrom,
+        IReadOnlyCollection<RequirementType>? requireables = null)
     {
         if (!LinkRequirements.ComplexRequirementsContains(RequirementType.KEY))
         {
@@ -1028,7 +1059,8 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
         }
         foreach (var (exitTo, neighborEnterFrom, neighbor) in Exits())
         {
-            if (!LinkRequirements.ExitRequiresKey(enterFrom, exitTo))
+            if (!LinkRequirements.ExitRequiresKey(enterFrom, exitTo)
+                && (requireables == null || LinkRequirements.AreSatisfiedBy(requireables, RequirementTarget.EXIT, enterFrom: enterFrom, exitTo: exitTo)))
             {
                 yield return (neighborEnterFrom, neighbor);
             }

@@ -413,6 +413,7 @@ public class Palaces
                 return false;
             }
         }
+        // These checks are very strange and probably outdated, we should try reworking them in a future refactor.
         if (!CanGetGlove(props, palaces))
         {
             Diag.Trace("palace.validation", "failed check=can-get-glove");
@@ -479,10 +480,7 @@ public class Palaces
         {
             Palace palace2 = palaces.FirstOrDefault(i => i.Number == 2)!;
             //If we can't clear 2 without the items available, we can never get the glove, so the palace is unbeatable
-            if (!palace2.CanReachAnItemRoom(requireables))
-            {
-                return false;
-            }
+            return props.StartGlove || palace2.CanReachFixedItem(props, requireables);
         }
         else if (!props.MixOverworldPalaceItems)
         {
@@ -495,9 +493,10 @@ public class Palaces
 
     private static bool CanGetRaft(RandomizerProperties props, bool raftIsRequired, Palace palace2, Palace palace3)
     {
+        // Item shuffle cannot repair a fixed Raft that requires access to the east.
         //if the flagset has vanilla connections and vanilla palace items, you have to be able to get the raft
         //or it will send the logic into an uinrecoverable nosedive since the palaces can't re-generate
-        if (!props.ShufflePalaceItems && raftIsRequired)
+        if (!props.ShufflePalaceItems && raftIsRequired && !props.StartRaft)
         {
             HashSet<RequirementType> requireables;
             //If shuffle overworld items is on, we assume you can get all the items / spells
@@ -526,7 +525,7 @@ public class Palaces
                 ];
             }
             //If we can clear P2 with this stuff, we can also get the glove
-            if (palace2.CanClearAllRooms(requireables, Collectable.GLOVE, props.MarioMode))
+            if (props.StartGlove || palace2.CanClearAllRooms(requireables, Collectable.GLOVE, props.MarioMode))
             {
                 requireables.Add(RequirementType.GLOVE);
             }
