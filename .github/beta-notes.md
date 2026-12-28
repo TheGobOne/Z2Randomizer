@@ -12,11 +12,25 @@ For Linux or Mac, unzip the file for your system to a new folder and open a term
 
 The Linux and Mac zips are new, and we have not tested them yet.
 
-To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the new folder. Also copy your own files from `RoomPools`, `Rooms` and `Music`. The beta does not change your normal Z2R settings, and it does not check for updates.
+The first time you start the beta, it copies the settings of your normal Z2R: your ROM, flags, presets and output folder. It does not change your normal Z2R. After that, the beta keeps its own settings in your user profile, so every later beta finds them.
+
+The beta cannot find the settings of a program folder that has its own `Settings` folder, such as beta 2 or the Windows-Portable zip of Z2R. To use those, close the app and copy the files from that `Settings` folder into the beta's settings folder:
+
+- Windows: `%LOCALAPPDATA%\Z2Randomizer-gob-stuff`
+- Linux: `~/.local/share/Z2Randomizer-gob-stuff`
+- Mac: `~/Library/Application Support/Z2Randomizer-gob-stuff`
+
+Also copy your own files from `RoomPools`, `Rooms`, `Sprites` and `Music` into the new program folder.
+
+Do not copy `portable_mode.txt`. With that file, the app uses the `Settings` folder beside the program and does not copy anything from your normal Z2R.
+
+The app looks for a newer beta on GitHub when it starts, and when you choose Check For Updates in the cog menu. It only reads the list of releases and downloads nothing. If you are offline, it says nothing at start.
 
 ## New
 
 - Shuffle Item Guardians on the Palaces tab, below Item Guardian. Any of the six bosses from palaces 1 to 6 can guard an item in any of those palaces. Each item room gets its own random boss.
+- The app tells you when a newer beta is out.
+- The first start uses the settings of your normal Z2R. Later betas keep the settings you made in the beta.
 
 ## Changed
 
@@ -29,7 +43,7 @@ To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the ne
 - Options that do nothing with your other settings are now greyed out in the app: Great Palace length and Minimum Path to Dark Link with the Gauntlet, Random Styles Allow Vanilla with Random (Euclidean, Per Palace), and both dash options in Mario Mode.
 - Generate resets options that your other settings turn off, so the settings on the screen can change when you press it.
 - Maps are built faster. A slow seed went from 58 to 17 seconds.
-- Barba and the flying heads of Helmethead shoot at a Link who is close to them. In the original game they drop the shot when Link is within 20 pixels, so jumping next to Barba or standing under a flying head stopped the fireballs.
+- Barba and the flying heads of Helmethead shoot at a Link who is close to them. In the original game they drop the shot when Link is within 20 pixels, so jumping next to Barba or standing under a flying head stopped the fireballs. A flying head also turns to Link before it shoots, so it no longer drops the shot when Link stands behind it. Barba keeps the original rule for his facing.
 
 ## Fixed
 
@@ -92,7 +106,7 @@ In the app and tools:
 
 ## Things to know
 
-- Flag strings from beta 1 and beta 2 load in beta 3. Flag strings from other Z2R versions may not load, or may load with different options, so do not use them.
+- Flag strings from other Z2R versions, including beta 1 and beta 2, may not load in beta 3, or may load with different options. Make new ones in beta 3.
 - The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
 - Mario Mode does not fit in the game with every option. Gauntlet and Mario Mode do not fit together with Flute Warp or Randomize Knockback, and often not with Restart at Palaces on Game Over or Encounter Rate on Random. The seed fails, and the app tells you which options you can turn off.
 - Option mixes that cannot work stop with an error. This can take about a minute.
@@ -107,7 +121,6 @@ You do not need to report these:
 - A few option mixes cannot build the Great Palace. The error says what you can change.
 - With Locked Doors Block Fairy, vanilla palaces and the vanilla maps, starting with the Raft is not enough: the River Devil blocks the way to the Magic Key, and the Flute is inside a palace. Start with the Magic Key.
 - In the Gauntlet's left hub, a rare Fairy cast at one exact elevator height can drop Link above Rebonack's ceiling. Walking right gets him stuck, and walking left leaves the palace.
-- A flying head still drops its shot when Link stands on the side it does not face.
 
 ## Report a bug
 

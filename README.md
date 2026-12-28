@@ -26,7 +26,7 @@ If you want the official version, get it from [Ellendar/Z2Randomizer](https://gi
 - Gob's Rooms: a hand-picked room pool that comes with the app. Set Room Pool to Custom, then pick `Gob's Rooms.yaml`.
 - Dragon head at Palace 6: you can tell it from Palace 3 at the door.
 - A Great Palace when unique rooms run out: with No Duplicate Rooms (By Layout), the app builds the remaining rooms by layout and enemy set. It tells you when it did this and how to avoid it. (Next beta)
-- Betas next to your normal install: a beta keeps its settings in its own folder, shows its name in the title bar and does not check for updates.
+- Betas next to your normal install: the first start copies the settings of your normal Z2R. After that a beta keeps its own in your user profile (`Z2Randomizer-gob-stuff`), so every later beta finds them. It shows its name in the title bar and looks for newer betas on GitHub, without downloading anything.
 
 The fork also has everything in initsu's testing build, such as Keys Per Palace, Locked Doors Block Fairy, Coastal Islands, custom rooms and the aaron% room pool, and pmcneill's Random (Euclidean, Per Palace) palace style. The [changelog](PatchNotes.md) lists them.
 
@@ -273,6 +273,7 @@ These are improvements, precautions, and fixes for our own bugs and for a fault 
 | A custom room pool that cannot fill a palace gets up to five more tries before you see an error. | [d59c393d](https://github.com/TheGobOne/Z2Randomizer/commit/d59c393d9754003aca6289d8973b1e793a2b926c) | Beta 2 |
 | When the overworld cannot be built, the seed starts over up to three times before it fails. | [09b2534d](https://github.com/TheGobOne/Z2Randomizer/commit/09b2534dcca0d0cf93a8af833f932e98d0365591) | Next beta |
 | Maps build faster. | [b2dcc0db](https://github.com/TheGobOne/Z2Randomizer/commit/b2dcc0db01db74de5b7a2bb64cb1338fd0ba9205) | Next beta |
+| Barba and the flying heads of Helmethead shoot at a Link who stands close to them. The original game drops the shot within 20 pixels. A flying head also turns to Link before it shoots. | [bd1b35e3](https://github.com/TheGobOne/Z2Randomizer/commit/bd1b35e3dceb21d19b8d624d6e0b6c2fa873cc52), [44ab9d9d](https://github.com/TheGobOne/Z2Randomizer/commit/44ab9d9d7116a6019efcc086c70f7340240f60c8), [59e70797](https://github.com/TheGobOne/Z2Randomizer/commit/59e70797b973758a0f878db8c5795ad0bf2a0d33) | Next beta |
 | Chaos palaces have an extra check that every room stays connected. | [311889b7](https://github.com/TheGobOne/Z2Randomizer/commit/311889b72d8621b8bb81f25472d29919b0c7bdc7), [af1bf358](https://github.com/TheGobOne/Z2Randomizer/commit/af1bf3581d59ccb007af169601d6a4ba819bf6ff) | Beta 2 |
 | The logic checks the locked doors of a palace that you start in. | [836088ab](https://github.com/TheGobOne/Z2Randomizer/commit/836088abce472767335aac726839f78974ffe5e6) | Next beta |
 | Item Guardian no longer repeats an item room layout in one palace, and No Duplicate Rooms knows that Guardian Door Hall is a copy. Both bugs were ours. | [b2dcc0db](https://github.com/TheGobOne/Z2Randomizer/commit/b2dcc0db01db74de5b7a2bb64cb1338fd0ba9205) | Next beta |
