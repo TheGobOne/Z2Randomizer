@@ -8,6 +8,9 @@ public class UpdateCheckTests
     [TestMethod]
     [DataRow("gob-stuff-beta-3", 3)]
     [DataRow("gob-stuff-beta-12,gob-stuff", 12)]
+    [DataRow("gob-stuff-beta-3,gob-stuff-beta-4", 4)]
+    [DataRow("test-gob-stuff-beta-99", null)]
+    [DataRow("gob-stuff-beta-4-rc1", null)]
     [DataRow("v5.2.5", null)]
     [DataRow("", null)]
     public void TheBetaNumberComesFromTheTag(string tag, int? expected)

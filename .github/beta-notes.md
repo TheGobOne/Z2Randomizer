@@ -1,9 +1,9 @@
-Gob Stuff beta 3 is a test build of Zelda II Randomizer. It fixes the bugs that a test of the whole program found after beta 2. It is built on the `testing` branch of initsu/Z2Randomizer (commit 495c885e) and is not an official release.
+Gob Stuff beta 4 is a test build of Zelda II Randomizer. It fixes the Rebonack sprite bug from beta 3 along with room pool, enemy shuffle, and app issues. It is built on the `testing` branch of initsu/Z2Randomizer (commit 495c885e) and is not an official release.
 
 ## Install
 
-1. Download `Z2Randomizer-gob-stuff-beta-3-Windows.zip` below and unzip it to a new folder. Do not use Program Files.
-2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-3]`. If Windows SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
+1. Download `Z2Randomizer-gob-stuff-beta-4-Windows.zip` below and unzip it to a new folder. Do not use Program Files.
+2. Run `Z2Randomizer.exe`. The title bar says `[gob-stuff-beta-4]`. If Windows SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
 
 For Linux or Mac, unzip the file for your system to a new folder and open a terminal in it:
 
@@ -26,13 +26,24 @@ Do not copy `portable_mode.txt`. With that file, the app uses the `Settings` fol
 
 The app looks for a newer beta on GitHub when it starts, and when you choose Check For Updates in the cog menu. It only reads the list of releases and downloads nothing. If you are offline, it says nothing at start.
 
-## New
+## Fixed in beta 4
+
+- Rebonack is drawn right when he guards an item in palace 1, 2 or 5 with Shuffle Item Guardians.
+- Restored "legacy of the wise man" in `Gob's Rooms.yaml`.
+- Custom room pools can no longer pull Gauntlet-only rooms into a normal Great Palace.
+- Enemy shuffle no longer places a second guardian in a custom guardian-door room.
+- Gauntlet and item guardian Carock and Gooma fights no longer copy unrelated item requirements from custom Palace 4 or 5 boss rooms.
+- The startup update notice no longer opens on top of another dialog, and the update window stays open with the page link if the browser fails to open.
+
+## Already in beta 3
+
+New in beta 3:
 
 - Shuffle Item Guardians on the Palaces tab, below Item Guardian. Any of the six bosses from palaces 1 to 6 can guard an item in any of those palaces. Each item room gets its own random boss.
 - The app tells you when a newer beta is out.
 - The first start uses the settings of your normal Z2R. Later betas keep the settings you made in the beta.
 
-## Changed
+Changed in beta 3:
 
 - The same seed and flags can give a different game than in beta 2. Everyone in a race needs the same beta.
 - When the Great Palace runs out of rooms for No Duplicate Rooms (By Layout), the app builds the remaining rooms with No Duplicate Rooms (By Layout and Enemy Set). It tells you when it did this and how to avoid it. In beta 2 these seeds failed.
@@ -45,7 +56,7 @@ The app looks for a newer beta on GitHub when it starts, and when you choose Che
 - Maps are built faster. A slow seed went from 58 to 17 seconds.
 - Barba and the flying heads of Helmethead shoot at a Link who is close to them. In the original game they drop the shot when Link is within 20 pixels, so jumping next to Barba or standing under a flying head stopped the fireballs. A flying head also turns to Link before it shoots, so it no longer drops the shot when Link stands behind it. Barba keeps the original rule for his facing. The energy ball shooters in palaces also shoot at a close Link now.
 
-## Fixed
+Fixed in beta 3:
 
 Seeds and items:
 
@@ -106,7 +117,7 @@ In the app and tools:
 
 ## Things to know
 
-- Flag strings from other Z2R versions, including beta 1 and beta 2, may not load in beta 3, or may load with different options. Make new ones in beta 3.
+- Flag strings from other Z2R versions, including beta 1, beta 2 and beta 3, may not load in beta 4, or may load with different options. Make new ones in beta 4.
 - The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
 - Mario Mode does not fit in the game with every option. With the Gauntlet, it does not fit with Flute Warp or Randomize Knockback, often not with Encounter Rate on Random, and sometimes not with Restart at Palaces on Game Over. Without the Gauntlet, it does not fit with Flute Warp, Randomize Knockback and Item Guardian all on. The seed fails, and the app tells you which options you can turn off.
 - Option mixes that cannot work stop with an error. This can take about a minute.

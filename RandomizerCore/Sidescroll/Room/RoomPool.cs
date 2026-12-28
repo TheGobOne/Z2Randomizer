@@ -54,6 +54,9 @@ public class RoomPool
         var guardianLayouts = new HashSet<string>();
         // Incompatible entries cannot enter the pool or remove their override targets.
         rooms.RemoveAll(room => !palaceRooms.GetPrimaryRoom(room).InPoolForPalace(palaceNumber));
+        // Only the Gauntlet's own generator places these rooms. It loads them directly by name.
+        rooms.RemoveAll(room => room.TargetPalaceNumber == 7 && (room.HasTag(GuardianDoors.GateTag)
+            || GauntletPalaceGenerator.IsGauntletBossRoom(room) || room.Name is "Gauntlet Hub" or "Gauntlet Dark Link"));
         // Remove the targets of all selected overrides before filtering out disabled rooms.
         var overriddenNames = rooms.Select(room => room.Overrides).OfType<string>().ToHashSet(StringComparer.Ordinal);
         rooms.RemoveAll(room => !room.Enabled || UsesOverriddenRoom(room));

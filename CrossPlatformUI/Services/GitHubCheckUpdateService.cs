@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -21,12 +22,15 @@ public partial class GitHubCheckUpdateService : ICheckUpdateService
         Http.DefaultRequestHeaders.UserAgent.ParseAdd("Z2Randomizer-gob-stuff"); // GitHub rejects requests without one
     }
 
-    [GeneratedRegex(@"gob-stuff-beta-(\d+)")]
+    [GeneratedRegex(@"^gob-stuff-beta-(\d+)$")]
     private static partial Regex BetaTag();
 
-    // The number in a tag such as gob-stuff-beta-3. A build without such a tag has no number to compare.
+    private static int? SingleBetaNumber(string tag) =>
+        BetaTag().Match(tag.Trim()) is { Success: true } match && int.TryParse(match.Groups[1].Value, out var number) ? number : null;
+
+    // The highest beta number in one or more comma-joined tags such as gob-stuff-beta-3.
     public static int? BetaNumber(string tag) =>
-        BetaTag().Match(tag) is { Success: true } match && int.TryParse(match.Groups[1].Value, out var number) ? number : null;
+        tag.Split(',').Select(SingleBetaNumber).Max();
 
     public static bool IsBetaBuild => !Z2Randomizer.GitInfo.IsDirty && BetaNumber(Z2Randomizer.GitInfo.Tag) is not null;
 
@@ -39,7 +43,7 @@ public partial class GitHubCheckUpdateService : ICheckUpdateService
         {
             var url = release.GetProperty("html_url").GetString() ?? "";
             if (!release.GetProperty("draft").GetBoolean() && url.StartsWith(Repo, StringComparison.Ordinal)
-                && BetaNumber(release.GetProperty("tag_name").GetString() ?? "") is { } number
+                && SingleBetaNumber(release.GetProperty("tag_name").GetString() ?? "") is { } number
                 && number > (newest?.Number ?? 0))
             {
                 newest = (number, url);
@@ -58,7 +62,15 @@ public partial class GitHubCheckUpdateService : ICheckUpdateService
     {
         if (BetaNumber(Z2Randomizer.GitInfo.Tag) is not { } mine) { return; }
         void Say(string heading, string message, string? url = null) => Dispatcher.UIThread.Post(() =>
-            (App.TopLevel?.DataContext as MainViewModel)?.UpdateNoticeViewModel.Show(heading, message, url));
+        {
+            if (App.TopLevel?.DataContext is not MainViewModel main) { return; }
+            if (!always && (main.GenerateRomDialogOpen || main.RoomDiagnostics.IsOpen || main.SaveNewPresetDialogOpen
+                || main.RemovePresetDialogOpen || main.UpdatePresetDialogOpen || main.UpdateNoticeDialogOpen))
+            {
+                return;
+            }
+            main.UpdateNoticeViewModel.Show(heading, message, url);
+        });
         try
         {
             var newest = Newest(await Http.GetStringAsync(ReleasesUrl));
@@ -68,7 +80,7 @@ public partial class GitHubCheckUpdateService : ICheckUpdateService
             }
             else if (always)
             {
-                Say("You have the newest beta", $"Beta {mine} is the newest beta on GitHub.");
+                Say("No newer beta found", $"You have beta {mine}.");
             }
         }
         catch (Exception e)

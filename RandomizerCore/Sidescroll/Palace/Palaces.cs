@@ -237,21 +237,22 @@ public class Palaces
             }
         }
 
-        // The Gauntlet's Carock and Gooma need what palace 4's and 5's bosses need.
-        foreach (Room room in palaces[6].AllRooms.Where(GauntletPalaceGenerator.IsGauntletBossRoom))
+        Requirements? BossFightRequirements(Boss boss, bool mario) => (boss, mario) switch
         {
-            Room? source = room.Boss switch { Boss.CAROCK => palaces[3].BossRoom, Boss.GOOMA => palaces[4].BossRoom, _ => null };
-            if (source == null) { continue; }
-            room.SetEffectiveRequirements(source.GetEffectiveRequirements(false), false);
-            room.SetEffectiveRequirements(source.GetEffectiveRequirements(true), true);
-        }
+            (Boss.CAROCK, false) => new Requirements([RequirementType.REFLECT]),
+            (Boss.CAROCK, true) => new Requirements([], [[RequirementType.REFLECT, RequirementType.SHIELD, RequirementType.FIVE_CONTAINERS]]),
+            (Boss.GOOMA, true) => new Requirements([RequirementType.HAMMER, RequirementType.TANOOKI]),
+            _ => null,
+        };
 
-        // So does a boss that guards an item, in any palace. The search for reachable items reads the Link requirements in Mario mode too.
-        foreach (Room room in palaces.SelectMany(palace => palace.ItemRooms).Where(room => room.HasTag(GuardianDoors.BossTag)))
+        // The Gauntlet's Carock and Gooma, and bosses that guard items in any palace, get only their boss fight items
+        // so unrelated traversal rules on custom Palace 4 or 5 boss rooms do not leak onto them.
+        var guardianBossRooms = palaces[6].AllRooms.Where(GauntletPalaceGenerator.IsGauntletBossRoom)
+            .Concat(palaces.SelectMany(palace => palace.ItemRooms).Where(room => room.HasTag(GuardianDoors.BossTag)));
+        foreach (Room room in guardianBossRooms)
         {
-            Room? source = room.Boss switch { Boss.CAROCK => palaces[3].BossRoom, Boss.GOOMA => palaces[4].BossRoom, _ => null };
-            if (source == null) { continue; }
-            var requirements = source.GetEffectiveRequirements(props.MarioMode);
+            if (BossFightRequirements(room.Boss, props.MarioMode) is not { } requirements) { continue; }
+            // The search for reachable items reads Link requirements in Mario mode too.
             room.SetEffectiveRequirements(requirements, false);
             room.SetEffectiveRequirements(requirements, true);
         }

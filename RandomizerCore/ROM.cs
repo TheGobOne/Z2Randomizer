@@ -2448,11 +2448,16 @@ FaceExitSide:
         var module = a.Module();
         foreach (var (first, end) in Bank4FreeRanges)
         {
-            for (int i = first - 0x8000; i < end - 0x8000; i++)
+            int rangeStart = first - 0x8000;
+            int rangeEnd = end - 0x8000;
+            for (int i = rangeStart; i < rangeEnd; i++)
             {
                 int start = i;
-                while (i < end - 0x8000 && bank[i] == 0xFF) { i++; }
-                if (i - start > 1) { module.Free("PRG4", (ushort)(0x8000 + start), (ushort)(0x8000 + i - 1)); }
+                while (i < rangeEnd && bank[i] == 0xFF) { i++; }
+                // Keep a 1-byte guard next to non-$FF data so a patch starting or ending with $FF is not overwritten.
+                int freeStart = start > rangeStart ? start + 1 : start;
+                int freeEnd = i < rangeEnd ? i - 1 : i;
+                if (freeEnd - freeStart > 0) { module.Free("PRG4", (ushort)(0x8000 + freeStart), (ushort)(0x8000 + freeEnd)); }
             }
         }
         module.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.BuffCarock.s"), "buff_carock.s");
@@ -2598,7 +2603,9 @@ FaceExitSide:
         var a = asm.Module();
         byte helmetRoom = palaces[1].BossRoom!.Map;
         a.Assign("HelmetRoom", helmetRoom);
-        List<Room> shuffledGuardians = props.ShuffleItemGuardians ? palaces.SelectMany(palace => palace.ItemRooms).Where(GuardianDoors.IsGuardianRoom).ToList() : [];
+        List<Room> shuffledGuardians = props.ShuffleItemGuardians
+            ? palaces.SelectMany(palace => palace.ItemRooms).Where(room => room.HasTag(GuardianDoors.BossTag)).ToList()
+            : [];
         a.Assign("SHUFFLED_GUARDIANS", shuffledGuardians.Count > 0 ? 1 : 0);
         a.Assign("HELMETHEAD_ITEM_GUARDIAN", !props.ShuffleItemGuardians && palaces[1].ItemRooms.Any(room => room.Boss == Boss.HELMETHEAD) ? 1 : 0);
         SetBossHpBarDivisors(a, randomizedStats);
@@ -2813,10 +2820,11 @@ FaceExitSide:
             {
                 for (int address = end - code.Length; address >= start; address--)
                 {
-                    int offset = address - 0x8000 + bank4;
-                    if (GetBytes(offset + copy, code.Length).All(b => b == 0xFF))
+                    int guardStart = address > start ? address - 1 : address;
+                    int guardEnd = address + code.Length < end ? address + code.Length + 1 : address + code.Length;
+                    if (GetBytes(guardStart - 0x8000 + bank4 + copy, guardEnd - guardStart).All(b => b == 0xFF))
                     {
-                        Put(offset + copy, code);
+                        Put(address - 0x8000 + bank4 + copy, code);
                         return [0x20, (byte)address, (byte)(address >> 8)]; // jsr address
                     }
                 }

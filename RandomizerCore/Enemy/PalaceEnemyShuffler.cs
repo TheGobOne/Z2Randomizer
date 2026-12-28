@@ -65,6 +65,14 @@ public class PalaceEnemyShuffler
 
     private static byte[] RandomizeEnemiesInner<T>(Room room, GroupedEnemies<T> groupedEnemies, EnemiesEditable<T> ee, bool mixLargeAndSmallEnemies, bool generatorsAlwaysMatch, Random RNG) where T : Enum
     {
+        if (GuardianDoors.IsGuardianRoom(room))
+        {
+            // A second guardian would open the red door too, and PlacedGuardians rejects rooms with more than one.
+            groupedEnemies = new(groupedEnemies.SmallEnemies,
+                [.. groupedEnemies.LargeEnemies.Where(id => !GuardianDoors.IsGuardian(room, Convert.ToByte(id)))],
+                groupedEnemies.FlyingEnemies, groupedEnemies.Generators);
+        }
+
         bool[,]? solidGridLazy = null; // lazily instanced if needed
         bool[,] GetSolidGrid<P>() where P : struct, Enum
         {

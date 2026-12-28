@@ -30,7 +30,11 @@ public partial class UpdateNoticeViewModel : ReactiveObject
         {
             if (Url is not null && App.TopLevel is { } topLevel)
             {
-                await topLevel.Launcher.LaunchUriAsync(new Uri(Url));
+                if (!await topLevel.Launcher.LaunchUriAsync(new Uri(Url)))
+                {
+                    Message = $"Could not open your browser. Open this page yourself:\n{Url}";
+                    return;
+                }
             }
             Main.UpdateNoticeDialogOpen = false;
         });

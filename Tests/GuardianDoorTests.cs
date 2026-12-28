@@ -109,6 +109,27 @@ public class GuardianDoorTests
     }
 
     [TestMethod]
+    public void EnemyShuffleDoesNotAddASecondGuardianToACustomGuardianRoom()
+    {
+        var (_, hall) = LoadHall();
+        var editable = new EnemiesEditable(hall.Enemies!);
+        // Add a second large ground enemy (Orange Iron Knuckle / Orange Fokka) that shuffling could turn into 0x1A.
+        editable.Enemies.Add(new EnemyEntry([0x8C, 0x18]));
+        var custom = new Room(hall) { Enemies = editable.ToBytes() };
+        for (int seed = 0; seed < 50; seed++)
+        {
+            foreach (int palace in new[] { 1, 4, 7 })
+            {
+                foreach (bool mix in new[] { false, true })
+                {
+                    var shuffled = PalaceEnemyShuffler.Shuffle(new Room(custom) { FinalPalaceNumber = palace }, mix, false, new Random(seed));
+                    Assert.AreEqual(1, new EnemiesEditable(shuffled).Enemies.Count(e => e.IdByte == Knight), $"palace {palace}, mix {mix}, seed {seed}");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
     public void TableHasOneRowPerGuardianRoomInItsPalaceGroup()
     {
         var (_, hall) = LoadHall();
