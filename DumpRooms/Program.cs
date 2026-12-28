@@ -45,7 +45,6 @@ foreach (var palaceGroup in Enum.GetValues<PalaceGrouping>())
         {
             ItemPresenceBits = [vanillaRoomData.ReadItemBits(palaceGroup, map)],
             Connections = vanillaRoomData.ReadConnections(palaceGroup, map),
-            ElevatorScreen = elevatorScreen,
             Enabled = true,
             Enemies = enemies,
             Group = RoomGroup.V5_0,
