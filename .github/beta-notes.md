@@ -10,6 +10,8 @@ For Linux or Mac, unzip the file for your system to a new folder and open a term
 - Linux (`linux-x64`): run `./Z2Randomizer`.
 - Mac (`osx-arm64` for Apple Silicon, `osx-x64` for Intel): run `xattr -dr com.apple.quarantine .`, then `./Z2Randomizer`. The app is not signed by Apple.
 
+The Linux and Mac zips are new, and we have not tested them yet.
+
 To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the new folder. Also copy your own files from `RoomPools`, `Rooms` and `Music`. The beta does not change your normal Z2R settings, and it does not check for updates.
 
 ## New
@@ -104,6 +106,8 @@ You do not need to report these:
 - Some Mario Mode seeds have the wrong hurt sound.
 - A few option mixes cannot build the Great Palace. The error says what you can change.
 - With Locked Doors Block Fairy, vanilla palaces and the vanilla maps, starting with the Raft is not enough: the River Devil blocks the way to the Magic Key, and the Flute is inside a palace. Start with the Magic Key.
+- In the Gauntlet's left hub, a rare Fairy cast at one exact elevator height can drop Link above Rebonack's ceiling. Walking right gets him stuck, and walking left leaves the palace.
+- A flying head still drops its shot when Link stands on the side it does not face.
 
 ## Report a bug
 
