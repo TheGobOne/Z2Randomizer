@@ -35,6 +35,8 @@ internal static class TestRoomFiles
         }
     }
 
+    internal static PalaceRooms LoadBundledWithBaseRom(string? json = null) => new(json ?? ReadBundledJson(), false, ReadBaseRom());
+
     // For tests that use the bundled room names and metadata but do not exercise vanilla geometry.
     internal static PalaceRooms LoadBundledWithSyntheticRom() => new(ReadBundledJson(), false, CreateSyntheticVanillaRoomData());
 

@@ -3,6 +3,10 @@
 .import nmi
 .export SwapPRG, SwapToSavedPRG, SwapToPRG0
 
+.ifdef ENABLE_Z2_MARIO
+FREE "PRG7" [$f300, $f3c0) ; Overwrite Link hurt sfx last
+.endif
+
 FREE "PRG7" [$FEDE, $FFDC)
 
 .segment "HEADER"
