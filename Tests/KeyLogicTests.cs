@@ -12,6 +12,8 @@ namespace Z2Randomizer.Tests;
 [TestClass]
 public class KeyLogicTests
 {
+    private static readonly PalaceStyle[] NoVanillaPalaces = [.. Enumerable.Repeat(PalaceStyle.RECONSTRUCTED, 7)];
+
     [TestMethod]
     [DataRow(KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, false, false)]
     [DataRow(KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, true, true)]
@@ -24,6 +26,7 @@ public class KeyLogicTests
         {
             KeyLogic = keyLogic,
             BlockersAnywhere = blockersAnywhere,
+            PalaceStyles = NoVanillaPalaces,
         };
         for (int number = 1; number <= 5; number++)
         {
@@ -32,6 +35,14 @@ public class KeyLogicTests
         }
         Assert.AreEqual(validateP6, props.RequiresSmallKeyValidation(6));
         Assert.IsFalse(props.RequiresSmallKeyValidation(7));
+
+        // Vanilla palaces keep their own doors and keys.
+        for (int number = 1; number <= 6; number++)
+        {
+            props = new RandomizerProperties { KeyLogic = keyLogic, BlockersAnywhere = blockersAnywhere, PalaceStyles = [.. NoVanillaPalaces] };
+            props.PalaceStyles[number - 1] = PalaceStyle.VANILLA;
+            Assert.IsFalse(props.RequiresSmallKeyValidation(number));
+        }
     }
 
     private static Room MakeRoom(string name, int keys = 0, int lockedDoors = 0, bool isEntrance = false, bool hasBoss = false)
@@ -202,6 +213,7 @@ public class KeyLogicTests
         var props = new RandomizerProperties
         {
             KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE,
+            PalaceStyles = NoVanillaPalaces,
             BossItem = bossItem,
         };
 
@@ -473,6 +485,7 @@ public class KeyLogicTests
     private static RandomizerProperties MakeItemProps(bool shuffled, bool startGlove = false, bool startRaft = false) => new()
     {
         KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE,
+        PalaceStyles = NoVanillaPalaces,
         BossItem = false,
         ShufflePalaceItems = shuffled,
         MixOverworldPalaceItems = false,
@@ -609,7 +622,7 @@ public class KeyLogicTests
         entrance.Right = inaccessibleKey;
         inaccessibleKey.Right = door;
         var palace = MakePalace(entrance, inaccessibleKey, door);
-        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false };
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false, PalaceStyles = NoVanillaPalaces };
         var generator = new ReconstructedPalaceGenerator(System.Threading.CancellationToken.None);
 
         Assert.IsTrue(generator.AddKeysForKeyLogic(props, palace, createKeys: true, r: new Random(0)));
@@ -624,7 +637,7 @@ public class KeyLogicTests
         var door = MakeRoom("Door", lockedDoors: 1);
         entrance.Right = door;
         var palace = MakePalace(entrance, door);
-        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false };
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false, PalaceStyles = NoVanillaPalaces };
         var generator = new ReconstructedPalaceGenerator(System.Threading.CancellationToken.None);
         var originalSideView = entrance.SideView;
         var originalBits = entrance.ItemPresenceBits;
@@ -652,6 +665,7 @@ public class KeyLogicTests
         var props = new RandomizerProperties
         {
             KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE,
+            PalaceStyles = NoVanillaPalaces,
             BossItem = false,
             ShufflePalaceEnemies = shufflePalaceEnemies,
         };

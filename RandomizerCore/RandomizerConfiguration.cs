@@ -1117,6 +1117,11 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                 {
                     allowedPalaceStyles.RemoveAll(i => i.UsesVanillaRoomPool());
                 }
+                if (lockedDoorsBlockFairy == true && removeMagicKey)
+                {
+                    // Vanilla palaces need Fairy or the Magic Key.
+                    allowedPalaceStyles.RemoveAll(i => i == PalaceStyle.VANILLA);
+                }
             }
             else
             {
@@ -1366,7 +1371,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.ItemGuardian = itemGuardianIncluded() && itemGuardian;
         properties.BossGuardian = bossGuardianIncluded() && bossGuardian;
         properties.ShuffleItemGuardians = shuffleItemGuardiansIncluded() && shuffleItemGuardians;
-        properties.LockedDoorsBlockFairy = lockedDoorsBlockFairy ?? GetIndeterminateFlagValue(r);
+        bool vanillaNeedsFairy = removeMagicKey && properties.PalaceStyles.Take(6).Contains(PalaceStyle.VANILLA);
+        properties.LockedDoorsBlockFairy = lockedDoorsBlockFairy ?? (GetIndeterminateFlagValue(r) && !vanillaNeedsFairy);
         properties.BlockersAnywhere = blockingRoomsInAnyPalaceIncluded() && blockingRoomsInAnyPalace;
         properties.RemoveLongDeadEnds = removeLongDeadEndsIncluded() && removeLongDeadEnds;
         properties.IncludeExpertRooms = includeExpertRoomsIncluded() && includeExpertRooms;
@@ -1891,6 +1897,12 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         {
             throw new UserFacingException("Incompatible Removal Flags", "Removing Magic Key while Fairy is blocked by locked doors requires Keys Per Palace key logic.");
         }
+        // Export keeps Random options out of this mix.
+        if (lockedDoorsBlockFairy == true && removeMagicKey && normalPalaceStyle == PalaceStyle.VANILLA)
+        {
+            throw new UserFacingException("Incompatible Palace Flags", "Vanilla palaces need Fairy or the Magic Key to pass locked doors, and these settings take both away.\n\n" +
+                "Choose another Normal Palace Style, keep the Magic Key, or turn off Locked Doors Block Fairy.");
+        }
     }
 
     /// Let the user know when their combination of flags will not be
@@ -1907,14 +1919,15 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             throw new UserFacingException("Incompatible Palace Flags", "Gauntlet only works as the Great Palace style. Choose another Normal Palace Style.");
         }
 
-        bool everyPalaceNeedsMagicKey = lockedDoorsBlockFairy == true && (!keyLogicIncluded() || keyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY);
+        // Key Logic has no effect on Vanilla palaces.
+        bool keyLogicHelps = keyLogicIncluded() && normalPalaceStyle != PalaceStyle.VANILLA;
+        bool everyPalaceNeedsMagicKey = lockedDoorsBlockFairy == true && (!keyLogicHelps || keyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY);
         bool canStartWithRaftOrMagicKey = shuffleStartingItems || startWithRaft || startWithMagicKey;
         // Unshuffled, the Magic Key is in the east and the Raft to get there is in a palace.
         // A start inside a palace skips that palace's entry requirement, so Link can start next to the Raft.
         if (everyPalaceNeedsMagicKey && startingLocation == StartingLocation.NORTH_PALACE && shuffleOverworldItems == false && continentConnectionType == ContinentConnectionType.NORMAL && !canStartWithRaftOrMagicKey)
         {
-            // Key Logic has no effect when every palace is Vanilla.
-            string keyLogicFix = keyLogicIncluded() ? "set Key Logic to Keys Per Palace, " : "";
+            string keyLogicFix = keyLogicHelps ? "set Key Logic to Keys Per Palace, " : "";
             throw new UserFacingException("Incompatible Palace Flags", $"Every palace needs the Magic Key, but the Raft you need to reach it is inside a palace.\n\nTurn on Shuffle Overworld Items, start with the Magic Key, {keyLogicFix}or turn off Locked Doors Block Fairy.");
         }
 

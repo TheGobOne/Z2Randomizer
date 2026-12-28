@@ -4100,6 +4100,9 @@ FlagHudUpdate:
         {
             palaceLocations[i].Palace = palaces[i];
         }
+        Requirements passesLockedDoors = props.LockedDoorsBlockFairy
+            ? new Requirements([RequirementType.MAGIC_KEY])
+            : Requirements.DEFAULT_PALACE_REQUIREMENTS;
         switch (props.KeyLogic)
         {
             case KeyLogicOption.KEYS_PER_PALACE_SOLVABLE:
@@ -4110,6 +4113,10 @@ FlagHudUpdate:
                     {
                         loc.AccessRequirements = Requirements.NONE;
                     }
+                    else if (palace.Number < 7 && props.PalaceStyles[palace.Number - 1] == PalaceStyle.VANILLA)
+                    {
+                        loc.AccessRequirements = passesLockedDoors;
+                    }
                     else if (palace.Number == 6)
                     {
                         // with vanilla palace blockers, Magic Key is in-logic for P6
@@ -4119,9 +4126,7 @@ FlagHudUpdate:
                 }
                 break;
             case KeyLogicOption.FAIRY_OR_MAGICKEY:
-                palaceLocations.ForEach(loc => loc.AccessRequirements = props.LockedDoorsBlockFairy
-                    ? new Requirements([RequirementType.MAGIC_KEY])
-                    : Requirements.DEFAULT_PALACE_REQUIREMENTS);
+                palaceLocations.ForEach(loc => loc.AccessRequirements = passesLockedDoors);
                 break;
         }
     }

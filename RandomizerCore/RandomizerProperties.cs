@@ -124,11 +124,13 @@ public partial class RandomizerProperties
     /// <summary>
     /// P1-P5 need self-contained small keys. P6 does too with BlockersAnywhere on
     /// or Magic Key is removed. GP is not covered by key logic.
+    /// Vanilla palaces keep their own doors and keys, so they need Fairy or Magic Key instead.
     /// </summary>
     public bool RequiresSmallKeyValidation(int palaceNumber) =>
         KeyLogic == KeyLogicOption.KEYS_PER_PALACE_SOLVABLE
         && palaceNumber < 7
-        && (palaceNumber < 6 || BlockersAnywhere || RemoveItems.Contains(Collectable.MAGIC_KEY));
+        && (palaceNumber < 6 || BlockersAnywhere || RemoveItems.Contains(Collectable.MAGIC_KEY))
+        && PalaceStyles[palaceNumber - 1] != PalaceStyle.VANILLA;
     public bool LockedDoorsBlockFairy { get; set; } = false;
     public bool ItemGuardian { get; set; } = false;
     public bool ShuffleItemGuardians { get; set; } = false;

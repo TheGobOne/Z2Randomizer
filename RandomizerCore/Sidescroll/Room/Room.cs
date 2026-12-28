@@ -461,16 +461,6 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
         return doors;
     }
 
-    /// Clears the item bits of the locked doors, the same way the game remembers an opened door.
-    internal void OpenLockedDoors()
-    {
-        SideviewEditable<PalaceObject> sv = new(SideView);
-        foreach (var door in sv.Commands.Where(cmd => cmd.IsLockedDoor()))
-        {
-            SetItemBit(door.Page, false);
-        }
-    }
-
     internal bool IsMiniBossCompatibleWithPalace(int palaceNumber) => Boss switch
     {
         Boss.NONE => true,

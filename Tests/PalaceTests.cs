@@ -102,6 +102,36 @@ public class PalaceTests
         });
     }
 
+    /// Key logic leaves Vanilla palaces alone, so Link needs Fairy or the Magic Key to pass their doors.
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [Timeout(120000)]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task VanillaPalacesKeepTheirDoorsAndKeys(bool removeMagicKey)
+    {
+        var (hyrule, _) = await VanillaRomTestInputs.Generate(new RandomizerConfiguration
+        {
+            NormalPalaceStyle = PalaceStyle.VANILLA,
+            GpStyle = PalaceStyle.RECONSTRUCTED,
+            RoomPoolOption = RoomPoolOption.V5_0,
+            KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE,
+            RemoveMagicKey = removeMagicKey,
+            Seed = "1",
+        });
+
+        RequirementType[] everythingButMagicKey = [.. RequirementTypeExtensions.ALL.Where(requirement => requirement != RequirementType.MAGIC_KEY)];
+        (int Doors, int Keys)[] original = [(4, 3), (5, 4), (5, 4), (9, 6), (6, 5), (8, 0)];
+        foreach (var location in hyrule.AllLocations().Where(location => location.Palace is { Number: < 7 }))
+        {
+            var palace = location.Palace!;
+            var rooms = palace.AllRooms.Where(room => room.Enabled).ToList();
+            Assert.AreEqual(original[palace.Number - 1], (rooms.Sum(room => room.LockedDoors()), rooms.Sum(room => room.CountSmallKeys())), $"palace {palace.Number}");
+            Assert.IsFalse(location.AccessRequirements.AreSatisfiedBy([]), $"palace {palace.Number}");
+            Assert.IsTrue(location.AccessRequirements.AreSatisfiedBy(everythingButMagicKey), $"palace {palace.Number}");
+        }
+    }
+
     [TestMethod]
     [DataRow(1, false)]
     [DataRow(2, false)]
