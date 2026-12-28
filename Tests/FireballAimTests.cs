@@ -5,8 +5,8 @@ using Z2Randomizer.RandomizerCore.Sidescroll;
 namespace Z2Randomizer.Tests;
 
 /// <summary>
-/// The game's fireball routine at bank 4 $9BE5 drops the shot when Link is closer than $14 pixels. Barba and Helmethead's
-/// flying heads use it. The hook in Asm/Bosses.s gives them the nearest aim instead, so Link cannot stop the fireballs by standing close.
+/// The game's fireball routine at bank 4 $9BE5 drops the shot when Link is closer than $14 pixels. Barba, Helmethead's
+/// flying heads and the energy ball shooters use it. The hook in Asm/Bosses.s gives them the nearest aim instead, so Link cannot stop the shots by standing close.
 /// The routine also drops a shot when the enemy does not face Link, so a flying head now turns to Link first.
 /// </summary>
 [TestClass]

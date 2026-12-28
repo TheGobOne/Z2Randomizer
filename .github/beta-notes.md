@@ -43,7 +43,7 @@ The app looks for a newer beta on GitHub when it starts, and when you choose Che
 - Options that do nothing with your other settings are now greyed out in the app: Great Palace length and Minimum Path to Dark Link with the Gauntlet, Random Styles Allow Vanilla with Random (Euclidean, Per Palace), and both dash options in Mario Mode.
 - Generate resets options that your other settings turn off, so the settings on the screen can change when you press it.
 - Maps are built faster. A slow seed went from 58 to 17 seconds.
-- Barba and the flying heads of Helmethead shoot at a Link who is close to them. In the original game they drop the shot when Link is within 20 pixels, so jumping next to Barba or standing under a flying head stopped the fireballs. A flying head also turns to Link before it shoots, so it no longer drops the shot when Link stands behind it. Barba keeps the original rule for his facing.
+- Barba and the flying heads of Helmethead shoot at a Link who is close to them. In the original game they drop the shot when Link is within 20 pixels, so jumping next to Barba or standing under a flying head stopped the fireballs. A flying head also turns to Link before it shoots, so it no longer drops the shot when Link stands behind it. Barba keeps the original rule for his facing. The energy ball shooters in palaces also shoot at a close Link now.
 
 ## Fixed
 
@@ -71,13 +71,13 @@ In the game:
 
 - Randomize Knockback made Link a little too fast at top speed.
 - The Dash spell, Dash Always On and Randomize Knockback could freeze Link's walking animation.
-- After a fight with the harder Carock, shots of other bosses could curve.
 - With Instant Kill, Thunderbird was blue from the start. He is now red until you cast Thunder, as usual.
-- Playing the flute in the same moment as entering a town or cave could leave bad data behind with Flute Warp.
+- Two precautions, for faults that we have not seen in a game: shots of other bosses never use the wave of the harder Carock, and Flute Warp cleans up when you play the flute in the same moment as entering a town or cave.
 
 In the app and tools:
 
 - Pressing Cancel in Choose ROM Save Folder cleared the folder.
+- The Flag String box turned red without a reason. It now says that the flag string is not valid in this version.
 - The Random character sprite kept its first pick for the next seeds. If you copy your settings from beta 2, choose Random again.
 - Output file names without `.nes` are corrected, so a spoiler no longer overwrites another one.
 - A seed is made even if the settings cannot be saved. The app now also names a music file that does not load, and tells you when it cannot write to its folder.
@@ -108,7 +108,7 @@ In the app and tools:
 
 - Flag strings from other Z2R versions, including beta 1 and beta 2, may not load in beta 3, or may load with different options. Make new ones in beta 3.
 - The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
-- Mario Mode does not fit in the game with every option. Gauntlet and Mario Mode do not fit together with Flute Warp or Randomize Knockback, and often not with Restart at Palaces on Game Over or Encounter Rate on Random. The seed fails, and the app tells you which options you can turn off.
+- Mario Mode does not fit in the game with every option. With the Gauntlet, it does not fit with Flute Warp or Randomize Knockback, often not with Encounter Rate on Random, and sometimes not with Restart at Palaces on Game Over. Without the Gauntlet, it does not fit with Flute Warp, Randomize Knockback and Item Guardian all on. The seed fails, and the app tells you which options you can turn off.
 - Option mixes that cannot work stop with an error. This can take about a minute.
 - With Locked Doors Block Fairy, some mixes needed the Raft to reach the Magic Key and the Magic Key to reach the Raft. The app now refuses them at once and says what to change.
 - If you start inside a palace with Fairy or Magic Key logic, spend its small keys there. They also open doors in other palaces, and the logic counts on you having them.

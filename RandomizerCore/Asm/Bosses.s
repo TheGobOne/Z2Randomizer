@@ -423,11 +423,11 @@ ResetRedPalettePayload:
     .byte $3f, $18, $04, $0f, $06, $16, $30, $ff
 
 
-; Barba and Helmethead's flying heads aim at a close Link
-; ======================================================
+; Barba, Helmethead's flying heads and energy ball shooters aim at a close Link
+; =============================================================================
 ; Their fireball routine at $9BE5 sets the fireball's speed from the distance to Link: (distance - $14) / 16.
 ; For a Link closer than $14 pixels that wraps to 14 or 15, which is out of range, so the shot is dropped.
-; Now they use the nearest speed for a close Link. No other enemy uses this routine.
+; Now they use the nearest speed for a close Link. The shooters ($16 and $17) start at $9BDD and run on into $9BE5.
 ; The routine also drops the shot when the enemy does not face Link. A flying head faces Link only every 256 frames, so
 ; it now turns to Link before each shot. Barba keeps the original rule.
 .segment "PRG4"

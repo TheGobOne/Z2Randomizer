@@ -247,9 +247,17 @@ double-damage table only covers Horsehead and Helmethead's spit. Barba's firebal
 
 Mario mode with a flute warp option and the Gauntlet does not build: bank 7 runs out of space. The assembler could not
 place about 210 bytes even without Thunderbird's overhealth (seed 1, Visited Towns). The rest of 32 combinations of Mario mode,
-custom music, guardians, keys per palace and flute warp build. Restart at Palaces, Randomize Knockback and a random
-Encounter Rate often do not fit with Mario mode and the Gauntlet either. It depends on the other options, and turning
-off custom music can make room. The seed then fails with an error that names the options.
+custom music, guardians, keys per palace and flute warp build. The seed fails with an error that names the options.
+
+Other options with Mario mode, counted on 2026-12-27 with random walk palaces:
+
+| Great Palace | Option | Seeds built |
+|---|---|---|
+| Gauntlet | Randomize Knockback | 0 of 16 |
+| Gauntlet | Encounter Rate on Random | 1 of 12 |
+| Gauntlet | Restart at Palaces on Game Over | 64 of 70. All 6 failures also had Randomize Boss Item Drop on. |
+| Sequential | Flute Warp, Randomize Knockback and Item Guardian | 0 of 26 |
+| Sequential | Flute Warp and Randomize Knockback | 10 of 10 |
 
 ## Choices this note makes
 
