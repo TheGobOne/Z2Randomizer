@@ -270,6 +270,27 @@ public class RoomPoolTests
 
         internal Room? PickLeftDeadEnd(RoomPool pool, RandomizerProperties props, Random random) =>
             PickNonStubRoom(props, new Palace(1, false), pool, pool, random, [], Coord.Origin, RoomExitType.DEADEND_EXIT_LEFT, false);
+
+        internal static bool AllowsDuplicatePrevention(RandomizerProperties props, int palaceNumber) => AllowDuplicatePrevention(props, palaceNumber);
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, true)]
+    public void RoomPoolCheckboxesDecideDuplicatePrevention(bool allowV4, bool expected)
+    {
+        var props = CreateMockProps();
+        using (props.AllowRewrites())
+        {
+            props.RoomPoolOption = RoomPoolOption.USE_CHECKBOXES;
+            props.AllowVanillaRooms = true;
+            props.AllowV4Rooms = allowV4;
+            props.AllowV5_0Rooms = false;
+            props.PalaceLengths = [30, 30, 30, 30, 30, 30, 50];
+        }
+
+        Assert.AreEqual(expected, RoomPriorityTestGenerator.AllowsDuplicatePrevention(props, 1));
+        Assert.AreEqual(expected, RoomPriorityTestGenerator.AllowsDuplicatePrevention(props, 7));
     }
 
     #region Test Spec Presets
@@ -285,7 +306,7 @@ public class RoomPoolTests
         var decoded = new RandomizerConfiguration(config.SerializeFlags());
 
         Assert.AreEqual(option, decoded.RoomPoolOption);
-        Assert.AreEqual(groupCount, RoomPoolConfigs.PotentialRoomPools(decoded.RoomPoolOption));
+        Assert.AreEqual(groupCount, RoomPoolConfigs.PotentialRoomPools(decoded.RoomPoolOption, null, null, null));
     }
 
     [TestMethod]

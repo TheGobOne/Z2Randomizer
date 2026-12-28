@@ -1877,19 +1877,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
         if (noDuplicateRoomsByLayoutIncluded() && (noDuplicateRoomsByLayout || noDuplicateRoomsByEnemies))
         {
-            // if current palace generation logic changes, this should be updated
-            int potentialRoomPools = 0;
-            switch (roomPoolOption)
-            {
-                case RoomPoolOption.USE_CHECKBOXES:
-                    if (includeVanillaRooms != false) { potentialRoomPools++; }
-                    if (includev4_0Rooms != false) { potentialRoomPools++; }
-                    if (includev5_0Rooms != false) { potentialRoomPools++; }
-                    break;
-                default:
-                    potentialRoomPools = RoomPoolConfigs.PotentialRoomPools(roomPoolOption);
-                    break;
-            }
+            var potentialRoomPools = RoomPoolConfigs.PotentialRoomPools(roomPoolOption, includeVanillaRooms, includev4_0Rooms, includev5_0Rooms);
             if (potentialRoomPools < 2)
             {
                 throw new UserFacingException("Incompatible Palace Flags", "Not enough palace rooms in the pool.\n\nUnder the Palaces tab, include more room groups or disable No Duplicate Rooms.");

@@ -75,10 +75,16 @@ public static class RoomPoolConfigs
         };
     }
 
-    internal static int PotentialRoomPools(RoomPoolOption roomPoolOption)
+    internal static int PotentialRoomPools(RoomPoolOption roomPoolOption, bool? includeVanillaRooms, bool? includev4_0Rooms, bool? includev5_0Rooms)
     {
         switch (roomPoolOption)
         {
+            case RoomPoolOption.USE_CHECKBOXES:
+                int potentialRoomPools = 0;
+                if (includeVanillaRooms != false) { potentialRoomPools++; }
+                if (includev4_0Rooms != false) { potentialRoomPools++; }
+                if (includev5_0Rooms != false) { potentialRoomPools++; }
+                return potentialRoomPools;
             case RoomPoolOption.VANILLA:
                 return 1;
             case RoomPoolOption.V5_0_NO_EXPERT:
