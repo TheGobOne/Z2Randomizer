@@ -83,6 +83,7 @@ public partial class MainViewModel : ReactiveObject, IScreen, IActivatableViewMo
         GenerateRomViewModel = new(this);
         SaveNewPresetViewModel = new(this);
         RemovePresetViewModel = new(this);
+        UpdateNoticeViewModel = new(this);
         UpdatePresetViewModel = new(this);
         RandomizerViewModel = new(this);
         SpriteCustomizationViewModel = new(this);
@@ -147,6 +148,13 @@ public partial class MainViewModel : ReactiveObject, IScreen, IActivatableViewMo
     [JsonIgnore]
     [RUISG.Reactive]
     public partial bool RemovePresetDialogOpen { get; set; }
+
+    [JsonIgnore]
+    public UpdateNoticeViewModel UpdateNoticeViewModel { get; }
+
+    [JsonIgnore]
+    [RUISG.Reactive]
+    public partial bool UpdateNoticeDialogOpen { get; set; }
 
     // Unique identifier for the routable view model.
     [JsonIgnore]

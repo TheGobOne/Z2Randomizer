@@ -17,6 +17,7 @@
                 <Binding Path="SaveNewPresetDialogOpen"/>
                 <Binding Path="RemovePresetDialogOpen"/>
                 <Binding Path="UpdatePresetDialogOpen"/>
+                <Binding Path="UpdateNoticeDialogOpen"/>
             </MultiBinding>
         </dialogHost:DialogHost.IsOpen>
         <dialogHost:DialogHost.DialogContent>
@@ -36,6 +37,9 @@
                 <views:UpdatePresetView
                     IsVisible="{Binding $parent[dialogHost:DialogHost].((vm:MainViewModel)DataContext).UpdatePresetDialogOpen, Mode=TwoWay}"
                     MinHeight="160" MinWidth="360" DataContext="{Binding UpdatePresetViewModel}"/>
+                <views:UpdateNoticeView
+                    IsVisible="{Binding $parent[dialogHost:DialogHost].((vm:MainViewModel)DataContext).UpdateNoticeDialogOpen, Mode=TwoWay}"
+                    MinHeight="160" MinWidth="360" DataContext="{Binding UpdateNoticeViewModel}"/>
             </Grid>
         </dialogHost:DialogHost.DialogContent>
         <Grid>

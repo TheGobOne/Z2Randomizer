@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:viewModels="clr-namespace:CrossPlatformUI.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="160"
+             x:DataType="viewModels:UpdateNoticeViewModel"
+             x:Class="CrossPlatformUI.Views.UpdateNoticeView">
+    <Grid RowDefinitions="*, Auto">
+        <StackPanel VerticalAlignment="Center" Spacing="8">
+            <TextBlock FontSize="{DynamicResource Z2DialogPromptFontSize}" Text="{Binding Heading}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Grid.Row="1" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Close" IsCancel="True" Classes="accent" Command="{Binding Close}" />
+            <Button Content="Open the download page" IsDefault="True" Command="{Binding Open}"
+                    IsVisible="{Binding Url, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

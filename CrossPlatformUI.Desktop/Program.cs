@@ -51,6 +51,11 @@ public static class Program
                     App.CheckUpdateService = new DesktopCheckUpdateService();
                     App.ServiceContainer.AddSingleton<ICheckUpdateService>(x => App.CheckUpdateService!);
                 }
+                else if (GitHubCheckUpdateService.IsBetaBuild)
+                {
+                    App.CheckUpdateService = new GitHubCheckUpdateService();
+                    App.ServiceContainer.AddSingleton<ICheckUpdateService>(x => App.CheckUpdateService!);
+                }
             })
             .StartWithClassicDesktopLifetime(args);
     }

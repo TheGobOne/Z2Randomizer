@@ -65,7 +65,7 @@ public sealed partial class App : Application // , IDisposable
 
     public static string Version = "";
     public static string Title = "";
-    // Only official releases look for updates, other builds would offer the official installer.
+    // Only official releases use the official updater, other builds would offer the official installer.
     public static bool IsOfficialRelease { get; private set; }
     public const string SETTINGS_FILENAME = "Settings_v5_1.json";
 
@@ -162,6 +162,7 @@ public sealed partial class App : Application // , IDisposable
                     Title = Title,
                 };
                 TopLevel = TopLevel.GetTopLevel(desktop.MainWindow)!;
+                _ = (CheckUpdateService as GitHubCheckUpdateService)?.CheckAtStart();
                 break;
             case ISingleViewApplicationLifetime singleViewPlatform:
                 singleViewPlatform.MainView = new MainView
