@@ -655,9 +655,6 @@ FREE_UNTIL $bcbc
 .reloc
 BossCheckPresenceBit:
     ; output: carry set if the room's boss is dead and the key is grabbed
-.if SHUFFLED_GUARDIANS
-    jsr LoadShuffledGuardianSprites
-.endif
     lda EnemyXPositionHi,x
     tax
     jsr CheckItemPresenceBitXInRoom
@@ -755,6 +752,9 @@ P346BossRoutineEnd := $b23c
 BossFixedScrollCheck:
     lda ScrollFrozen
     bne @AlreadyFrozen
+.if SHUFFLED_GUARDIANS
+    jsr LoadShuffledGuardianSprites
+.endif
     lda ScrollLeftPage
     cmp EnemyXPositionHi,x       ; trigger when the screen scrolls onto the current enemy's page
     bne @NotInPosition

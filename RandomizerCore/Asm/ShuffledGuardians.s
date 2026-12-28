@@ -88,8 +88,9 @@ StartPalaceRoom:
     jmp VanillaStartPalaceRoom
 
 .reloc
-; Runs when a boss spawns. Loads banks 1 to 6 of the boss's palace: the boss is in 4 and 5, and 1 to 3 have tiles
-; too (Gooma's legs and mace, Carock's beam). Bank 0 holds Link or Mario. Out: X = EnemyIndex.
+; Loads banks 1 to 6 of the boss's palace: the boss is in 4 and 5, and 1 to 3 have tiles too (Gooma's legs and mace,
+; Carock's beam). Bank 0 holds Link or Mario. Runs each frame until the fight starts and not when the boss spawns: a
+; boss near the entrance spawns one frame before the game sets the sprite banks of the palace. Out: X = EnemyIndex.
 LoadShuffledGuardianSprites:
     jsr FindShuffledGuardian
     beq @Done
