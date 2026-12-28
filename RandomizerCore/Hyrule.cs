@@ -700,6 +700,13 @@ public class Hyrule
 
     private void ShufflePalaces()
     {
+        // The Magic Key rule belongs to the palace, so it moves with it.
+        static void Swap(Location a, Location b)
+        {
+            (a.Palace, b.Palace) = (b.Palace, a.Palace);
+            (a.AccessRequirements, b.AccessRequirements) = (b.AccessRequirements, a.AccessRequirements);
+        }
+
         if (!props.PalacesCanSwapContinent)
             return;
 
@@ -720,7 +727,7 @@ public class Hyrule
                 {
                     var gpSwapLocation = westPalaces[r.Next(westPalaces.Count)];
                     palaces.Remove(gpSwapLocation);
-                    (gpLocation.Palace, gpSwapLocation.Palace) = (gpSwapLocation.Palace, gpLocation.Palace);
+                    Swap(gpLocation, gpSwapLocation);
                 }
             }
         }
@@ -728,7 +735,7 @@ public class Hyrule
         for (int i = palaces.Count - 1; i > 0; i--)
         {
             int swap = r.Next(i + 1);
-            (palaces[i].Palace, palaces[swap].Palace) = (palaces[swap].Palace, palaces[i].Palace);
+            Swap(palaces[i], palaces[swap]);
         }
     }
 
