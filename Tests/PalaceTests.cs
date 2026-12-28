@@ -121,7 +121,7 @@ public class PalaceTests
         });
 
         RequirementType[] everythingButMagicKey = [.. RequirementTypeExtensions.ALL.Where(requirement => requirement != RequirementType.MAGIC_KEY)];
-        (int Doors, int Keys)[] original = [(4, 3), (5, 4), (5, 4), (9, 6), (6, 5), (8, 0)];
+        (int Doors, int Keys)[] original = [(4, 3), (5, 4), (5, 4), (7, 6), (6, 5), (8, 0)];
         foreach (var location in hyrule.AllLocations().Where(location => location.Palace is { Number: < 7 }))
         {
             var palace = location.Palace!;

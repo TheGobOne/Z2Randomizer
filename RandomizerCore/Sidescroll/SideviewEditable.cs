@@ -265,6 +265,11 @@ public class SideviewEditable<T> : SideviewEditableBase<SideviewMapCommand<T>> w
             Header = bytes[..HeaderSize];
             if (bytes.Length != Length) { throw new ArgumentException("Sideview background map has bad length in header."); }
             BackgroundMap = 0;
+            ReadCommands(bytes);
+            // The game keeps only the last locked door it reads, so the room's own door replaces the background's.
+            var door = Commands.FindLast(cmd => cmd.IsLockedDoor());
+            Commands.RemoveAll(cmd => cmd.IsLockedDoor() && !ReferenceEquals(cmd, door));
+            return;
         }
         ReadCommands(bytes);
     }

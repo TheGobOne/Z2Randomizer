@@ -66,6 +66,18 @@ public class SideviewEditableTests
         Assert.AreEqual((byte)3, new SideviewEditable<GreatPalaceObject>(bytes).BackgroundMap);
     }
 
+    // The game has one locked door per room, and the last one it reads wins. P4 maps 18 and 21 have a door
+    // at X = 18, which replaces the door of background map 3 at X = 43.
+    [TestMethod]
+    [DataRow("10608013E1008205E20007F1B071F050", 18)]
+    [DataRow("0C608013E20007F1B071F050", 43)]
+    public void ExpandedBackgroundMapKeepsOnlyTheDoorTheGameShows(string hex, int door)
+    {
+        var expanded = new SideviewEditable<PalaceObject>(Convert.FromHexString(hex));
+        Assert.AreEqual(door, expanded.Commands.Single(c => c.IsLockedDoor()).AbsX);
+        Assert.AreEqual(door, new SideviewEditable<PalaceObject>(expanded.Finalize()).Commands.Single(c => c.IsLockedDoor()).AbsX);
+    }
+
     [TestMethod]
     [DataRow("0500000062")]
     [DataRow("06000000620F")]
