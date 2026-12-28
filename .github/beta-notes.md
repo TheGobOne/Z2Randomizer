@@ -22,7 +22,7 @@ To keep your beta 2 settings, copy the `Settings` folder from beta 2 into the ne
 - Options that do nothing with your other settings are now greyed out in the app: Great Palace length and Minimum Path to Dark Link with the Gauntlet, Random Styles Allow Vanilla with Random (Euclidean, Per Palace), and both dash options in Mario Mode.
 - Generate resets options that your other settings turn off, so the settings on the screen can change when you press it.
 - Maps are built faster. A slow seed went from 58 to 17 seconds.
-- Barba shoots fireballs at a Link who stands close to him. In the original game he drops the shot when Link is within 20 pixels, so standing at the edge of his pit stopped his fireballs. The flying heads of Helmethead still work as in the original game.
+- Barba and the flying heads of Helmethead shoot at a Link who is close to them. In the original game they drop the shot when Link is within 20 pixels, so jumping next to Barba or standing under a flying head stopped the fireballs.
 
 ## Fixed
 
