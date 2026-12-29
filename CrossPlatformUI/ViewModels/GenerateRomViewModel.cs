@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.IO;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -124,11 +123,7 @@ Seed: {config.Seed}
                             version: versionstr,
                             marioMode: config.MarioMode
                         );
-                        var basename = Path.GetFileNameWithoutExtension(filename);
-                        if (string.IsNullOrEmpty(basename))
-                        {
-                            basename = filename;
-                        }
+                        var basename = OutputFilenameFormatter.WithoutNesExtension(filename);
                         bool saved = false;
                         while (!saved)
                         {

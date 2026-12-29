@@ -32,9 +32,12 @@ public static class OutputFilenameFormatter
             .Replace("%h", normalizedHash, StringComparison.Ordinal)
             .Replace("%v", version ?? "", StringComparison.Ordinal);
 
-        var name = SanitizeFileName(formatted);
-        return name.EndsWith(".nes", StringComparison.OrdinalIgnoreCase) ? name : name + ".nes";
+        return SanitizeFileName(formatted);
     }
+
+    /// <summary>The name for files that go with the ROM. Only .nes is cut off, because a version like 5.2.4 has dots too.</summary>
+    public static string WithoutNesExtension(string fileName) =>
+        fileName.Length > 4 && fileName.EndsWith(".nes", StringComparison.OrdinalIgnoreCase) ? fileName[..^4] : fileName;
 
     // Replaces any character that wouldn't be a valid filename on Windows,
     // Linux, or macOS so a user-supplied template can never produce a name the
