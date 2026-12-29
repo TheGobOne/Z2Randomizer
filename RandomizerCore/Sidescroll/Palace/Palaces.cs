@@ -312,7 +312,9 @@ public class Palaces
             // No smaller Mirror layout fits two item rooms when the boss room is a dead end.
             // Item guardian rooms all exit to the left, and with them the vanilla pool has no layout of 10 rooms.
             PalaceStyle.MIRROR => conf.ItemGuardian ? 12 : 10,
-            _ => 8,
+            // A Tower palace of 7 rooms has no layout with two item rooms when they need guardian rooms.
+            PalaceStyle.TOWER when conf.ItemGuardian => 8,
+            _ => 7,
         };
         int UpperLimit(int i, int limit = 63) => props.PalaceStyles[i].UsesVanillaRoomPool() ? VANILLA_LENGTHS[i] : limit;
 
@@ -467,6 +469,7 @@ public class Palaces
                 return false;
             }
         }
+        // These checks are very strange and probably outdated, we should try reworking them in a future refactor.
         if (!CanGetGlove(props, palaces))
         {
             Diag.Trace("palace.validation", "failed check=can-get-glove");
@@ -554,10 +557,7 @@ public class Palaces
         {
             Palace palace2 = palaces.FirstOrDefault(i => i.Number == 2)!;
             //If we can't clear 2 without the items available, we can never get the glove, so the palace is unbeatable
-            if (!palace2.CanReachAnItemRoom(requireables))
-            {
-                return false;
-            }
+            return props.StartGlove || palace2.CanReachFixedItem(props, requireables);
         }
         else if (!props.MixOverworldPalaceItems)
         {
@@ -610,8 +610,8 @@ public class Palaces
             }
             Palace palace2 = palaces[1], palace3 = palaces[2];
             //If we can clear P2 with this stuff, we can also get the glove
-            if (palace2.CanClearAllRooms(requireables, Collectable.GLOVE, props.MarioMode)
-                && (props.StartGlove || CanGetVanillaItem(props, palace2, requireables)))
+            if (props.StartGlove || (palace2.CanClearAllRooms(requireables, Collectable.GLOVE, props.MarioMode)
+                && CanGetVanillaItem(props, palace2, requireables)))
             {
                 requireables.Add(RequirementType.GLOVE);
             }

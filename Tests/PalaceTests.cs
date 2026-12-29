@@ -1,6 +1,10 @@
 using CrossPlatformUI.Presets;
+using Desktop.Common;
 using FluentAssertions;
 using Z2Randomizer.RandomizerCore;
+using Z2Randomizer.RandomizerCore.Enemy;
+using Z2Randomizer.RandomizerCore.Overworld;
+using Z2Randomizer.RandomizerCore.Sidescroll;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
@@ -10,6 +14,93 @@ namespace Z2Randomizer.Tests;
 [TestClass]
 public class PalaceTests
 {
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void MagicKeyRuleFollowsPalace6WhenSwappingWithGreatPalace(bool startAtGreatPalace)
+    {
+        var west = new Location(LocationID.WEST_PALACE1, 62, 32, 0, Continent.WEST)
+        {
+            Palace = new Palace(6, false),
+            AccessRequirements = new([RequirementType.MAGIC_KEY])
+        };
+        var east = new Location(LocationID.EAST_GREAT_PALACE, 82, 37, 0, Continent.EAST)
+        {
+            Palace = new Palace(7, false)
+        };
+        var magicKeyRule = west.AccessRequirements;
+
+        // A maximum roll leaves the regular shuffle unchanged, so only the
+        // forced Great Palace swap can move Palace 6 in the second case.
+        IRandom rng = startAtGreatPalace ? new MockRandomMaxRoll() : new MockRandomMinRoll();
+        Hyrule.ShufflePalaceLocations([west, east], startAtGreatPalace, rng);
+
+        west.Palace!.Number.Should().Be(7);
+        west.AccessRequirements.Should().BeSameAs(Requirements.NONE);
+        east.Palace!.Number.Should().Be(6);
+        east.AccessRequirements.Should().BeSameAs(magicKeyRule);
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [DataRow("288781113", "AAABvvyhAKChiAAAACRJACRA7H+AAAAAAAAAAAAAAVJA", DisplayName = "Vanilla Shuffled with fixed palace items")]
+    public async Task KeysPerPalaceSeedFinishes(string seed, string flags)
+    {
+        var config = new RandomizerConfiguration(flags) { Seed = seed };
+        var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), TestRoomFiles.LoadBundledWithBaseRom(), null);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var result = await hyrule.Randomize(VanillaRomTestInputs.ReadBaseRom(), config, _ => Task.CompletedTask, timeout.Token);
+        result.success.Should().BeTrue($"seed {seed} should finish");
+    }
+
+    private static async Task<(Palace Palace, RandomizerProperties Props)> CreateVanillaPalace(int number)
+    {
+        var config = new RandomizerConfiguration
+        {
+            NormalPalaceStyle = PalaceStyle.VANILLA,
+            GpStyle = PalaceStyle.RECONSTRUCTED,
+            PalaceItemRoomCount = PalaceItemRoomCount.ONE,
+            RandomizeBossItemDrop = false,
+        };
+        var r = new Random(1);
+        var props = config.Export(r);
+        var pool = new VanillaRoomPool(TestRoomFiles.LoadBundledWithBaseRom(), number, props);
+        var generator = new VanillaPalaceGenerator();
+        var palace = await generator.GeneratePalace(props, pool, r, Palaces.VANILLA_LENGTHS[number - 1], number, 0);
+        return (palace, props);
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    public async Task VanillaPalaceFourNeedsTheKeyBeforeTheDoor()
+    {
+        var (palace, _) = await CreateVanillaPalace(4);
+        var inventory = RequirementTypeExtensions.ALL.Except([RequirementType.KEY, RequirementType.MAGIC_KEY]).ToList();
+        var keyRoom = palace.AllRooms.Single(room => room.Map == 17);
+        keyRoom.KeysBeforeDoor(inventory, true, Direction.EAST).Should().Be(1);
+        keyRoom.KeysBeforeDoor(inventory, true, Direction.WEST).Should().Be(0);
+        keyRoom.KeysBeforeDoor(inventory, true, Direction.SOUTH).Should().Be(0);
+        var mirrored = keyRoom.Mirror<PalaceObject, EnemiesPalace125>();
+        mirrored.KeysBeforeDoor(inventory, true, Direction.WEST).Should().Be(1);
+        mirrored.KeysBeforeDoor(inventory, true, Direction.EAST).Should().Be(0);
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [DataRow(3, 8, Direction.WEST, Direction.SOUTH)]
+    [DataRow(4, 18, Direction.NORTH, Direction.EAST)]
+    [DataRow(4, 21, Direction.NORTH, Direction.EAST)]
+    [DataRow(5, 47, Direction.EAST, Direction.SOUTH)]
+    public async Task VanillaJunctionHasAFreeRoute(int number, int map, Direction entry, Direction freeExit)
+    {
+        var (palace, _) = await CreateVanillaPalace(number);
+        var room = palace.AllRooms.Single(room => room.Map == map);
+        room.LockedDoors().Should().Be(1);
+        var free = room.FreeExitsInLockedDoorRoom(entry, []).Select(exit => exit.Left);
+        free.Should().Contain(room.Exits().Single(exit => exit.ExitTo == freeExit).Neighbor);
+        free.Should().NotContain(number == 3 ? room.Right : room.Left);
+    }
+
     private static readonly (PalaceLengthOption Option, bool VanillaPool, int[] Min, int[] Max)[] EXPECTED_LENGTHS = [
         (PalaceLengthOption.SHORT, true,   [11, 16, 10, 19, 23, 20, 31], [11, 16, 12, 19, 23, 20, 36]),
         (PalaceLengthOption.MEDIUM, true,  [11, 16, 10, 19, 23, 20, 33], [13, 17, 13, 19, 23, 20, 44]),
@@ -18,7 +109,7 @@ public class PalaceTests
         (PalaceLengthOption.SHORT, false,  [9, 10, 9, 10, 12, 12, 28],   [11, 14, 12, 14, 16, 16, 36]),
         (PalaceLengthOption.MEDIUM, false, [10, 13, 10, 13, 16, 15, 33], [13, 17, 13, 17, 21, 20, 44]),
         (PalaceLengthOption.FULL, false,   [12, 18, 13, 18, 24, 23, 47], [16, 24, 17, 24, 23, 22, 61]),
-        (PalaceLengthOption.RANDOM, false, [8, 10, 8, 10, 14, 14, 28],   [16, 24, 17, 24, 23, 22, 61]),
+        (PalaceLengthOption.RANDOM, false, [7, 10, 8, 10, 14, 14, 28],   [16, 24, 17, 24, 23, 22, 61]),
     ];
 
     [TestMethod]
@@ -167,6 +258,36 @@ public class PalaceTests
             }
         }
         Assert.Fail($"No valid palace with {props.PalaceLengths[0]} rooms");
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public async Task ShortestTowerPalaceFitsTwoItemRooms(bool itemGuardian, bool bossGuardian)
+    {
+        var config = new RandomizerConfiguration
+        {
+            NormalPalaceStyle = PalaceStyle.TOWER,
+            GpStyle = PalaceStyle.VANILLA,
+            NormalPalaceLength = PalaceLengthOption.RANDOM,
+            RoomPoolOption = RoomPoolOption.V5_0,
+            ShufflePalaceItems = true,
+            PalaceItemRoomCount = PalaceItemRoomCount.TWO,
+            ItemGuardian = itemGuardian,
+            BossGuardian = bossGuardian,
+        };
+        var r = new Random(1);
+        var props = config.Export(r);
+        using (props.AllowRewrites())
+        {
+            props.PalaceLengths = [Palaces.RollPalaceLengths(config, props, new MockRandomMinRoll())[0], .. props.PalaceLengths.Skip(1)];
+        }
+
+        var palaces = await new Palaces().CreatePalaces(r, props, TestRoomFiles.LoadBundledWithBaseRom(), null, false, CancellationToken.None);
+
+        Assert.AreEqual(2, palaces[0].ItemRooms.Count);
     }
 
     /// A short Mirror palace with no layout past its boss stops the seed. The setting does not change.

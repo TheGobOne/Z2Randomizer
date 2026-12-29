@@ -65,7 +65,5 @@ internal static class TestRoomFiles
         }
     }
 
-    internal static PalaceRooms LoadBundledWithBaseRom() => new(ReadBundledJson(), false, ReadBaseRom());
-
     internal static VanillaRoomData ReadBaseRom() => new(VanillaRomTestInputs.ReadBaseRom());
 }

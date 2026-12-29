@@ -52,7 +52,7 @@ public class SideviewEditableTests
     [TestMethod]
     public void OnlyTheRegularPalaceEditorExpandsBackgroundMaps()
     {
-        // P4 maps 18 and 21 use background map 3 and repeat its elevator at X = 39.
+        // P4 maps 18 and 21 supply their own elevator and door over background map 3.
         var bytes = Convert.FromHexString("10608013E1008205E20007F1B071F050");
         var stored = new SideviewEditable(bytes);
         var expanded = new SideviewEditable<PalaceObject>(bytes);
@@ -61,21 +61,9 @@ public class SideviewEditableTests
         Assert.AreEqual(39, stored.Commands.Single(command => command.IsElevator()).AbsX);
         Assert.AreEqual(bytes[3], stored.Finalize()[3]);
         Assert.AreEqual((byte)0, expanded.BackgroundMap);
-        var elevatorPositions = expanded.Commands.Where(c => c.IsElevator()).Select(c => c.AbsX).ToArray();
-        CollectionAssert.AreEqual(new[] { 39, 39 }, elevatorPositions);
+        Assert.AreEqual(39, expanded.Commands.Single(c => c.IsElevator()).AbsX);
+        Assert.AreEqual(18, expanded.Commands.Single(c => c.IsLockedDoor()).AbsX);
         Assert.AreEqual((byte)3, new SideviewEditable<GreatPalaceObject>(bytes).BackgroundMap);
-    }
-
-    // The game has one locked door per room, and the last one it reads wins. P4 maps 18 and 21 have a door
-    // at X = 18, which replaces the door of background map 3 at X = 43.
-    [TestMethod]
-    [DataRow("10608013E1008205E20007F1B071F050", 18)]
-    [DataRow("0C608013E20007F1B071F050", 43)]
-    public void ExpandedBackgroundMapKeepsOnlyTheDoorTheGameShows(string hex, int door)
-    {
-        var expanded = new SideviewEditable<PalaceObject>(Convert.FromHexString(hex));
-        Assert.AreEqual(door, expanded.Commands.Single(c => c.IsLockedDoor()).AbsX);
-        Assert.AreEqual(door, new SideviewEditable<PalaceObject>(expanded.Finalize()).Commands.Single(c => c.IsLockedDoor()).AbsX);
     }
 
     [TestMethod]

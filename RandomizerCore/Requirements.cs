@@ -45,6 +45,10 @@ public record ComplexRequirement(
     RequirementRoute[]? Routes = null
 ) : IDeterministicHash
 {
+    internal bool Contains(RequirementType requirement) =>
+        IndividualRequirements.Contains(requirement)
+        || CompositeRequirements.Any(group => group.Contains(requirement));
+
     public int GetDeterministicHash()
     {
         int hash = DeterministicHash.Combine(DeterministicHash.Seed, (int)Target);
@@ -127,6 +131,20 @@ public class Requirements : IDeterministicHash
         ComplexRequirements = complexRequirements;
     }
 
+    internal Requirements MirrorRoutes()
+    {
+        if (!ComplexRequirements.Any(req => req.Routes is { Length: > 0 })) return this;
+
+        static Direction[]? Flip(Direction[]? directions) => directions?
+            .Select(d => d is Direction.EAST or Direction.WEST ? d.Reverse() : d).ToArray();
+
+        return new Requirements(IndividualRequirements, CompositeRequirements,
+            ComplexRequirements.Select(req => req with
+            {
+                Routes = req.Routes?.Select(route => new RequirementRoute(Flip(route.From), Flip(route.To))).ToArray()
+            }).ToArray());
+    }
+
     public Requirements(string? json)
     {
         Requirements? deserialized = Deserialize(json);
@@ -154,16 +172,13 @@ public class Requirements : IDeterministicHash
     {
         return IndividualRequirements.Contains(requirement)
             || CompositeRequirements.Any(reqs => reqs.Contains(requirement))
-            || ComplexRequirements.Any(reqs => reqs.IndividualRequirements.Contains(requirement)
-                                            || reqs.CompositeRequirements.Any(inner => inner.Contains(requirement)));
+            || ComplexRequirementsContains(requirement);
     }
 
     /// Check if a requirement is included in any form in a complex requirement
     public bool ComplexRequirementsContains(RequirementType requirement)
     {
-        return ComplexRequirements.Any(complexRequirement =>
-            complexRequirement.IndividualRequirements.Contains(requirement)
-            || complexRequirement.CompositeRequirements.Any(inner => inner.Contains(requirement)));
+        return ComplexRequirements.Any(req => req.Contains(requirement));
     }
 
     public bool KeyIsAccessible(
@@ -291,6 +306,14 @@ public class Requirements : IDeterministicHash
         return result.ToArray();
     }
 
+    /// <summary>
+    /// Does any rule for picking up a key mention unlocking a door?
+    /// KEY as a target identifies the pickup. KEY in the rule identifies the lock.
+    /// Use <see cref="KeyIsAccessible"/> to check a particular entrance.
+    /// </summary>
+    public bool KeyPickupMentionsDoor() =>
+        ComplexRequirements.Any(req => req.Target == RequirementTarget.KEY && req.Contains(RequirementType.KEY));
+
     /// Returns whether the requirements that apply when exiting the room in the given direction
     /// require a small key (RequirementType.KEY) in some capacity.
     ///
@@ -310,21 +333,13 @@ public class Requirements : IDeterministicHash
             {
                 continue;
             }
-            if (complexRequirement.IndividualRequirements.Contains(RequirementType.KEY)
-                || complexRequirement.CompositeRequirements.Any(inner => inner.Contains(RequirementType.KEY)))
+            if (complexRequirement.Contains(RequirementType.KEY))
             {
                 return true;
             }
         }
         return false;
     }
-
-    /// Returns these requirements for a mirrored room. Routes that name EAST or WEST swap, because the room's exits swap.
-    public Requirements Mirrored() => new(IndividualRequirements, CompositeRequirements,
-        ComplexRequirements.Select(c => c with { Routes = c.Routes?.Select(r => new RequirementRoute(FlipEastWest(r.From), FlipEastWest(r.To))).ToArray() }).ToArray());
-
-    private static Direction[]? FlipEastWest(Direction[]? directions) =>
-        directions?.Select(d => d == Direction.EAST ? Direction.WEST : d == Direction.WEST ? Direction.EAST : d).ToArray();
 
     public static bool ComplexRequirementTargetMatches(ComplexRequirement complexRequirement, RequirementTarget target)
     {

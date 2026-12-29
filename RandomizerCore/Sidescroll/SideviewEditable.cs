@@ -251,10 +251,12 @@ public class SideviewEditable<T> : SideviewEditableBase<SideviewMapCommand<T>> w
                     ];
                     break;
                 case 3: // from 0x12173
+                    // Elevators and locked doors from the background maps are never used
+                    // and only cause issues. They are removed from our bytes here.
                     bgMapBytes = [
-                        0x18, 0x60, 0x00, 0x10, 0xDD, 0x0E, 0xDC, 0x00,
+                        0x14, 0x60, 0x00, 0x10, 0xDD, 0x0E, 0xDC, 0x00,
                         0x6A, 0x02, 0xD1, 0x0E, 0x03, 0xF1, 0xB0, 0x71,
-                        0xF0, 0x50, 0x84, 0x05, 0xD1, 0x00, 0x60, 0x01
+                        0xD5, 0x00, 0x60, 0x01
                     ];
                     break;
                 default:
@@ -265,11 +267,6 @@ public class SideviewEditable<T> : SideviewEditableBase<SideviewMapCommand<T>> w
             Header = bytes[..HeaderSize];
             if (bytes.Length != Length) { throw new ArgumentException("Sideview background map has bad length in header."); }
             BackgroundMap = 0;
-            ReadCommands(bytes);
-            // The game keeps only the last locked door it reads, so the room's own door replaces the background's.
-            var door = Commands.FindLast(cmd => cmd.IsLockedDoor());
-            Commands.RemoveAll(cmd => cmd.IsLockedDoor() && !ReferenceEquals(cmd, door));
-            return;
         }
         ReadCommands(bytes);
     }

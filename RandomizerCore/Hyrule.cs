@@ -799,13 +799,6 @@ public class Hyrule
 
     private void ShufflePalaces()
     {
-        // The Magic Key rule belongs to the palace, so it moves with it.
-        static void Swap(Location a, Location b)
-        {
-            (a.Palace, b.Palace) = (b.Palace, a.Palace);
-            (a.AccessRequirements, b.AccessRequirements) = (b.AccessRequirements, a.AccessRequirements);
-        }
-
         if (!props.PalacesCanSwapContinent)
             return;
 
@@ -816,7 +809,19 @@ public class Hyrule
             palaces.Add(eastHyrule.locationAtGP);
         }
 
-        if (props.StartingLocation is StartingLocation.GREAT_PALACE)
+        ShufflePalaceLocations(palaces, props.StartingLocation is StartingLocation.GREAT_PALACE, r);
+    }
+
+    internal static void ShufflePalaceLocations(List<Location> palaces, bool startAtGreatPalace, IRandom r)
+    {
+        // The Magic Key rule belongs to the palace, so it moves with it.
+        static void Swap(Location a, Location b)
+        {
+            (a.Palace, b.Palace) = (b.Palace, a.Palace);
+            (a.AccessRequirements, b.AccessRequirements) = (b.AccessRequirements, a.AccessRequirements);
+        }
+
+        if (startAtGreatPalace)
         {
             var gpLocation = palaces.FirstOrDefault(loc => loc.Palace?.Number == 7);
             if (gpLocation != null)
@@ -824,7 +829,7 @@ public class Hyrule
                 var westPalaces = palaces.Where(loc => loc.Continent is Continent.WEST).ToList();
                 if (westPalaces.Count > 0)
                 {
-                    var gpSwapLocation = westPalaces[r.Next(westPalaces.Count)];
+                    var gpSwapLocation = westPalaces[r.Next(0, westPalaces.Count)];
                     palaces.Remove(gpSwapLocation);
                     Swap(gpLocation, gpSwapLocation);
                 }
@@ -833,7 +838,7 @@ public class Hyrule
 
         for (int i = palaces.Count - 1; i > 0; i--)
         {
-            int swap = r.Next(i + 1);
+            int swap = r.Next(0, i + 1);
             Swap(palaces[i], palaces[swap]);
         }
     }
@@ -1051,7 +1056,8 @@ public class Hyrule
                 foreach (Location palaceLocation in palaceItemLocs)
                 {
                     shufflableItemLocations.Add(palaceLocation);
-                    itemsToActuallyShuffle.Add(palaceLocation.GetAllCollectables().Select(c => props.StartsWithCollectable(c) ? minorItems.Sample(r) : c));
+                    itemsToActuallyShuffle.Add(palaceLocation.GetAllCollectables()
+                        .Select(c => props.StartsWithCollectable(c) ? minorItems.Sample(r) : c));
                 }
                 duplicateItemPlacementCandidates.AddRange(shufflableItemLocations);
                 DoShuffle(itemsToActuallyShuffle, shufflableItemLocations);

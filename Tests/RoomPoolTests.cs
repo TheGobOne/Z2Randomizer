@@ -328,7 +328,7 @@ public class RoomPoolTests
         var decoded = new RandomizerConfiguration(config.SerializeFlags());
 
         Assert.AreEqual(option, decoded.RoomPoolOption);
-        Assert.AreEqual(groupCount, RoomPoolConfigs.PotentialRoomPools(decoded.RoomPoolOption));
+        Assert.AreEqual(groupCount, RoomPoolConfigs.PotentialRoomPools(decoded.RoomPoolOption, null, null, null));
     }
 
     [TestMethod]

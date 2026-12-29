@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FluentAssertions;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Overworld;
 using Z2Randomizer.RandomizerCore.Sidescroll;
@@ -145,7 +146,7 @@ public class KeyLogicTests
     }
 
     [TestMethod]
-    public void WorstCaseOrderingCanDeadlock()
+    public void SpendingBothKeysOnTheLeftCanLockThePlayerOutOfTheRightRoom()
     {
         // From the entrance there is a keyless door leading to another keyless door, and a door
         // leading to a treasure room. A player who opens the two keyless doors in a row runs out
@@ -433,7 +434,7 @@ public class KeyLogicTests
     // A costs one key and gives one back. B costs two keys.
     // The first new key makes B affordable, but opening B first leaves no key for A.
     [TestMethod]
-    public void CreatedKeysMustAlsoCoverNewlyAffordableDoorOrders()
+    public void AddingAKeyCanGiveThePlayerANewWayToGetStuck()
     {
         var entrance = MakeRoom("E", isEntrance: true);
         var junction = MakeRoom("J");
@@ -458,7 +459,7 @@ public class KeyLogicTests
         Assert.IsTrue(palace.SolveKeyLogic([], false, 1, false, null));
     }
 
-    /// The palace needs one small key for its door, and each requirement gates the way to the key or to the first item room.
+    /// Both item rooms are behind a door that needs the one small key. Each requirement gates the way to the key or to the first item room.
     private static Palace MakeItemPalace(int number, bool shuffled, RequirementType? keyNeeds = null, RequirementType? itemNeeds = null)
     {
         static Requirements Needs(RequirementType? requirement) => requirement is { } needed ? new([needed]) : Requirements.NONE;
@@ -471,11 +472,11 @@ public class KeyLogicTests
         item.Collectable = bag.Collectable = Collectable.LARGE_BAG;
         entrance.Left = blocks;
         blocks.Left = MakeRoom("Key", keys: 1);
-        entrance.Right = item;
-        entrance.Up = bag;
-        entrance.Down = MakeRoom("Door", lockedDoors: 1);
+        var door = entrance.Right = MakeRoom("Door", lockedDoors: 1);
+        door.Right = item;
+        door.Up = bag;
         var palace = new Palace(number, shuffled) { Entrance = entrance };
-        palace.AllRooms.AddRange([entrance, blocks, blocks.Left, item, bag, entrance.Down]);
+        palace.AllRooms.AddRange([entrance, blocks, blocks.Left, item, bag, door]);
         palace.ItemRooms.AddRange([item, bag]);
         // Generation solves the keys as if the player had every item.
         Assert.IsTrue(palace.SolveKeyLogic(RequirementTypeExtensions.ALL, true, 0, false, null));
@@ -598,6 +599,57 @@ public class KeyLogicTests
 
         CollectionAssert.AreEqual(expected ? new[] { Collectable.RAFT } : [],
             new GettableItemSet.Builder().Build().GetGettableItemsAt(props, location, requireables).ToArray());
+    }
+
+    [TestMethod]
+    public void OneKeyForTwoDoorsOnlyGuaranteesItemsBeforeTheDoors()
+    {
+        var entrance = MakeRoom("E", keys: 1, isEntrance: true);
+        var item = MakeRoom("Item");
+        item.Collectable = Collectable.CANDLE;
+        var left = MakeRoom("Left", lockedDoors: 1);
+        var right = MakeRoom("Right", lockedDoors: 1);
+        left.Collectable = right.Collectable = Collectable.LARGE_BAG;
+        var key = MakeRoom("Key", keys: 1);
+        key.LinkRequirements = new([], [], [new ComplexRequirement(RequirementTarget.KEY, [RequirementType.UPSTAB], [])]);
+        entrance.Down = item;
+        item.Left = left;
+        item.Right = right;
+        item.Down = key;
+        var palace = MakePalace(entrance, item, left, right, key);
+        palace.ItemRooms.AddRange([item, left, right]);
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, PalaceStyles = NoVanillaPalaces, BossItem = false };
+
+        palace.SolveKeyLogic(RequirementTypeExtensions.ALL, true, 0, false, null).Should().BeTrue();
+        palace.GetGettableItems(props, [], false).Should().Equal(Collectable.CANDLE);
+        palace.GetGettableItems(props, [RequirementType.UPSTAB], false).Should()
+            .Equal(Collectable.CANDLE, Collectable.LARGE_BAG, Collectable.LARGE_BAG);
+    }
+
+    [TestMethod]
+    [DataRow(2, RequirementType.GLOVE)]
+    [DataRow(3, RequirementType.UPSTAB)]
+    public void ReachableBagDoesNotMakeFixedItemBehindLockedDoorReachable(int number, RequirementType needed)
+    {
+        var entrance = MakeRoom("E", isEntrance: true);
+        var key = MakeRoom("Key", keys: 1);
+        key.LinkRequirements = new([], [], [new ComplexRequirement(RequirementTarget.KEY, [needed], [])]);
+        var door = MakeRoom("Door", lockedDoors: 1);
+        var item = MakeRoom("Fixed item");
+        var bag = MakeRoom("Bag");
+        entrance.Left = key;
+        entrance.Right = door;
+        door.Right = item;
+        entrance.Down = bag;
+        var palace = new Palace(number, false) { Entrance = entrance };
+        palace.AllRooms.AddRange([entrance, key, door, item, bag]);
+        palace.ItemRooms.AddRange([item, bag]);
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, PalaceStyles = NoVanillaPalaces, BossItem = false };
+        HashSet<RequirementType> available = [RequirementType.KEY];
+
+        palace.CanReachFixedItem(props, available).Should().BeFalse();
+        available.Add(needed);
+        palace.CanReachFixedItem(props, available).Should().BeTrue();
     }
 
     [TestMethod]
