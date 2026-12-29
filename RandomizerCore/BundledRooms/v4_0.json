@@ -2222,7 +2222,17 @@
     "sideview": "21600ED0D80896739C73D90EA22582F1F0508505D108702576357625640F08D20E",
     "enemies": "0975637F5F414774E3",
     "connections": "1101",
-    "itemPresenceBits": "1110"
+    "itemPresenceBits": "1110",
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"to": ["EAST"]},
+          {"from": ["EAST"]}
+        ]
+      }
+    ]
   },
   {
     "name": "triforceOfCourageGP M8",
@@ -2534,7 +2544,13 @@
     "enabled": false,
     "group": "V4_0",
     "connections": "1001",
-    "suppressWarnings": ["DropTilesInNonDropRoom"]
+    "suppressWarnings": ["DropTilesInNonDropRoom"],
+    "requirements": [
+      {
+        "target": "ITEM",
+        "requires": ["KEY"]
+      }
+    ]
   },
   {
     "name": "Self-looping drop through item room",
@@ -2586,7 +2602,13 @@
     "sideview": "27608708307FD280A245910F0183C145756075337F800558C5967F727B5277E300987772755273",
     "enemies": "0960D962596D925951",
     "connections": "1001",
-    "hasItem": true
+    "hasItem": true,
+    "requirements": [
+      {
+        "target": "ITEM",
+        "requires": ["KEY"]
+      }
+    ]
   },
   {
     "name": "benthicKing M1",
@@ -2637,7 +2659,17 @@
     "targetPalaceNumber": null,
     "sideview": "22600E08F75080F1E1008705D9084001A43394978433749B909B64335493D4060073",
     "enemies": "0D209673847584778469845D84",
-    "connections": "1101"
+    "connections": "1101",
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"to": ["EAST"]},
+          {"from": ["EAST"]}
+        ]
+      }
+    ]
   },
   {
     "name": "benthicKing M2",

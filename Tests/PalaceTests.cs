@@ -91,6 +91,8 @@ public class PalaceTests
     [DataRow(4, 18, Direction.NORTH, Direction.EAST)]
     [DataRow(4, 21, Direction.NORTH, Direction.EAST)]
     [DataRow(5, 47, Direction.EAST, Direction.SOUTH)]
+    [DataRow(6, 40, Direction.NORTH, Direction.WEST)]
+    [DataRow(6, 52, Direction.WEST, Direction.SOUTH)]
     public async Task VanillaJunctionHasAFreeRoute(int number, int map, Direction entry, Direction freeExit)
     {
         var (palace, _) = await CreateVanillaPalace(number);
@@ -98,7 +100,7 @@ public class PalaceTests
         room.LockedDoors().Should().Be(1);
         var free = room.FreeExitsInLockedDoorRoom(entry, []).Select(exit => exit.Left);
         free.Should().Contain(room.Exits().Single(exit => exit.ExitTo == freeExit).Neighbor);
-        free.Should().NotContain(number == 3 ? room.Right : room.Left);
+        free.Should().NotContain(number is 3 or 6 ? room.Right : room.Left);
     }
 
     private static readonly (PalaceLengthOption Option, bool VanillaPool, int[] Min, int[] Max)[] EXPECTED_LENGTHS = [

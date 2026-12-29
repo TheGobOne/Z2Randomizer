@@ -1067,7 +1067,17 @@
     "targetPalaceNumber": null,
     "connections": "1101",
     "hasDrop": true,
-    "isDropZone": true
+    "isDropZone": true,
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"to": ["EAST"]},
+          {"from": ["EAST"]}
+        ]
+      }
+    ]
   },
   {
     "name": "P6 Drop-through With P-bag",
@@ -1228,7 +1238,17 @@
     "vanillaMap": 52,
     "group": "vanilla",
     "targetPalaceNumber": null,
-    "connections": "1101"
+    "connections": "1101",
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"to": ["EAST"]},
+          {"from": ["EAST"]}
+        ]
+      }
+    ]
   },
   {
     "name": "Vanilla P6 M56",

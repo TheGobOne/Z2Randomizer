@@ -602,6 +602,25 @@ public class KeyLogicTests
     }
 
     [TestMethod]
+    [DataRow(0, new Collectable[0])]
+    [DataRow(1, new[] { Collectable.CANDLE })]
+    public void DoorInFrontOfTheItemLeavesTheExitsFree(int keysPastTheRoom, Collectable[] expected)
+    {
+        var entrance = MakeRoom("E", isEntrance: true);
+        var item = MakeRoom("Item", lockedDoors: 1);
+        item.Collectable = Collectable.CANDLE;
+        item.LinkRequirements = new([], [], [new ComplexRequirement(RequirementTarget.ITEM, [RequirementType.KEY], [])]);
+        var key = MakeRoom("Key", keys: keysPastTheRoom);
+        entrance.Right = item;
+        item.Right = key;
+        var palace = MakePalace(entrance, item, key);
+        palace.ItemRooms.Add(item);
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, PalaceStyles = NoVanillaPalaces, BossItem = false };
+
+        palace.GetGettableItems(props, [], false, ownKeysOnly: true).Should().Equal(expected);
+    }
+
+    [TestMethod]
     public void OneKeyForTwoDoorsOnlyGuaranteesItemsBeforeTheDoors()
     {
         var entrance = MakeRoom("E", keys: 1, isEntrance: true);

@@ -593,7 +593,13 @@
     "sideview": "21600E08D00FD40823C828C864714109D10EF25000F18B05DC08A244920F00D50F",
     "enemies": "0724450B0D739D",
     "connections": "0110",
-    "hasItem": true
+    "hasItem": true,
+    "requirements": [
+      {
+        "target": "ITEM",
+        "requires": ["KEY"]
+      }
+    ]
   },
   {
     "name": "island adventure trapped spicy chicken room",
@@ -859,7 +865,16 @@
     "enemies": "072E182E5A14D9",
     "connections": "0101",
     "hasDroppableElevator": true,
-    "itemPresenceBits": "1110"
+    "itemPresenceBits": "1110",
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"from": ["EAST"], "to": ["SOUTH"]}
+        ]
+      }
+    ]
   },
   {
     "name": "aaron jam 4_4 P5_M42",
@@ -1531,7 +1546,17 @@
     "sideview": "2F600E10F75080F18405D180743580C285C2433550C555C5833590B1A30F0B92B1433550C555C5733580C285C2D70E",
     "enemies": "071D6317A37286",
     "connections": "1101",
-    "isDropZone": true
+    "isDropZone": true,
+    "requirements": [
+      {
+        "target": "EXIT",
+        "requires": ["KEY"],
+        "routes": [
+          {"from": ["WEST", "SOUTH"], "to": ["EAST"]},
+          {"from": ["EAST", "NORTH"], "to": ["WEST", "SOUTH"]}
+        ]
+      }
+    ]
   },
   {
     "name": "Bouncing Blocks Over Drop (aaron jam 4_4 P4_M27)",
@@ -1592,7 +1617,13 @@
     "connections": "0100",
     "hasDrop": true,
     "isDropZone": true,
-    "hasItem": true
+    "hasItem": true,
+    "requirements": [
+      {
+        "target": "ITEM",
+        "requires": ["KEY"]
+      }
+    ]
   },
   {
     "name": "Black sky 3x3 ground blocks (Generators) (aaron jam 4_4 P4_M32)",
@@ -1780,7 +1811,18 @@
     "enemies": "054FA32287",
     "connections": "0111",
     "hasDrop": true,
-    "requirements": ["FAIRY", "GLOVE"]
+    "requirements": [
+      "FAIRY",
+      "GLOVE",
+      {
+        "target": "EXIT",
+        "requires": [["KEY", "FAIRY"], ["KEY", "GLOVE"]],
+        "routes": [
+          {"from": ["NORTH"], "to": ["EAST"]},
+          {"from": ["EAST"], "to": ["NORTH"]}
+        ]
+      }
+    ]
   },
   {
     "name": "Central Complex drop fourway v2",

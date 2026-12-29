@@ -283,6 +283,8 @@
   tags:
   - SGL
   connections: "1100"
+  requirements:
+  - {"target": "ITEM", "requires": ["KEY"]}
 
 - name: Left-Right Segmented Item Room A1
   author: MiRai
@@ -302,6 +304,8 @@
   tags:
   - SGL
   connections: "0110"
+  requirements:
+  - {"target": "ITEM", "requires": ["KEY"]}
 
 - name: rightOpenItemRooms M102 (Remix)
   author: Unknown / MiRai
@@ -443,6 +447,8 @@
   sideview: "22600E08F75080F1E1008705D9084001A43394978433749B909B64335493D4060073"
   enemies: "0B7384758469845D8441C4"
   connections: "1101"
+  requirements:
+  - {"target": "EXIT", "requires": ["KEY"], "routes": [{"to": ["EAST"]}, {"from": ["EAST"]}]}
 
 - name: benthicKing M4 (Edit)
   author: benthicKing / MiRai
