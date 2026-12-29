@@ -187,6 +187,19 @@ public class StartingSpellItemTests
         replacedGrannyContainer.Should().BeTrue("the test must exercise the container replacement in New Kasuto");
     }
 
+    [TestMethod]
+    public void SeparatePalaceShuffleReplacesStartingCandleWithMinorItem()
+    {
+        var hyrule = ShuffleItems(42, includeSpells: false, mixedPools: false, startWithSpellItems: false,
+            configure: props => props.StartCandle = true);
+        var items = hyrule.ItemLocations().Where(location => location.Palace != null)
+            .SelectMany(location => location.GetAllCollectables()).ToList();
+
+        items.Should().HaveCount(6);
+        items.Should().NotContain(Collectable.CANDLE);
+        items.Should().ContainSingle(item => item.IsMinorItem());
+    }
+
     // Exercise one real item shuffle before the reachability simulation can
     // acquire anything. Town maps and location data come from the vanilla ROM.
     // No terrain generation or ROM linking is needed.

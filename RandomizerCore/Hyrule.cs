@@ -730,7 +730,7 @@ public class Hyrule
                 var westPalaces = palaces.Where(loc => loc.Continent is Continent.WEST).ToList();
                 if (westPalaces.Count > 0)
                 {
-                    var gpSwapLocation = westPalaces[r.Next(westPalaces.Count)];
+                    var gpSwapLocation = westPalaces[r.Next(0, westPalaces.Count)];
                     palaces.Remove(gpSwapLocation);
                     Swap(gpLocation, gpSwapLocation);
                 }
@@ -739,7 +739,7 @@ public class Hyrule
 
         for (int i = palaces.Count - 1; i > 0; i--)
         {
-            int swap = r.Next(i + 1);
+            int swap = r.Next(0, i + 1);
             Swap(palaces[i], palaces[swap]);
         }
     }
@@ -957,7 +957,8 @@ public class Hyrule
                 foreach (Location palaceLocation in palaceItemLocs)
                 {
                     shufflableItemLocations.Add(palaceLocation);
-                    itemsToActuallyShuffle.Add(palaceLocation.GetAllCollectables());
+                    itemsToActuallyShuffle.Add(palaceLocation.GetAllCollectables()
+                        .Select(c => props.StartsWithCollectable(c) ? minorItems.Sample(r) : c));
                 }
                 duplicateItemPlacementCandidates.AddRange(shufflableItemLocations);
                 DoShuffle(itemsToActuallyShuffle, shufflableItemLocations);
