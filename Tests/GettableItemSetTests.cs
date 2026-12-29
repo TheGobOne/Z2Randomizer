@@ -9,7 +9,7 @@ namespace Z2Randomizer.Tests;
 [TestClass]
 public class GettableItemSetTests
 {
-    // These cache fixtures have no generated key layout. Keep the traversal-only mode explicit.
+    // These cache fixtures have no generated key layout. Enter with the Magic Key.
     private readonly RandomizerProperties props = new() { KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY };
 
     [TestMethod]
@@ -60,7 +60,7 @@ public class GettableItemSetTests
             Palace = palace
         };
         GettableItemSet set = new GettableItemSet.Builder().Build();
-        HashSet<RequirementType> requireables = [RequirementType.GLOVE];
+        HashSet<RequirementType> requireables = [RequirementType.MAGIC_KEY, RequirementType.GLOVE];
 
         IReadOnlyList<Collectable> cached = set.GetGettableItemsAt(props, location, requireables);
         cached.Should().Equal(Collectable.CANDLE);
@@ -73,6 +73,7 @@ public class GettableItemSetTests
         palace.ItemRooms[0].Collectable = Collectable.RAFT;
         set.Reset();
         requireables.Clear();
+        requireables.Add(RequirementType.MAGIC_KEY);
         set.GetGettableItemsAt(props, location, requireables).Should().BeEmpty();
         requireables.Add(RequirementType.GLOVE);
         set.GetGettableItemsAt(props, location, requireables).Should().Equal(Collectable.RAFT);
@@ -89,12 +90,12 @@ public class GettableItemSetTests
             Palace = palace
         };
         GettableItemSet set = new GettableItemSet.Builder().Build();
-        IReadOnlySet<RequirementType> withGlove = new HashSet<RequirementType> { RequirementType.GLOVE };
-        IReadOnlySet<RequirementType> withoutGlove = new HashSet<RequirementType>();
+        IReadOnlySet<RequirementType> withGlove = new HashSet<RequirementType> { RequirementType.MAGIC_KEY, RequirementType.GLOVE };
+        IReadOnlySet<RequirementType> withoutGlove = new HashSet<RequirementType> { RequirementType.MAGIC_KEY };
 
         IReadOnlyList<Collectable> cached = set.GetGettableItemsAt(props, location, withoutGlove);
         cached.Should().Equal(Collectable.CANDLE);
-        set.GetGettableItemsAt(props, location, new HashSet<RequirementType>()).Should().BeSameAs(cached);
+        set.GetGettableItemsAt(props, location, withoutGlove).Should().BeSameAs(cached);
 
         // More requireables must invalidate the partial result.
         set.GetGettableItemsAt(props, location, withGlove).Should().Equal(Collectable.CANDLE, Collectable.RAFT);
@@ -156,7 +157,7 @@ public class GettableItemSetTests
             Palace = palace
         };
         GettableItemSet set = new GettableItemSet.Builder().Build();
-        HashSet<RequirementType> requireables = [];
+        HashSet<RequirementType> requireables = [RequirementType.MAGIC_KEY];
 
         IReadOnlyList<Collectable> empty = set.GetGettableItemsAt(props, location, requireables);
         empty.Should().BeEmpty();
@@ -165,14 +166,14 @@ public class GettableItemSetTests
         requireables.Add(RequirementType.GLOVE);
         IReadOnlyList<Collectable> partial = set.GetGettableItemsAt(props, location, requireables);
         partial.Should().Equal(Collectable.CANDLE);
-        set.GetGettableItemsAt(props, location, new HashSet<RequirementType> { RequirementType.GLOVE })
+        set.GetGettableItemsAt(props, location, new HashSet<RequirementType> { RequirementType.MAGIC_KEY, RequirementType.GLOVE })
             .Should().BeSameAs(partial);
 
         requireables.Add(RequirementType.JUMP);
         IReadOnlyList<Collectable> retried = set.GetGettableItemsAt(props, location, requireables);
         retried.Should().Equal(Collectable.CANDLE);
         retried.Should().NotBeSameAs(partial);
-        set.GetGettableItemsAt(props, location, new HashSet<RequirementType> { RequirementType.JUMP, RequirementType.GLOVE })
+        set.GetGettableItemsAt(props, location, new HashSet<RequirementType> { RequirementType.MAGIC_KEY, RequirementType.JUMP, RequirementType.GLOVE })
             .Should().BeSameAs(retried);
 
         requireables.Add(RequirementType.HAMMER);

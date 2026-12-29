@@ -715,11 +715,11 @@ public class Hyrule
 
     internal static void ShufflePalaceLocations(List<Location> palaces, bool startAtGreatPalace, IRandom r)
     {
-        // The Magic Key rule belongs to the palace, so it moves with it.
+        // Overworld requirements such as revealing a hidden palace stay with the location.
+        // Only the palace the location holds is swapped.
         static void Swap(Location a, Location b)
         {
             (a.Palace, b.Palace) = (b.Palace, a.Palace);
-            (a.AccessRequirements, b.AccessRequirements) = (b.AccessRequirements, a.AccessRequirements);
         }
 
         if (startAtGreatPalace)
@@ -4009,30 +4009,6 @@ FlagHudUpdate:
         for (int i = 0; i < 7; i++)
         {
             palaceLocations[i].Palace = palaces[i];
-        }
-        switch (props.KeyLogic)
-        {
-            case KeyLogicOption.KEYS_PER_PALACE_SOLVABLE:
-                foreach (var loc in palaceLocations)
-                {
-                    var palace = loc.Palace!;
-                    if (props.RequiresSmallKeyValidation(palace.Number))
-                    {
-                        loc.AccessRequirements = Requirements.NONE;
-                    }
-                    else if (palace.Number == 6)
-                    {
-                        // with vanilla palace blockers, Magic Key is in-logic for P6
-                        var p6 = palaceLocations.Single(loc => loc.Palace!.Number == 6);
-                        p6.AccessRequirements = new([RequirementType.MAGIC_KEY]);
-                    }
-                }
-                break;
-            case KeyLogicOption.FAIRY_OR_MAGICKEY:
-                palaceLocations.ForEach(loc => loc.AccessRequirements = props.LockedDoorsBlockFairy
-                    ? new Requirements([RequirementType.MAGIC_KEY])
-                    : Requirements.DEFAULT_PALACE_REQUIREMENTS);
-                break;
         }
     }
 

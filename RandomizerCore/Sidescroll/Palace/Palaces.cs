@@ -412,6 +412,12 @@ public class Palaces
                 Diag.Trace("palace.validation", $"failed check=rooms palace={palace.Number} itemRooms={palace.ItemRooms.Count} expected={(palace.Number < 7 ? props.PalaceItemRoomCounts[palace.Number - 1] : 0)} boss={palace.BossRoom != null}");
                 return false;
             }
+            // No amount of overworld shuffling can fix a boss that is unreachable with every ability.
+            if (!palace.CanBeat(props, RequirementTypeExtensions.ALL))
+            {
+                Diag.Trace("palace.validation", $"failed check=boss palace={palace.Number}");
+                return false;
+            }
         }
         // These checks are very strange and probably outdated, we should try reworking them in a future refactor.
         if (!CanGetGlove(props, palaces))

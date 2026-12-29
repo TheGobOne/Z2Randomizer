@@ -74,7 +74,6 @@ public record ComplexRequirement(
 public class Requirements : IDeterministicHash
 {
     public static readonly Requirements NONE = new();
-    public static readonly Requirements DEFAULT_PALACE_REQUIREMENTS = new([RequirementType.FAIRY, RequirementType.MAGIC_KEY]);
 
     private static readonly Dictionary<RequirementType, RequirementType[]> ImplicitRequirements = new()
     {

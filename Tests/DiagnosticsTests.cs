@@ -83,8 +83,8 @@ public class DiagnosticsTests
         {
             Console.SetError(output);
             palace.CanReachAnItemRoom(new HashSet<RequirementType>()).Should().BeFalse();
-            palace.GetGettableItems(props, new HashSet<RequirementType>(), false).Should().BeEmpty();
-            palace.GetGettableItems(props, new HashSet<RequirementType> { RequirementType.GLOVE }, false)
+            palace.GetGettableItems(props, [RequirementType.MAGIC_KEY], false).Should().BeEmpty();
+            palace.GetGettableItems(props, [RequirementType.MAGIC_KEY, RequirementType.GLOVE], false)
                 .Should().Equal(Collectable.RAFT);
         }
         finally { Console.SetError(original); }

@@ -17,18 +17,18 @@ public class PalaceTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void MagicKeyRuleFollowsPalace6WhenSwappingWithGreatPalace(bool startAtGreatPalace)
+    public void PalaceSwapKeepsRevealRequirementsAtTheLocation(bool startAtGreatPalace)
     {
         var west = new Location(LocationID.WEST_PALACE1, 62, 32, 0, Continent.WEST)
         {
             Palace = new Palace(6, false),
-            AccessRequirements = new([RequirementType.MAGIC_KEY])
+            AccessRequirements = new([RequirementType.FLUTE])
         };
         var east = new Location(LocationID.EAST_GREAT_PALACE, 82, 37, 0, Continent.EAST)
         {
             Palace = new Palace(7, false)
         };
-        var magicKeyRule = west.AccessRequirements;
+        var revealRule = west.AccessRequirements;
 
         // A maximum roll leaves the regular shuffle unchanged, so only the
         // forced Great Palace swap can move Palace 6 in the second case.
@@ -36,9 +36,12 @@ public class PalaceTests
         Hyrule.ShufflePalaceLocations([west, east], startAtGreatPalace, rng);
 
         west.Palace!.Number.Should().Be(7);
-        west.AccessRequirements.Should().BeSameAs(Requirements.NONE);
+        west.AccessRequirements.Should().BeSameAs(revealRule);
         east.Palace!.Number.Should().Be(6);
-        east.AccessRequirements.Should().BeSameAs(magicKeyRule);
+        east.AccessRequirements.Should().BeSameAs(Requirements.NONE);
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BlockersAnywhere = false };
+        west.Palace.MeetsKeyRequirements(props, []).Should().BeTrue();
+        east.Palace.MeetsKeyRequirements(props, []).Should().BeFalse();
     }
 
     [TestMethod]
