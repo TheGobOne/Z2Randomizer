@@ -3,6 +3,7 @@ using Desktop.Common;
 using FluentAssertions;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Enemy;
+using Z2Randomizer.RandomizerCore.Overworld;
 using Z2Randomizer.RandomizerCore.Sidescroll;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
@@ -13,6 +14,33 @@ namespace Z2Randomizer.Tests;
 [TestClass]
 public class PalaceTests
 {
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void MagicKeyRuleFollowsPalace6WhenSwappingWithGreatPalace(bool startAtGreatPalace)
+    {
+        var west = new Location(LocationID.WEST_PALACE1, 62, 32, 0, Continent.WEST)
+        {
+            Palace = new Palace(6, false),
+            AccessRequirements = new([RequirementType.MAGIC_KEY])
+        };
+        var east = new Location(LocationID.EAST_GREAT_PALACE, 82, 37, 0, Continent.EAST)
+        {
+            Palace = new Palace(7, false)
+        };
+        var magicKeyRule = west.AccessRequirements;
+
+        // A maximum roll leaves the regular shuffle unchanged, so only the
+        // forced Great Palace swap can move Palace 6 in the second case.
+        IRandom rng = startAtGreatPalace ? new MockRandomMaxRoll() : new MockRandomMinRoll();
+        Hyrule.ShufflePalaceLocations([west, east], startAtGreatPalace, rng);
+
+        west.Palace!.Number.Should().Be(7);
+        west.AccessRequirements.Should().BeSameAs(Requirements.NONE);
+        east.Palace!.Number.Should().Be(6);
+        east.AccessRequirements.Should().BeSameAs(magicKeyRule);
+    }
+
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]
     [DataRow("1", null, DisplayName = "Vanilla Palace 4 with Keys Per Palace")]
