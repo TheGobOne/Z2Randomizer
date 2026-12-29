@@ -30,10 +30,17 @@ public class Palace(int number, bool palaceItemsAreShufflable)
 
     private static readonly Requirements FairyOrMagicKey = new([RequirementType.FAIRY, RequirementType.MAGIC_KEY]);
 
-    // The palace checks its own doors once Link reaches the entrance.
-    // Palaces with self-contained small keys check each door during traversal.
+    /// <summary>
+    /// Checks whether generation proved the palace has enough small keys, or the
+    /// inventory satisfies the palace's Fairy or Magic Key rule. The small-key
+    /// proof assumes full inventory. During progression, GetGettableItems still
+    /// checks which keys Link can reach with his current abilities.
+    /// </summary>
     internal bool MeetsKeyRequirements(RandomizerProperties props, IReadOnlyCollection<RequirementType> inventory)
     {
+        if (props.RequiresSmallKeyValidation(Number))
+            return KeyLogicSolved;
+
         if (props.KeyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY)
             return props.LockedDoorsBlockFairy
                 ? inventory.Contains(RequirementType.MAGIC_KEY)
@@ -41,9 +48,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
 
         // With vanilla palace blockers, Magic Key is in logic for P6.
         // GP's room pool excludes rooms requiring a locked door in Keys Per Palace.
-        return Number != 6
-            || inventory.Contains(RequirementType.MAGIC_KEY)
-            || props.RequiresSmallKeyValidation(Number);
+        return Number != 6 || inventory.Contains(RequirementType.MAGIC_KEY);
     }
 
     /// <summary>Checks the route to the boss after all progression items have been collected.</summary>
@@ -52,11 +57,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
         if (BossRoom == null || !MeetsKeyRequirements(props, inventory))
             return false;
 
-        // Generation already checked every small-key choice with full inventory.
         // Only the route and the boss's own requirements remain to be checked.
-        if (props.RequiresSmallKeyValidation(Number) && !KeyLogicSolved)
-            return false;
-
         HashSet<RequirementType> requireables = [.. inventory, RequirementType.KEY];
         foreach (var (enterFrom, room) in ReachableRoomEntries(requireables, props.MarioMode))
         {
@@ -1571,18 +1572,17 @@ public class Palace(int number, bool palaceItemsAreShufflable)
 #endif
             return [];
         }
-        if (!MeetsKeyRequirements(props, initialRequireables)) return [];
-        HashSet<RequirementType> requireables = [.. initialRequireables];
         if (props.RequiresSmallKeyValidation(Number))
         {
             if (!KeyLogicSolved)
             {
                 throw new Exception("Key logic granted all requireables should have been solved at this point");
             }
-            return GetItemsWithSmallKeys(requireables, !props.BossItem);
+            return GetItemsWithSmallKeys([.. initialRequireables], !props.BossItem);
         }
+        if (!MeetsKeyRequirements(props, initialRequireables)) return [];
         // The palace-wide rule above covers locked doors for this traversal only.
-        requireables.Add(RequirementType.KEY);
+        HashSet<RequirementType> requireables = [.. initialRequireables, RequirementType.KEY];
         var entrance = AllRooms.First(i => i.IsEntrance);
         Queue<(Direction, Room)> pendingRooms = new([(Direction.WEST, entrance)]);
         HashSet<(Direction, Room)> coveredRooms = new(new RoomTupleComparer<Direction>());

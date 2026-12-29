@@ -1039,7 +1039,8 @@ public class KeyLogicTests
         var palace = MakePalace(entrance, path, boss);
         var props = new RandomizerProperties
         {
-            KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY, LockedDoorsBlockFairy = true, MarioMode = false
+            KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY, LockedDoorsBlockFairy = true, MarioMode = false,
+            PalaceStyles = [PalaceStyle.RANDOM_WALK]
         };
         HashSet<RequirementType> inventory = [RequirementType.FOUR_CONTAINERS, RequirementType.FAIRY,
             RequirementType.REFLECT, RequirementType.GLOVE];
@@ -1077,8 +1078,10 @@ public class KeyLogicTests
             KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false, MarioMode = marioMode
         };
         Assert.IsFalse(palace.SolveKeyLogic([], true, 0, false, null));
+        Assert.IsFalse(palace.MeetsKeyRequirements(props, RequirementTypeExtensions.ALL));
         Assert.IsFalse(palace.CanBeat(props, RequirementTypeExtensions.ALL));
         Assert.IsTrue(palace.SolveKeyLogic(RequirementTypeExtensions.ALL, true, 0, false, null));
+        Assert.IsTrue(palace.MeetsKeyRequirements(props, RequirementTypeExtensions.ALL));
         Assert.IsFalse(palace.CanBeat(props, [RequirementType.GLOVE]));
         Assert.IsTrue(palace.CanBeat(props, [RequirementType.GLOVE, RequirementType.HAMMER]));
     }

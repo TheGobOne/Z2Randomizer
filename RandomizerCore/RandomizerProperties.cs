@@ -122,13 +122,47 @@ public partial class RandomizerProperties
     public partial bool BlockersAnywhere { get; set; }
 
     /// <summary>
-    /// P1-P5 need self-contained small keys. P6 does too with BlockersAnywhere on
-    /// or Magic Key is removed. GP is not covered by key logic.
+    /// Decides whether the generator must prove that Link can open every locked
+    /// door using only small keys found in this palace, regardless of which
+    /// doors he opens first. A true result means the check is required.
+    /// <see cref="Sidescroll.Palace.Palace.KeyLogicSolved"/> records whether it passed.
+    /// <para>
+    /// With shared keys, vanilla P1-P5 can still be solved from zero keys when
+    /// Fairy cannot bypass doors. With Keys Per Palace, P6 also needs its own
+    /// keys if BlockersAnywhere is on or Magic Key is removed.
+    /// </para>
     /// </summary>
-    public bool RequiresSmallKeyValidation(int palaceNumber) =>
-        KeyLogic == KeyLogicOption.KEYS_PER_PALACE_SOLVABLE
-        && palaceNumber < 7
-        && (palaceNumber < 6 || BlockersAnywhere || RemoveItems.Contains(Collectable.MAGIC_KEY));
+    public bool RequiresSmallKeyValidation(int palaceNumber)
+    {
+        if (KeyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY)
+            return LockedDoorsBlockFairy && palaceNumber < 6 && PalaceStyles[palaceNumber - 1] == PalaceStyle.VANILLA;
+
+        return palaceNumber < 7 && (palaceNumber < 6 || BlockersAnywhere || RemoveItems.Contains(Collectable.MAGIC_KEY));
+    }
+
+    /// <summary>
+    /// Checks whether a palace that can appear in the west has an item slot
+    /// for the Raft and can be cleared with its own small keys. Used when
+    /// normal continent connections and fixed overworld items put the Magic Key
+    /// beyond the Raft. Mixed item pools are handled by the caller.
+    /// </summary>
+    internal bool HasWesternPalaceSlotForRaft()
+    {
+        // Fixed palace items follow their palace when it moves between continents.
+        if (!ShufflePalaceItems)
+            return PalaceItemRoomCounts[2] > 0 && RequiresSmallKeyValidation(3);
+
+        // With normal connections, only the three western entrances are available
+        // before the Raft. A palace without an item room cannot hold it.
+        int lastCandidate = PalacesCanSwapContinent ? 6 : 3;
+        for (int number = 1; number <= lastCandidate; number++)
+        {
+            if (PalaceItemRoomCounts[number - 1] > 0 && RequiresSmallKeyValidation(number))
+                return true;
+        }
+        return false;
+    }
+
     public bool LockedDoorsBlockFairy { get; set; } = false;
     public partial bool RemoveLongDeadEnds { get; set; }
     public partial bool IncludeExpertRooms { get; set; }

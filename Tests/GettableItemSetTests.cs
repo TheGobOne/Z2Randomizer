@@ -52,6 +52,29 @@ public class GettableItemSetTests
     }
 
     [TestMethod]
+    public void StartingInsideAPalaceDoesNotUnlockItsItems()
+    {
+        var props = new RandomizerProperties
+        {
+            KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY,
+            LockedDoorsBlockFairy = true,
+            PalaceStyles = [PalaceStyle.SHUFFLED],
+        };
+        Location start = new(LocationID.WEST_PALACE1, 0, 0, 0, Continent.WEST)
+        {
+            Palace = BuildPalace((Collectable.RAFT, [])),
+            Reachable = true
+        };
+        var set = new GettableItemSet.Builder().Build();
+        HashSet<RequirementType> inventory = [RequirementType.FAIRY, RequirementType.FOUR_CONTAINERS];
+        start.GetGettableItems(inventory, props).Should().BeEmpty();
+        set.GetGettableItemsAt(props, start, inventory).Should().BeEmpty();
+
+        inventory.Add(RequirementType.MAGIC_KEY);
+        set.GetGettableItemsAt(props, start, inventory).Should().Equal(Collectable.RAFT);
+    }
+
+    [TestMethod]
     public void GetGettableItemsAt_SolvedPalaceIsCachedUntilReset()
     {
         Palace palace = BuildPalace((Collectable.CANDLE, [RequirementType.GLOVE]));

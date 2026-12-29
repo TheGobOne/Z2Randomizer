@@ -557,7 +557,9 @@ public class Hyrule
 
         void RandomizeSmallPalaceItems(int palaceNumber)
         {
-            palaces[palaceNumber - 1].RandomizeSmallItems(r, props.ExtraKeys, props.KeyLogic == KeyLogicOption.KEYS_PER_PALACE_SOLVABLE);
+            // Keep keys as keys in Vanilla so we can guarantee vanilla P1-5 is key-solvable.
+            bool preserveKeys = props.KeyLogic.UsesKeysPerPalace() || props.PalaceStyles[palaceNumber - 1] == PalaceStyle.VANILLA;
+            palaces[palaceNumber - 1].RandomizeSmallItems(r, props.ExtraKeys, preserveKeys);
         }
     }
 

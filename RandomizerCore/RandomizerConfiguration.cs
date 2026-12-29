@@ -1069,6 +1069,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
                 if (NormalPalaceStyle == PalaceStyle.RANDOM_EUCLIDEAN_PER_PALACE)
                 {
                     allowedPalaceStyles = [
+                        PalaceStyle.VANILLA,
                         PalaceStyle.SEQUENTIAL,
                         PalaceStyle.RANDOM_WALK,
                         PalaceStyle.VANILLA_WEIGHTED,
@@ -1549,6 +1550,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.RandomizeKnockback = randomizeKnockback;
 
         NormalizeProperties(properties);
+        // Random flags can resolve to a conflict even when another roll would work.
+        ValidateRaftLogic(properties);
         return properties;
     }
 
@@ -1839,6 +1842,39 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         }
     }
 
+    // Make sure we have settings where the raft can logically be acquired
+    // Example bad combination: non-vanilla P3 + unshuffled palace items + Fairy cannot go through locked doors + normal continent connectors.
+    private void ValidateRaftLogic(RandomizerProperties? resolved = null)
+    {
+        if ((resolved?.LockedDoorsBlockFairy ?? lockedDoorsBlockFairy) != true
+            || (resolved?.KeyLogic ?? keyLogic) != KeyLogicOption.FAIRY_OR_MAGICKEY
+            || continentConnectionType != ContinentConnectionType.NORMAL)
+            return;
+
+        // With fixed overworld items, the Magic Key is in the east. Link must
+        // be able to get the Raft without it, regardless of where he starts.
+        if (resolved == null)
+        {
+            if (shuffleOverworldItems != false || shuffleStartingItems || startWithRaft || startWithMagicKey)
+                return;
+
+            // Before rolling the styles, allow any setting that can produce vanilla P3.
+            if (normalPalaceStyle == PalaceStyle.VANILLA
+                || (randomStylesAllowVanilla && normalPalaceStyle.IsMetastyle()))
+                return;
+        }
+        else if (resolved.ShuffleOverworldItems
+            || resolved.StartRaft || resolved.StartKey
+            || resolved.HasWesternPalaceSlotForRaft())
+        {
+            return;
+        }
+
+        throw new UserFacingException("Incompatible Palace Flags",
+            "The Raft is inside a palace that requires the Magic Key, but you need the Raft to reach the Magic Key.\n\n"
+            + "Turn on Shuffle Overworld Items, start with the Raft or Magic Key, use Keys Per Palace, or turn off Locked Doors Block Fairy.");
+    }
+
     /// Let the user know when their combination of flags will not be
     /// possible to achieve.
     /// 
@@ -1847,6 +1883,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     public void CheckForFlagConflicts()
     {
         ValidateRemovalOptions();
+
+        ValidateRaftLogic();
 
         (int overworldMinorItemCount, int palaceMinorItemCount) = CountPossibleMinorItems();
         if (mixOverworldAndPalaceItemsIncluded() && mixOverworldAndPalaceItems == true)
