@@ -1839,14 +1839,14 @@
     "requirements": [
       {
         "target": "EXIT",
-        "requires": ["GLOVE", "UPSTAB"],
+        "requires": [["GLOVE", "UPSTAB"]],
         "routes": [
           {"from": ["SOUTH"]}
         ]
       },
       {
         "target": "EXIT",
-        "requires": ["GLOVE", "DOWNSTAB"],
+        "requires": [["GLOVE", "DOWNSTAB"]],
         "routes": [
           {"to": ["SOUTH"]}
         ]
@@ -1885,14 +1885,14 @@
     "requirements": [
       {
         "target": "EXIT",
-        "requires": ["GLOVE", "UPSTAB"],
+        "requires": [["GLOVE", "UPSTAB"]],
         "routes": [
           {"from": ["SOUTH"]}
         ]
       },
       {
         "target": "EXIT",
-        "requires": ["GLOVE", "DOWNSTAB"],
+        "requires": [["GLOVE", "DOWNSTAB"]],
         "routes": [
           {"to": ["SOUTH"]}
         ]
@@ -2797,7 +2797,22 @@
     "sideview": "50600010D00FD20040B643916021A021D207F05080F1D701409160958099523174319431330025094021702780B1127D307A76B1907051228074857F127D502760B158B1702031246074D50A70719071",
     "enemies": "0920C44084639843D8",
     "connections": "0101",
-    "requirements": ["GLOVE", "FAIRY"],
+    "requirements": [
+      {
+        "target": "ANY",
+        "requires": ["FAIRY", ["GLOVE", "DOWNSTAB", "JUMP"]],
+        "routes": [
+          {"from": ["SOUTH"]}
+        ]
+      },
+      {
+        "target": "ANY",
+        "requires": ["GLOVE", "FAIRY"],
+        "routes": [
+          {"from": ["EAST"]}
+        ]
+      }
+    ],
     "marioRequirements": [
       ["GLOVE", "HAMMER"],
       ["GLOVE", "TANOOKI"]
@@ -2851,8 +2866,8 @@
         "target": "EXIT",
         "requires": ["GLOVE"],
         "routes": [
-          {"to": ["EAST"]},
-          {"from": ["EAST"]}
+          {"from": ["NORTH"]},
+          {"to": ["NORTH"]}
         ]
       }
     ],
