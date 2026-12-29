@@ -55,7 +55,7 @@ public class RoomPool
         rooms.RemoveAll(room => !room.Enabled || UsesOverriddenRoom(room));
         GatherLinkedRooms(rooms, palaceRooms);
         SplitRooms(rooms);
-        FinalizePool(palaceRooms.BundledRooms, palaceNumber, GetBlockedRoomPredicate(palaceNumber, props), UsesOverriddenRoom);
+        FinalizePool(palaceRooms.BundledRooms, palaceNumber, props, UsesOverriddenRoom);
 
         bool UsesOverriddenRoom(Room room) => overriddenNames.Contains(room.Name) ||
             (room.LinkedRoomName is { } name && overriddenNames.Contains(name));
@@ -298,10 +298,33 @@ public class RoomPool
         return room => !room.GetEffectiveRequirements(props.MarioMode).AreSatisfiedBy(allowedBlockers);
     }
 
-    private void FinalizePool(PalaceRooms roomsForDefaults, int palaceNumber, Predicate<Room> isBlocked, Predicate<Room> isOverridden)
+    private void FinalizePool(PalaceRooms roomsForDefaults, int palaceNumber, RandomizerProperties props, Predicate<Room> isOverridden)
     {
+        var isBlocked = GetBlockedRoomPredicate(palaceNumber, props);
+        int index = palaceNumber - 1;
+        bool needsMirrorPair = props.PalaceStyles[index] == PalaceStyle.MIRROR
+            && props.BossRoomsExitToPalace[index] && props.PalaceItemRoomCounts[index] > 0;
+
+        // More Palace adds a right exit to the boss room. A boss entered from the
+        // left must then mirror a horizontal item room, even in a short palace.
+        if (needsMirrorPair)
+        {
+            int required = props.PalaceItemRoomCounts[index];
+            int preexisting = ItemRooms.Count(IsAvailableHorizontalPassthrough);
+            ItemRooms.AddRange(roomsForDefaults.ItemRooms(RoomGroup.V4_0)
+                .Where(room => AcceptableFallback(room) && IsAvailableHorizontalPassthrough(room))
+                .Take(required - preexisting));
+            if (ItemRooms.Count(IsAvailableHorizontalPassthrough) < required)
+                throw new UserFacingException("Incomplete Room Pool", $"Mirror Palace {palaceNumber} needs {required} horizontal passthrough item rooms.");
+        }
+
+        bool IsAvailableHorizontalPassthrough(Room room) =>
+            room.LinkedRoomName == null &&
+            room.CategorizeExits() == RoomExitType.HORIZONTAL_PASSTHROUGH &&
+            !isBlocked(room);
+
         var stubs = roomsForDefaults.RoomsByGroup(RoomGroup.STUBS)
-            .Where(stub => CanUseFallback(stub) && stub.IsNormalRoom());
+            .Where(stub => AcceptableFallback(stub) && stub.IsNormalRoom());
         foreach (Room stub in stubs)
         {
             stub.IsStub = true;
@@ -358,7 +381,7 @@ public class RoomPool
         if (Entrances.Count == 0)
         {
             Entrances.AddRange(roomsForDefaults.Entrances(RoomGroup.VANILLA)
-                .Where(room => CanUseFallback(room) && room.TargetPalaceNumber == palaceNumber));
+                .Where(room => AcceptableFallback(room) && room.TargetPalaceNumber == palaceNumber));
             if (Entrances.Count == 0)
             {
                 throw new UserFacingException("Incomplete Room Pool", "Room pool has no entrance rooms.");
@@ -366,9 +389,10 @@ public class RoomPool
         }
 
         VanillaBossRoom = roomsForDefaults.VanillaBossRoom(palaceNumber);
-        if (BossRooms.Count == 0)
+        if (BossRooms.Count == 0 ||
+            (needsMirrorPair && !BossRooms.Any(room => room.CategorizeExits() == RoomExitType.DEADEND_EXIT_LEFT && !isBlocked(room))))
         {
-            if (VanillaBossRoom == null || !CanUseFallback(VanillaBossRoom))
+            if (VanillaBossRoom == null || !AcceptableFallback(VanillaBossRoom) || isBlocked(VanillaBossRoom))
             {
                 throw new UserFacingException("Incomplete Room Pool", "Room pool has no boss rooms.");
             }
@@ -376,15 +400,16 @@ public class RoomPool
         }
 
         DefaultUpEntrance = roomsForDefaults.Entrances(RoomGroup.V5_0)
-            .FirstOrDefault(i => CanUseFallback(i) && i.IsEntrance && i.CategorizeExits() == RoomExitType.DEADEND_EXIT_UP && i.TargetPalaceNumber == palaceNumber)!;
+            .FirstOrDefault(i => AcceptableFallback(i) && i.IsEntrance && i.CategorizeExits() == RoomExitType.DEADEND_EXIT_UP && i.TargetPalaceNumber == palaceNumber)!;
 
         DefaultDownBossRoom = roomsForDefaults.BossRooms(RoomGroup.V4_0)
-            .FirstOrDefault(i => CanUseFallback(i) && i.CategorizeExits() == RoomExitType.DEADEND_EXIT_DOWN
+            .FirstOrDefault(i => AcceptableFallback(i) && i.CategorizeExits() == RoomExitType.DEADEND_EXIT_DOWN
                       && (palaceNumber >= 6 ? i.TargetPalaceNumber == palaceNumber : i.TargetPalaceNumber == null))!;
 
         RemoveRooms(isBlocked);
 
-        bool CanUseFallback(Room room) => room.Enabled && !isOverridden(room) &&
+        bool AcceptableFallback(Room room) =>
+            room.Enabled && !isOverridden(room) &&
             room.InPoolForPalace(palaceNumber);
     }
 

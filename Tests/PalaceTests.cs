@@ -249,6 +249,81 @@ public class PalaceTests
         Assert.Fail($"No valid palace with {props.PalaceLengths[0]} rooms");
     }
 
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [DataRow(1, false, true, false, PalaceItemRoomCount.ONE)]
+    [DataRow(1, false, true, true, PalaceItemRoomCount.ONE)]
+    [DataRow(7, true, false, false, PalaceItemRoomCount.TWO)]
+    [DataRow(7, false, false, false, PalaceItemRoomCount.TWO)]
+    public async Task ShortMirrorPalacesContinuePastTheBoss(int seed, bool v4, bool v5, bool expert, PalaceItemRoomCount itemRooms)
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            NormalPalaceStyle = PalaceStyle.MIRROR,
+            NormalPalaceLength = PalaceLengthOption.RANDOM,
+            PalaceItemRoomCount = itemRooms,
+            BossRoomsExitType = BossRoomsExitType.PALACE,
+            RoomPoolOption = RoomPoolOption.USE_CHECKBOXES,
+            IncludeVanillaRooms = !v4 && !v5,
+            Includev4_0Rooms = v4,
+            Includev5_0Rooms = v5,
+            IncludeExpertRooms = expert,
+        };
+        var r = new Random(seed);
+        var props = config.Export(r);
+        using (props.AllowRewrites())
+        {
+            props.PalaceLengths = Palaces.RollPalaceLengths(config, props, new MockRandomMinRoll());
+        }
+        var rooms = TestRoomFiles.LoadBundledWithBaseRom();
+        for (int number = 1; number <= 6; number++)
+        {
+            props.BossRoomsExitToPalace[number - 1].Should().BeTrue();
+            var pool = new RoomPool(rooms, number, props);
+            pool.BossRooms.Should().Contain(room => room.CategorizeExits() == RoomExitType.DEADEND_EXIT_LEFT);
+            pool.GetItemRoomsForShape(RoomExitType.HORIZONTAL_PASSTHROUGH).Should().Contain(room => room.LinkedRoomName == null);
+            int attempt = 0;
+            for (; attempt < 1000; attempt++)
+            {
+                var palace = await new MirrorPalaceGenerator().GeneratePalace(props, pool, r, props.PalaceLengths[number - 1], number, attempt);
+                if (!palace.IsValid) continue;
+                palace.ItemRooms.Should().HaveCount((int)itemRooms);
+                palace.BossRoom!.HasRightExit.Should().BeTrue();
+                break;
+            }
+            attempt.Should().BeLessThan(1000, $"Palace {number} should fit its item rooms");
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void MirrorPoolSupportsThreeDistinctItemRooms(bool preventDuplicates)
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            NormalPalaceStyle = PalaceStyle.MIRROR,
+            BossRoomsExitType = BossRoomsExitType.PALACE,
+            NoDuplicateRoomsByLayout = preventDuplicates,
+            NoDuplicateRoomsByEnemies = preventDuplicates,
+        };
+        var props = config.Export(new Random(1));
+        using (props.AllowRewrites())
+        {
+            props.PalaceLengths = [26, 26, 26, 26, 26, 26, 40];
+            props.PalaceItemRoomCounts = [3, 3, 3, 3, 3, 3, 0];
+        }
+        var rooms = TestRoomFiles.LoadBundledWithBaseRom();
+        var spec = RoomPoolSpecDeserializer.FromString("groups_include: [VANILLA, V5_0]\ntags_exclude: [Expert]")!;
+        for (int number = 1; number <= 6; number++)
+        {
+            var pool = new RoomPool(rooms, number, props, spec);
+            pool.GetItemRoomsForShape(RoomExitType.HORIZONTAL_PASSTHROUGH)
+                .Where(room => room.LinkedRoomName == null).Select(room => room.Name).Distinct().Should().HaveCountGreaterThanOrEqualTo(3);
+        }
+    }
+
     /// Remove Thunderbird used to reject every Great Palace of these three styles.
     [TestMethod]
     [DataRow(PalaceStyle.SEQUENTIAL)]
