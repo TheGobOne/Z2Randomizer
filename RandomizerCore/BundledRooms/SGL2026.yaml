@@ -186,6 +186,10 @@
   sideview: "21600E10D1087025610F0875357625D60E8005A225F25080F1D6085E0970C3DD0E"
   enemies: "097D8C71DE7159798C"
   connections: "1101"
+  requirements:
+  - {"target": "EXIT", "requires": ["KEY"], "routes": [{"to": ["WEST"]}, {"from": ["WEST"]}]}
+  - {"target": "KEY", "requires": [["JUMP", "GLOVE", "UPSTAB"]], "routes": [{"from": ["WEST"]}]}
+  - {"target": "KEY", "requires": [["KEY", "JUMP", "GLOVE", "UPSTAB"]], "routes": [{"from": ["EAST", "SOUTH"]}]}
 
 - name: Vanilla P4 M24 (Mirrored) (Remix)
   author: MiRai
