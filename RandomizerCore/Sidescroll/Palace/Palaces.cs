@@ -310,8 +310,10 @@ public class Palaces
         {
             PalaceStyle style when style.UsesVanillaRoomPool() => VANILLA_MIN_PALACE_LENGTHS[i],
             // No smaller Mirror layout fits two item rooms when the boss room is a dead end.
-            // Item guardian rooms all exit to the left, and with them the vanilla pool has no layout of 10 rooms.
-            PalaceStyle.MIRROR => conf.ItemGuardian ? 12 : 10,
+            PalaceStyle.MIRROR when conf.PalaceItemRoomCount == PalaceItemRoomCount.TWO => 10,
+            // Item guardian rooms all exit to the left. Pools with vanilla and v4.0 rooms have a layout of 8 rooms with one, others need 12.
+            PalaceStyle.MIRROR when conf.ItemGuardian && conf.RoomPoolOption is not (RoomPoolOption.V4_0 or RoomPoolOption.V5_0 or RoomPoolOption.V5_0_NO_EXPERT or RoomPoolOption.SGL2026) => 12,
+            PalaceStyle.MIRROR => 8,
             // A Tower palace of 7 rooms has no layout with two item rooms when they need guardian rooms.
             PalaceStyle.TOWER when conf.ItemGuardian => 8,
             _ => 7,

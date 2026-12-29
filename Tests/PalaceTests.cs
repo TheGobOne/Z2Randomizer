@@ -226,26 +226,29 @@ public class PalaceTests
     }
 
     [TestMethod]
-    [DataRow(1, false)]
-    [DataRow(2, false)]
-    [DataRow(3, false)]
-    [DataRow(1, true)]
-    [DataRow(2, true)]
-    [DataRow(3, true)]
-    public async Task ShortestMirrorPalaceFitsItsItemRooms(int itemRooms, bool itemGuardian)
+    [DataRow(1, false, RoomPoolOption.V5_0, 8)]
+    [DataRow(2, false, RoomPoolOption.V5_0, 10)]
+    [DataRow(3, false, RoomPoolOption.V5_0, 10)]
+    [DataRow(1, true, RoomPoolOption.V5_0, 8)]
+    [DataRow(1, true, RoomPoolOption.VANILLA, 12)] // the vanilla pool has the fewest rooms
+    [DataRow(2, true, RoomPoolOption.VANILLA, 10)]
+    [DataRow(3, true, RoomPoolOption.VANILLA, 10)]
+    public async Task ShortestMirrorPalaceFitsItsItemRooms(int itemRooms, bool itemGuardian, RoomPoolOption roomPool, int shortest)
     {
         var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
         {
             NormalPalaceStyle = PalaceStyle.MIRROR,
-            NormalPalaceLength = PalaceLengthOption.SHORT,
+            NormalPalaceLength = PalaceLengthOption.RANDOM, // rolls the shortest palaces
             BossRoomsExitType = BossRoomsExitType.OVERWORLD,
-            RoomPoolOption = itemGuardian ? RoomPoolOption.VANILLA : RoomPoolOption.V5_0, // the vanilla pool has the fewest rooms
+            RoomPoolOption = roomPool,
             ItemGuardian = itemGuardian,
+            PalaceItemRoomCount = itemRooms == 1 ? PalaceItemRoomCount.ONE : PalaceItemRoomCount.TWO,
         };
         var r = new Random(1);
         var props = config.Export(r);
         using var rewrites = props.AllowRewrites();
         props.PalaceLengths = Palaces.RollPalaceLengths(config, props, new MockRandomMinRoll());
+        Assert.AreEqual(shortest, props.PalaceLengths[0]);
         props.PalaceItemRoomCounts = [itemRooms, itemRooms, itemRooms, itemRooms, itemRooms, itemRooms, 0];
         var pool = new RoomPool(TestRoomFiles.LoadBundledWithBaseRom(), 1, props, RoomPoolConfigs.Get(config.RoomPoolOption));
 
@@ -406,18 +409,27 @@ public class PalaceTests
 
     /// Without mixed items, extra item rooms are added until the palaces have six.
     [TestMethod]
-    public void MirrorPalacesGetAtMostThreeItemRooms()
+    public void MirrorPalacesGetOnlyItemRoomsThatFit()
     {
+        int shortPalaces = 0;
         var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
         {
             NormalPalaceStyle = PalaceStyle.MIRROR,
             PalaceItemRoomCount = PalaceItemRoomCount.RANDOM_INCLUDE_ZERO,
             MixOverworldAndPalaceItems = false,
+            NormalPalaceLength = PalaceLengthOption.RANDOM,
         };
         for (int seed = 0; seed < 300; seed++)
         {
-            config.Export(new Random(seed)).PalaceItemRoomCounts.Max().Should().BeLessThanOrEqualTo(3, $"seed {seed}");
+            var props = config.Export(new Random(seed));
+            for (int i = 0; i < 6; i++)
+            {
+                bool isShort = props.PalaceLengths[i] < 10;
+                if (isShort) { shortPalaces++; }
+                props.PalaceItemRoomCounts[i].Should().BeLessThanOrEqualTo(isShort ? 1 : 3, $"seed {seed}, palace {i + 1}");
+            }
         }
+        shortPalaces.Should().BePositive();
     }
 
     private static RandomizerConfiguration BuildConfig(PalaceLengthOption option) => new()

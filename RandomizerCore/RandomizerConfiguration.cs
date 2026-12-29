@@ -1860,7 +1860,9 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             while (palaceItemRoomCounts.Sum() < 6)
             {
                 int i = r.Next(6);
-                if (palaceItemRoomCounts[i] < palaceItemRoomsLimit[i])
+                // Under 10 rooms, no Mirror layout fits two item rooms when the boss room is a dead end.
+                bool shortMirror = properties.PalaceStyles[i] == PalaceStyle.MIRROR && properties.PalaceLengths[i] < 10;
+                if (palaceItemRoomCounts[i] < (shortMirror ? 1 : palaceItemRoomsLimit[i]))
                 {
                     palaceItemRoomCounts[i]++;
                 }
