@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using NLog;
 using Z2Randomizer.RandomizerCore.Diagnostics;
@@ -970,6 +971,24 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     public String SerializeFlags()
     {
         return Serialize();
+    }
+
+    /// <summary>
+    /// A copy that went through the flags, so that options the flags leave out are reset and the seed matches its flags.
+    /// The settings that are not in the flags (seed, sprite, music and so on) are copied as they are.
+    /// This configuration keeps all its values, also the ones for options that do not apply now.
+    /// </summary>
+    public RandomizerConfiguration CopyThroughFlags()
+    {
+        var copy = new RandomizerConfiguration(SerializeFlags());
+        foreach (var field in typeof(RandomizerConfiguration).GetFields(BindingFlags.Instance | BindingFlags.NonPublic))
+        {
+            if (field.GetCustomAttribute<IgnoreInFlagsAttribute>() != null)
+            {
+                field.SetValue(copy, field.GetValue(this));
+            }
+        }
+        return copy;
     }
 
     public string SerializeSharedSeedFlags()

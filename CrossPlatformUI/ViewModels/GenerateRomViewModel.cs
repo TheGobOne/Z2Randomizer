@@ -85,7 +85,7 @@ Seed: {config.Seed}
             var createAsm = App.Current?.Services?.GetService<Hyrule.NewAssemblerFn>();
             var files = App.Current?.Services?.GetService<IFileSystemService>();
             var host = (HostScreen as MainViewModel)!;
-            var config = host.Config;
+            var config = host.Config.CopyThroughFlags(); // the seed is made from the copy, so the options on screen stay as they are
             var custom = pendingCustomRooms;
             pendingCustomRooms = null;
 
@@ -96,8 +96,6 @@ Seed: {config.Seed}
             {
                 try
                 {
-                    // The flags leave out options that do not apply. Reset those, so the seed matches its flags.
-                    config.DeserializeFlags(config.SerializeFlags());
                     var services = App.Current!.Services!;
                     var roomLoader = services.GetRequiredService<RoomLoaderService>();
                     var romdata = host.RomFileViewModel.RomData.ToArray();

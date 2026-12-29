@@ -14,6 +14,34 @@ public class FlagsTests
     private static string SampleFlagString() => new RandomizerConfiguration().SerializeFlags();
 
     [TestMethod]
+    public void CopyThroughFlagsResetsLeftOutOptionsOnlyInTheCopy()
+    {
+        var config = new RandomizerConfiguration
+        {
+            NormalPalaceStyle = PalaceStyle.VANILLA,
+            ItemGuardian = true,
+            BossGuardian = true,
+            Seed = "123456",
+            OutputFilenameTemplate = "mine",
+        };
+        Assert.IsFalse(config.itemGuardianIncluded());
+
+        var copy = config.CopyThroughFlags();
+
+        Assert.IsFalse(copy.ItemGuardian);
+        Assert.IsFalse(copy.BossGuardian);
+        Assert.AreEqual(config.SerializeFlags(), copy.SerializeFlags());
+        Assert.AreEqual("123456", copy.Seed);
+        Assert.AreEqual("mine", copy.OutputFilenameTemplate);
+        Assert.IsTrue(config.ItemGuardian);
+        Assert.IsTrue(config.BossGuardian);
+
+        config.NormalPalaceStyle = PalaceStyle.RECONSTRUCTED;
+        Assert.IsTrue(config.ItemGuardian);
+        Assert.IsTrue(config.BossGuardian);
+    }
+
+    [TestMethod]
     public void OptionsThatDoNothingAreGreyedOutButKeepTheirValue()
     {
         var config = new RandomizerConfiguration
