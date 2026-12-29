@@ -1897,6 +1897,12 @@ public class Palace(int number, bool palaceItemsAreShufflable)
         return room;
     }
 
+    /// <summary>
+    /// The number of rooms in the ROM. It can be lower than the rolled length, because shortening a vanilla palace
+    /// removes rooms in pairs. The halves of a split room share one map number.
+    /// </summary>
+    public int RoomCount => AllRooms.Select(room => room.Map).Distinct().Count();
+
     public string GetLayoutDebug(PalaceStyle style = PalaceStyle.VANILLA, bool includeCoordinateGrid = true)
     {
         const int minCoordinate = -20;

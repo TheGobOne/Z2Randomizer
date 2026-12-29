@@ -2781,10 +2781,12 @@ public class Hyrule
         for (int i = 0; i < 6; i++)
         {
             sb.AppendLine($"\nPalace {i + 1}:\n");
+            sb.AppendLine($"Rooms: {palaces[i].RoomCount}");
             sb.AppendLine(palaces[i].GetLayoutDebug(props.PalaceStyles[i], false));
         }
 
         sb.AppendLine("\nGP:\n");
+        sb.AppendLine($"Rooms: {palaces[6].RoomCount}");
         if (palaces[6].ReusesLayouts) { sb.AppendLine(Palaces.ReusedLayoutsNotice + "\n"); }
         sb.AppendLine(palaces[6].GetLayoutDebug(props.PalaceStyles[6], false));
 
