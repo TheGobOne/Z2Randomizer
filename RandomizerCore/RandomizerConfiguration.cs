@@ -1391,7 +1391,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         properties.BossGuardian = bossGuardianIncluded() && bossGuardian;
         properties.ShuffleItemGuardians = shuffleItemGuardiansIncluded() && shuffleItemGuardians;
         bool vanillaNeedsFairy = removeMagicKey && properties.PalaceStyles.Take(6).Contains(PalaceStyle.VANILLA);
-        properties.LockedDoorsBlockFairy = lockedDoorsBlockFairy ?? (GetIndeterminateFlagValue(r) && !vanillaNeedsFairy);
+        properties.LockedDoorsBlockFairy = lockedDoorsBlockFairy ?? (GetIndeterminateFlagValue(r) && !vanillaNeedsFairy
+            && (properties.ShuffleOverworldItems || !RaftIsBehindMagicKey(properties)));
         properties.BlockersAnywhere = blockingRoomsInAnyPalaceIncluded() && blockingRoomsInAnyPalace;
         properties.RemoveLongDeadEnds = removeLongDeadEndsIncluded() && removeLongDeadEnds;
         properties.IncludeExpertRooms = includeExpertRoomsIncluded() && includeExpertRooms;
@@ -1798,7 +1799,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     //buckets independently before the item locations are finalized.
     private void AssignItemPoolProps(RandomizerProperties properties, Random r)
     {
-        properties.ShuffleOverworldItems = shuffleOverworldItems ?? GetIndeterminateFlagValue(r);
+        properties.ShuffleOverworldItems = shuffleOverworldItems
+            ?? (GetIndeterminateFlagValue(r) || lockedDoorsBlockFairy == true && RaftIsBehindMagicKey(properties));
         properties.ShufflePalaceItems = shufflePalaceItems ?? GetIndeterminateFlagValue(r);
         // Gate children on resolved parents before validating item capacity. An indeterminate
         // configuration parent can be available in the UI but roll off for this seed.
@@ -1926,6 +1928,20 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Whether Link can never get east when Locked Doors Block Fairy is on and overworld items are not shuffled. The Magic Key
+    /// is then in the east, and the Raft to get there is in a palace that needs the Magic Key. A start inside a palace skips
+    /// that palace's entry requirement, so Link can start next to the Raft.
+    /// </summary>
+    /// <param name="keyLogicHelps">False when every palace is Vanilla, because Key Logic has no effect on those.</param>
+    private bool RaftIsBehindMagicKey(bool keyLogicHelps, StartingLocation start, bool canStartWithRaftOrMagicKey) =>
+        (!keyLogicHelps || keyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY) && start == StartingLocation.NORTH_PALACE
+        && continentConnectionType == ContinentConnectionType.NORMAL && !canStartWithRaftOrMagicKey;
+
+    private bool RaftIsBehindMagicKey(RandomizerProperties rolled) =>
+        RaftIsBehindMagicKey(rolled.PalaceStyles.Take(6).Any(style => style != PalaceStyle.VANILLA), rolled.StartingLocation,
+            rolled.StartsWithCollectable(Collectable.RAFT) || rolled.StartsWithCollectable(Collectable.MAGIC_KEY));
+
     /// Let the user know when their combination of flags will not be
     /// possible to achieve.
     /// 
@@ -1940,13 +1956,10 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             throw new UserFacingException("Incompatible Palace Flags", "Gauntlet only works as the Great Palace style. Choose another Normal Palace Style.");
         }
 
-        // Key Logic has no effect on Vanilla palaces.
+        // Export keeps Random options out of this mix.
         bool keyLogicHelps = keyLogicIncluded() && normalPalaceStyle != PalaceStyle.VANILLA;
-        bool everyPalaceNeedsMagicKey = lockedDoorsBlockFairy == true && (!keyLogicHelps || keyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY);
-        bool canStartWithRaftOrMagicKey = shuffleStartingItems || startWithRaft || startWithMagicKey;
-        // Unshuffled, the Magic Key is in the east and the Raft to get there is in a palace.
-        // A start inside a palace skips that palace's entry requirement, so Link can start next to the Raft.
-        if (everyPalaceNeedsMagicKey && startingLocation == StartingLocation.NORTH_PALACE && shuffleOverworldItems == false && continentConnectionType == ContinentConnectionType.NORMAL && !canStartWithRaftOrMagicKey)
+        if (lockedDoorsBlockFairy == true && shuffleOverworldItems == false
+            && RaftIsBehindMagicKey(keyLogicHelps, startingLocation, shuffleStartingItems || startWithRaft || startWithMagicKey))
         {
             string keyLogicFix = keyLogicHelps ? "set Key Logic to Keys Per Palace, " : "";
             throw new UserFacingException("Incompatible Palace Flags", $"Every palace needs the Magic Key, but the Raft you need to reach it is inside a palace.\n\nTurn on Shuffle Overworld Items, start with the Magic Key, {keyLogicFix}or turn off Locked Doors Block Fairy.");

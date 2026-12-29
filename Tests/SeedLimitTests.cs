@@ -42,6 +42,42 @@ public class SeedLimitTests
     }
 
     [TestMethod]
+    [DataRow(PalaceStyle.SEQUENTIAL, KeyLogicOption.FAIRY_OR_MAGICKEY, true)]
+    [DataRow(PalaceStyle.SEQUENTIAL, KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, false)]
+    [DataRow(PalaceStyle.VANILLA, KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, true)] // key logic has no effect on Vanilla palaces
+    public void RaftBehindTheMagicKeyIsRefused(PalaceStyle style, KeyLogicOption keyLogic, bool refused)
+    {
+        var config = new RandomizerConfiguration { NormalPalaceStyle = style, LockedDoorsBlockFairy = true, ShuffleOverworldItems = false, KeyLogic = keyLogic };
+
+        if (refused) { Assert.ThrowsExactly<UserFacingException>(config.CheckForFlagConflicts); }
+        else { config.CheckForFlagConflicts(); }
+    }
+
+    /// The Magic Key is in the east, and the Raft to get there is in a palace that needs the Magic Key.
+    [TestMethod]
+    [DataRow(null, false, KeyLogicOption.FAIRY_OR_MAGICKEY, false)]
+    [DataRow(null, null, KeyLogicOption.FAIRY_OR_MAGICKEY, true)]
+    [DataRow(true, null, KeyLogicOption.FAIRY_OR_MAGICKEY, true)]
+    [DataRow(null, false, KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, true)] // small keys open the doors
+    public void RandomOptionsNeverLockTheRaftAway(bool? doorsBlockFairy, bool? shuffleOverworldItems, KeyLogicOption keyLogic, bool doorsCanBlockFairy)
+    {
+        var config = new RandomizerConfiguration
+        {
+            NormalPalaceStyle = PalaceStyle.SEQUENTIAL,
+            LockedDoorsBlockFairy = doorsBlockFairy,
+            ShuffleOverworldItems = shuffleOverworldItems,
+            KeyLogic = keyLogic,
+        };
+        var rolls = Enumerable.Range(1, 60).Select(seed => config.Export(new Random(seed))).ToList();
+
+        rolls.Any(props => props.LockedDoorsBlockFairy).Should().Be(doorsCanBlockFairy);
+        if (keyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY)
+        {
+            rolls.Should().NotContain(props => props.LockedDoorsBlockFairy && !props.ShuffleOverworldItems);
+        }
+    }
+
+    [TestMethod]
     [Timeout(60000)]
     [DataRow(RoomPoolOption.VANILLA)]
     [DataRow(RoomPoolOption.V4_0)]

@@ -1852,6 +1852,8 @@ on Controller 1</value>
 	<data name="LockedDoorsBlockFairyToolTip" xml:space="preserve">
 	<value>Prevent Fairy from slipping through locked palace doors without a key.
 With Fairy or Magic Key logic, palaces require Magic Key instead of Fairy. So do Vanilla palaces.
+If the Raft you need to reach the Magic Key would then be inside a palace, a Random setting here
+stays off, or a Random Shuffle Overworld Items turns on.
 Removing Magic Key requires Keys Per Palace key logic and a Normal Palace Style other than
 Vanilla, and disables Blocking Rooms in Any Palace. Random styles then leave out Vanilla.</value>
 	</data>
