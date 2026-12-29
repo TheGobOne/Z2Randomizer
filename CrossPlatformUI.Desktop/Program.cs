@@ -68,8 +68,8 @@ public static class Program
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
         {
-            string message = "The randomizer cannot start, because it cannot write to a folder it needs.\n\n" + exception.Message
-                + "\n\nMove the randomizer to a folder where you can save files, such as Documents. Program Files does not work.";
+            string message = "The randomizer cannot start, because it cannot create or open a folder it needs.\n\n" + exception.Message
+                + "\n\nCheck that you have permission to write to that folder.";
             if (OperatingSystem.IsWindows())
             {
                 const uint errorIcon = 0x10;
