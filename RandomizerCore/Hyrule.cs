@@ -775,11 +775,11 @@ public class Hyrule
             westHyrule.pbagCave.SetCollectables([collectable]);
             shufflableItems.Add(collectable);
 
-            collectable = (Collectable)ROMData.GetByte(RomMap.WEST_PBAG_CAVE_COLLECTABLE);
+            collectable = (Collectable)ROMData.GetByte(RomMap.EAST_PBAG_CAVE1_COLLECTABLE);
             eastHyrule.pbagCave1.SetCollectables([collectable]);
             shufflableItems.Add(collectable);
 
-            collectable = (Collectable)ROMData.GetByte(RomMap.WEST_PBAG_CAVE_COLLECTABLE);
+            collectable = (Collectable)ROMData.GetByte(RomMap.EAST_PBAG_CAVE2_COLLECTABLE);
             eastHyrule.pbagCave2.SetCollectables([collectable]);
             shufflableItems.Add(collectable);
             globalShuffleLocations.Add([westHyrule.pbagCave, eastHyrule.pbagCave1, eastHyrule.pbagCave2]);
