@@ -1145,7 +1145,8 @@ Available Modes:
   • With Shuffle Starting Items enabled, unchecked items may be added with a 25% chance
     each, but the total number of items will never exceed the limit.
   • With Allow Difficulty Levels, random items leave two places of the limit free for the
-    Candle and the Cross.
+    Candle and the Cross. With a limit of 1 or 2, no random Glove, Raft, Boots, Flute,
+    Hammer or Magic Key is added. Only items you check, the Candle and the Cross can start.
 
 (Note that the total number of starting items may still be below the limit, depending on
 the results of the random rolls.)
