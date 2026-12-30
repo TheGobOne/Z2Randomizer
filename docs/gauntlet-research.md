@@ -305,7 +305,8 @@ and enemy bytes are written as they are.
 
 ## Boss rooms
 
-All six rooms are dead ends with three pages. The boss's arena is page 1, and each room has its own tiles and palette:
+All six rooms are dead ends with three pages. The boss's arena is page 1, and each room has its own tiles and palette. With Change
+Palace Palettes on, they take the colors of the palace (since 2026-12-30):
 
 | Boss | Room |
 |---|---|
@@ -372,7 +373,8 @@ A script played the game with button presses only, in a seed with Instant Kill.
 - After a death, Link returns on the side he came in from: left in Barba's room, right in Rebonack's. Continue after a
   game over starts at the entrance.
 - With Remove Thunderbird, one run from the entrance through all six bosses and the gate to Dark Link and the ending.
-- With shuffled palace colors, all six boss rooms stay readable, and Thunderbird's statue takes the palace's color.
+- With shuffled palace colors, all six boss rooms have the palace's colors and stay readable (three seeds, 2026-12-30), and
+  Thunderbird's statue takes the palace's color.
 - The statue also looks right in Mario Mode, after the pause menu and on a second visit.
 - Rebonack's downstab block with real jump and down input: 17 downstabs mounted and 36 on foot, all blocked.
 
