@@ -2674,6 +2674,7 @@ FaceExitSide:
             GAUNTLET_HELMETHEAD_ROW = {rooms.FindIndex(room => room.Boss == Boss.HELMETHEAD) + 1}
             GAUNTLET_CAROCK_ROW = {rooms.FindIndex(room => room.Boss == Boss.CAROCK) + 1}
             GAUNTLET_REBONACK_ROW = {rooms.FindIndex(room => room.Boss == Boss.REBONACK) + 1}
+            GAUNTLET_GOOMA_ROW = {rooms.FindIndex(room => room.Boss == Boss.GOOMA) + 1}
             GAUNTLET_STATUE_CHR_BANK = {GauntletStatueChrBank}
 
             """ + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Gauntlet.s") + $"""
@@ -2866,14 +2867,6 @@ FaceExitSide:
             throw new ImpossibleException("The Gauntlet found no single fast beam check in the boss bank.");
         }
         Edit(bank4 + fastRollAt + 2, [0xF0, 0x10], [0xEA, 0xEA]);
-
-        // Gooma walks twice as fast and throws his mace twice as often.
-        Edit(0x130BA, [0x08, 0xF8, 0x08], [0x10, 0xF0, 0x10]);
-        Edit(0x1352E, [0x2F], [0x18]);
-        Edit(0x13562, [0x0F], [0x08]);
-        Edit(0x1355E, [0x20], [0x10]);
-        Edit(0x13631, [0x4A], [0xEA]);
-        Edit(0x136AD, [0x4A], [0xEA]);
 
         // Barba moves up and down twice as fast, so each phase lasts half as long and he shoots every frame it allows.
         Edit(0x1316A, [0xD6, 0x2A, 0xD6, 0x2A, 0xD6, 0x2A], [0xE9, 0x06, 0x95, 0x2A, 0xEA, 0xEA]); // rise 6, not 3

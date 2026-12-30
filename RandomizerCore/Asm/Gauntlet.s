@@ -5,8 +5,8 @@
 ; runs its enemies, that copy is mapped. All other code still sees bank 5.
 ;
 ; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW, GAUNTLET_HELMETHEAD_ROW,
-; GAUNTLET_CAROCK_ROW, GAUNTLET_REBONACK_ROW and GAUNTLET_STATUE_CHR_BANK, and DARK_LINK_MAP when Dark Link fights
-; before Thunderbird. It appends BrickPaletteTiles (see the statue) and three lists.
+; GAUNTLET_CAROCK_ROW, GAUNTLET_REBONACK_ROW, GAUNTLET_GOOMA_ROW and GAUNTLET_STATUE_CHR_BANK, and DARK_LINK_MAP when
+; Dark Link fights before Thunderbird. It appends BrickPaletteTiles (see the statue) and three lists.
 ; Row 1 is the first gauntlet boss room, row 0 is any other room:
 ; GauntletMaps: the room's map number (starts at row 1)
 ; GauntletSpriteBanks: the boss palace's sprite bank 6 (starts at row 1). The boss is in the two 1 KB banks before it
@@ -169,7 +169,7 @@ SparksInGreatPalace:
 @Gauntlet:
     jmp SparksPRG4
 
-; Horsehead does double damage. In Helmethead's room, so do projectiles (his spit and the flying heads').
+; Horsehead and Gooma do double damage. In Helmethead's room, so do projectiles (his spit and the flying heads').
 ; In Carock's room, projectiles (his beams) do 1.5x damage.
 .org $e326
     jsr LoadDamage
@@ -179,6 +179,8 @@ LoadDamage:
     pha
     jsr FindGauntletRow
     cmp #GAUNTLET_HORSEHEAD_ROW
+    beq @Double
+    cmp #GAUNTLET_GOOMA_ROW
     beq @Double
     cmp #GAUNTLET_CAROCK_ROW
     beq @Carock

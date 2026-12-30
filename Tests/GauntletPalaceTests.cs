@@ -101,6 +101,9 @@ public class GauntletPalaceTests
         CollectionAssert.AreEqual(vanilla[0x10010..0x14010], rom.GetBytes(0x10010, 0x4000));
         Assert.AreEqual(0x07, rom.GetByte(0x23C36)); // Horsehead's swing, 0x0F in bank 4
         Assert.AreEqual(0xEA, rom.GetByte(0x23EA5)); // no boss music request, 0xA9 in bank 4
+        // Gooma walks and swings his mace as in palace 5: his walking speeds, and his code from $B4AD on.
+        CollectionAssert.AreEqual(vanilla[0x130BA..0x130BD], rom.GetBytes(0x230BA, 3));
+        CollectionAssert.AreEqual(vanilla[0x134BD..0x136BD], rom.GetBytes(0x234BD, 0x200));
         // Rebonack starts at $00E0, left of the arena, facing and moving right. At his own $0220 Link would run into him unseen.
         Assert.AreEqual(0x20, rom.GetByte(0x22FB2));
         CollectionAssert.AreEqual(
@@ -393,6 +396,9 @@ public class GauntletPalaceTests
         bool overhealth = attack != AttackEffectiveness.OHKO;
         Assert.AreEqual(overhealth ? 0x20 : 0xB5, result.romdata![0x1C010 + 0xE72F - 0xC000]); // jsr SubtractEnemyDamage, or lda $C2,x
         Assert.AreEqual(overhealth ? 12 : 24, result.romdata[0x16406]); // health for each bar segment
+        // LoadDamage doubles all damage in the first boss room (Horsehead) and the fifth (Gooma): cmp #row / beq @Double, twice.
+        int loadDamage = 0x1C010 + (result.romdata[0x1E337] | result.romdata[0x1E338] << 8) - 0xC000;
+        CollectionAssert.AreEqual(new byte[] { 0xC9, 1, 0xF0, 0x10, 0xC9, 5, 0xF0, 0x0C }, result.romdata[(loadDamage + 7)..(loadDamage + 15)]);
     }
 
     [TestMethod]

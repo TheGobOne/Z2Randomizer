@@ -108,8 +108,7 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 | Helmethead | Helmets off at the start | `0x13B13`: `F0 4F` to `EA EA`, `0x13B1B`: `A9 10` to `A9 04` | First helmet at the start, second 16 frames later |
 | Flying heads | Join the fight about 1 second after release | `0x13B47` (wait `$1E` in `$0504` instead of the launch), `0x13B55` (drift toward Link, table `$BCE7`), `0x13D0F` (`C0 03` to `C0 00`), `0x13D3F` (`95 71` to `EA EA`) | Flying 58 to 60 frames after release, on screen the whole time |
 | Flying heads | Spit 2x | `0x13D79`: `BD 01 04` to `jsr HeadSpit` | A chance to spit every 64 frames instead of 128 |
-| Gooma | Move 2x | `0x130BA`: `08 F8 08` to `10 F0 10` | 858 to 1711 px |
-| Gooma | Mace 2x | `0x1352E` `2F` to `18`, `0x13562` `0F` to `08`, `0x1355E` `20` to `10`, `0x13631` and `0x136AD` `4A` to `EA` | 61 to 117 mace steps |
+| Gooma | Double health and damage only | None. He walks and swings as in palace 5 since 2026-12-29. Before, both were 2x | See "Double damage" |
 | Rebonack, unhorsed | Swords 2x | `0x11DF9` `18` to `0C`, `0x11DD0` `3F` to `1F` | 54 to 100 swords |
 | Carock | Harder Carock, beams 3x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` (shots at timer `$E8`, `$E0` and `$D8`) and six `EA`; `BuffCarock.s` in the copy, with its 50/50 fast beam branch `F0 10` replaced by `EA EA` | Three beams per 49 frames instead of one, 8 frames apart, all at speed `$30`. Harder Carock: wave shots, random high or low, teleports to the side away from Link |
 | Barba | Rise, sink and fire 2x | 18 small edits, listed below | Cycle of 361 frames to about 183 |
@@ -166,9 +165,8 @@ Barba edits: `0x1316A` `D6 2A D6 2A D6 2A` to `E9 06 95 2A EA EA`; `0x131DE` `F6
 What the player will notice:
 
 - Rebonack throws swords only after he loses his horse. The mounted form has no projectile, so it does not change.
-- Gooma's mace is a melee swing. Its hitbox follows the sprite, so the two `4A` to `EA` drawing edits are required.
 - Barba stays up for half as long, so there is half the time to hit him on each surfacing.
-- Horsehead's swing, Gooma's mace and Rebonack's swords come out at 1.8x to 1.9x, because the waits between attacks
+- Horsehead's swing and Rebonack's swords come out at 1.8x to 1.9x, because the waits between attacks
   are partly random or on a separate timer.
 
 ## Double damage
@@ -197,6 +195,9 @@ DamageLookup:            ProjectileDamage:
 
 Simulated at Life levels 1, 4 and 8: Horsehead 48/32/12 became 96/64/24, both kinds of spit doubled exactly, and
 Helmethead's body contact did not change. Horsehead's body and mace share one damage value, so both double.
+
+In Gooma's room (`GAUNTLET_GOOMA_ROW`) all damage doubles, as in Horsehead's. In Mesen at Life 8 his hits took 96 where they
+took 48. By the vanilla table, Life 1 to 8: 224/160/128/112/96/80/64/48 become 255/255/255/224/192/160/128/96.
 
 In Carock's room (`GAUNTLET_CAROCK_ROW`) the same projectile mark gives 1.5x: damage + damage / 2, capped at 255. His body
 contact is not changed. In Mesen at Life 7, his beams hit for 42 where they hit for 28, and a touch still took 28.
@@ -234,14 +235,12 @@ Measured in Mesen over about 3,100 frames, vanilla speeds against gauntlet speed
 | Helmethead | His own shots, 2x setting against the final one (1,984 frames) | 31 | 46 |
 | Flying heads | Shots per head-frame | 7 in 998 | 35 in 2,331 (2.1x) |
 | Carock | Beams | 61 | 122 |
-| Gooma | Movement | 1,029 | 2,025 |
-| Gooma | Mace throws (2,400 frames) | 15 | 28 |
 | Barba | Movement | 567 | 1,278 |
 | Barba | Fireballs | 48 | 90 |
 
 Damage at Life 1: Horsehead contact 48 to 96. Helmethead's spit is 192 against 96 for the same class in Carock's room,
-and his body contact stays 48. Rebonack hits are 96. Carock's beams were 96 and are now 144 (calculated from the Life 7 measurement, not measured at Life 1). Gooma's hit is 224 and is not doubled, because the
-double-damage table only covers Horsehead and Helmethead's spit. Barba's fireball hits for 224 and is not doubled.
+and his body contact stays 48. Rebonack hits are 96. Carock's beams were 96 and are now 144 (calculated from the Life 7 measurement, not measured at Life 1). Gooma's hit is 224 and
+doubles to the limit of 255. Barba's fireball hits for 224 and is not doubled.
 
 ## Known limit
 
