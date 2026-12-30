@@ -420,7 +420,7 @@ The two sections below are about the first layout, a straight line of rooms. The
 - Carock fires 33 beams in 2,400 frames at vanilla speed and 66 in the gauntlet, with and without Hard Bosses (which
   adds `BuffCarock.s`). Those counts predate the gauntlet's own Harder Carock. With it, 83 of 83 shots flew at speed
   `$30`, in pairs 8 frames apart, and 39 of them weaved over 18 pixels, with and without Hard Bosses. With a third
-  shot, 105 of 105 were fast, in threes 8 frames apart, and 57 weaved. Gooma moves 1.97x as far and throws the mace 1.9x as often. Barba moves 2.25x as far and
+  shot, 105 of 105 were fast, in threes 8 frames apart, and 57 weaved. Gooma's 2x speed was removed on 2026-12-29. Barba moves 2.25x as far and
   shoots 1.9x as many fireballs. Helmethead shoots 3x as often and the flying heads about 2.1x. Helmethead's speed is
   2x but he covers only 1.4x the ground, because the walk-length edit is shared with Horsehead.
 - Downstabs sent into the hit routine do no damage to Rebonack in either form, and normal stabs still do. Downstabs still
