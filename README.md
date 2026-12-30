@@ -8,9 +8,16 @@ It is built on the `testing` branch of [initsu/Z2Randomizer](https://github.com/
 
 You need your own ROM of the original US game.
 
-1. Download the newest `gob-stuff-beta-N` zip for your system from the [Releases page](https://github.com/TheGobOne/Z2Randomizer/releases): Windows, Linux (`linux-x64`), Apple Silicon Mac (`osx-arm64`) or Intel Mac (`osx-x64`). We have not tested the Linux and Mac builds yet.
+1. Download the newest `gob-stuff-beta-N` zip for your system from the [Releases page](https://github.com/TheGobOne/Z2Randomizer/releases): Windows, Linux (`linux-x64`), Apple Silicon Mac (`osx-arm64`) or Intel Mac (`osx-x64`).
 2. Unzip it to a new folder. Do not use Program Files.
-3. Run `Z2Randomizer.exe`, choose your ROM and your options, then press Generate. On Linux and Mac, follow the install steps on the release page to start the app.
+3. Start the app, choose your ROM and your options, then press Generate:
+   - Windows: run `Z2Randomizer.exe`. If SmartScreen warns that the app is unrecognized, choose More info, then Run anyway. The beta is not code-signed.
+   - Linux: open a terminal in the folder and run `./Z2Randomizer`.
+   - Mac: open a terminal in the folder, run `xattr -dr com.apple.quarantine .`, then `./Z2Randomizer`. The app is not signed by Apple.
+
+The Linux and Mac builds are new, and we have not tested them yet.
+
+To bring over settings from beta 2 or the portable Z2R zip, close the app and copy the files from its `Settings` folder into the beta's settings folder: `%LOCALAPPDATA%\Z2Randomizer-gob-stuff` on Windows, `~/.local/share/Z2Randomizer-gob-stuff` on Linux, or `~/Library/Application Support/Z2Randomizer-gob-stuff` on Mac. Also copy your own `RoomPools`, `Rooms`, `Sprites` and `Music` folders into the new program folder. Do not copy `portable_mode.txt`. With that file, the app uses the `Settings` folder beside the program and copies nothing from your normal Z2R.
 
 Do not use flag strings from other Z2R versions. They may not load, or may load with different options.
 
