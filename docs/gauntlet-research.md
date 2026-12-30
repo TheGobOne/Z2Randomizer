@@ -271,8 +271,11 @@ Other options with Mario mode, counted on 2026-12-27 with random walk palaces:
   Thunderbird option) and spits twice as fast: his spit mask in bank 5 at `$A3FA` is `$07`, not `$0F`, so he tries
   every 8 frames, not every 16. He skips a try when all the shot slots are in use. In the same 224 frames in Mesen, with
   Link mid-screen, he spat 18 times in 27 tries. The aggressive option gave 14 and his normal first phase gave 7.
-  His movement is vanilla again. A 50% speed-up hook at `$A436` (2x was too fast in playtesting) was removed on
-  2026-12-29, and the built ROM's bytes there match vanilla. Before the removal, Mesen showed 2.14 px a frame against 1.45.
+  He also moves 50% faster (2x was too fast in playtesting). His movement code, `$A436` to `$A46B`, runs once on even
+  frames and twice on odd ones. It changes his vertical speed every 4th frame and picks a sideways speed every 32nd, so
+  it now counts its own runs (frame * 1.5, kept in `$03`) and not frames. He flies the vanilla path in two thirds of
+  the time. In Mesen he covered 2.14 px a frame against 1.45 (1.48x), in the same area (x `$1AA` to `$210`, y `$29` to
+  `$69`; vanilla speed `$1AC` to `$210`).
 
 ## Work needed
 
