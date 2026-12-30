@@ -53,6 +53,8 @@ public sealed partial class App : Application // , IDisposable
         Title = $"Zelda II Randomizer {Version}";
     }
 
+    public string? StartupError { get; set; }
+
     public static ServiceCollection? ServiceContainer;
 
     public static IFileSystemService? FileSystemService;
@@ -69,6 +71,13 @@ public sealed partial class App : Application // , IDisposable
 
     public override void OnFrameworkInitializationCompleted()
     {
+        if (StartupError != null && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
+        {
+            lifetime.MainWindow = CreateStartupErrorWindow(StartupError);
+            base.OnFrameworkInitializationCompleted();
+            return;
+        }
+
         ServiceContainer ??= new();
         ServiceContainer.AddSingleton<IFileDialogService>(x => new FileDialogService(TopLevel));
         ServiceContainer.AddSingleton(services => new RoomLoaderService(services.GetRequiredService<IFileSystemService>()));
@@ -143,6 +152,38 @@ public sealed partial class App : Application // , IDisposable
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static Window CreateStartupErrorWindow(string message)
+    {
+        var close = new Button { Content = "Close", IsDefault = true, IsCancel = true };
+        var window = new Window
+        {
+            Title = "Zelda II Randomizer could not start",
+            Width = 500,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                Spacing = 16,
+                Children =
+                {
+                    new ScrollViewer
+                    {
+                        MaxHeight = 320,
+                        Content = new SelectableTextBlock
+                        {
+                            Text = message,
+                            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                        }
+                    },
+                    close
+                }
+            }
+        };
+        close.Click += (_, _) => window.Close();
+        return window;
     }
 
     public static async Task PersistState()

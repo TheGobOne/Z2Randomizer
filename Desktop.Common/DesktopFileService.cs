@@ -11,7 +11,9 @@ public class DesktopFileService : IFileSystemService
     private string PalacesBasePath { get; init; }
     private string OSBasePath { get; init; }
 
-    public DesktopFileService()
+    public DesktopFileService() : this(AppContext.BaseDirectory) { }
+
+    public DesktopFileService(string baseDirectory)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -30,21 +32,36 @@ public class DesktopFileService : IFileSystemService
         {
             throw new NotImplementedException();
         }
-        var portableFile = Path.Combine(AppContext.BaseDirectory, "portable_mode.txt");
+        var portableFile = Path.Combine(baseDirectory, "portable_mode.txt");
         if (File.Exists(portableFile))
         {
-            SettingsBasePath = Path.Combine(AppContext.BaseDirectory, "Settings");
+            SettingsBasePath = Path.Combine(baseDirectory, "Settings");
         }
         else
         {
             SettingsBasePath = Path.Combine(OSBasePath, "Z2Randomizer");
         }
-        SpriteBasePath = Path.Combine(AppContext.BaseDirectory, "Sprites");
-        RoomsBasePath = Path.Combine(AppContext.BaseDirectory, "Rooms");
-        PalacesBasePath = Path.GetDirectoryName(AppContext.BaseDirectory)! + Path.DirectorySeparatorChar;
-        Directory.CreateDirectory(SpriteBasePath);
-        Directory.CreateDirectory(SettingsBasePath);
-        Directory.CreateDirectory(PalacesBasePath);
+        SpriteBasePath = Path.Combine(baseDirectory, "Sprites");
+        RoomsBasePath = Path.Combine(baseDirectory, "Rooms");
+        PalacesBasePath = baseDirectory;
+        EnsureFolder(SpriteBasePath);
+        EnsureFolder(SettingsBasePath);
+        EnsureFolder(PalacesBasePath);
+    }
+
+    private static void EnsureFolder(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            var reason = File.Exists(path)
+                ? "A file already has this name. Move or rename the file, then restart the randomizer."
+                : $"Check that you have permission to create folders here and that the drive is available.\n\n{ex.Message}";
+            throw new IOException($"Could not create the required folder\n{path}\n\n{reason}", ex);
+        }
     }
 
     private string FullPath(IFileSystemService.RandomizerPath path, string filename) =>

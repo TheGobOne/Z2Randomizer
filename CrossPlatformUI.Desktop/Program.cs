@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -19,15 +20,26 @@ public static class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
-        BuildAvaloniaApp()
+        bool startupFailed = false;
+        int exitCode = BuildAvaloniaApp()
             .AfterSetup(_ =>
             {
+                try
+                {
+                    App.FileSystemService = new DesktopFileService();
+                }
+                catch (IOException ex)
+                {
+                    App.Current!.StartupError = ex.Message;
+                    startupFailed = true;
+                    return;
+                }
+
                 App.ServiceContainer ??= new();
                 App.ServiceContainer.AddSingleton<Hyrule.NewAssemblerFn>((opts, debug) => new DesktopJsEngine(opts, debug));
                 App.ServiceContainer.AddSingleton<IFileSystemService>(x => App.FileSystemService!);
-                App.FileSystemService = new DesktopFileService();
                 App.ServiceContainer.AddSingleton<RomLoadedHandler>((main, file) =>
                 {
                     if (string.IsNullOrEmpty(main.OutputFilePath))
@@ -52,6 +64,7 @@ public static class Program
                 }
             })
             .StartWithClassicDesktopLifetime(args);
+        return startupFailed ? 1 : exitCode;
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.
