@@ -179,7 +179,8 @@ public class LockedDoorsBlockFairyTests
             GpStyle = style,
             KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY,
         };
-        Assert.Throws<UserFacingException>(config.CheckForFlagConflicts);
+        var error = Assert.Throws<UserFacingException>(config.CheckForFlagConflicts);
+        Assert.AreEqual(style == PalaceStyle.VANILLA, error.Message.Contains("other than Vanilla"));
         Assert.Throws<UserFacingException>(() => config.Export(new Random(42)));
     }
 

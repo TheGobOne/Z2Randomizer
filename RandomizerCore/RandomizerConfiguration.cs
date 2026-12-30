@@ -1902,7 +1902,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     {
         if (lockedDoorsBlockFairy != false && removeMagicKey && (!keyLogicIncluded() || keyLogic != KeyLogicOption.KEYS_PER_PALACE_SOLVABLE))
         {
-            throw new UserFacingException("Incompatible Removal Flags", "Removing Magic Key while Fairy is blocked by locked doors requires Keys Per Palace key logic.");
+            throw new UserFacingException("Incompatible Removal Flags", "Removing Magic Key while Fairy is blocked by locked doors requires Keys Per Palace key logic."
+                + (keyLogicIncluded() ? "" : "\n\nThat key logic needs a palace style other than Vanilla. Change the palace style, or turn off Remove Magic Key or Locked Doors Block Fairy."));
         }
     }
 
