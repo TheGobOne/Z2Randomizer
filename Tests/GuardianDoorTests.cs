@@ -147,6 +147,21 @@ public class GuardianDoorTests
     }
 
     [TestMethod]
+    public void GauntletGateOutsidePalace7IsRejectedAndExcluded()
+    {
+        var (_, hall) = LoadHall();
+        var badGate = new Room(hall) { Name = "Bad Gate", TargetPalaceNumber = 1, Tags = [GuardianDoors.Tag, GuardianDoors.GateTag] };
+        Assert.IsTrue(RoomValidator.Validate([new(badGate, "gate.yaml")]).Any(d => d.Id == "GauntletGatePalace" && d.Severity == RoomDiagnosticSeverity.Error));
+
+        var bundled = TestRoomFiles.LoadBundledWithSyntheticRom();
+        var rooms = new PalaceRooms(bundled, bundled.RoomsInInputOrder.Append(badGate));
+        var props = GuardianOptionTests.PoolProps();
+        props.ItemGuardian = false;
+        var spec = RoomPoolSpecDeserializer.FromString("groups_include: [VANILLA, V4_0, V5_0]\nrooms_include: [\"Bad Gate\"]")!;
+        Assert.IsFalse(new RoomPool(rooms, 1, props, spec).NormalRooms.Any(r => r.Name == "Bad Gate"));
+    }
+
+    [TestMethod]
     public void RoomPoolHoldsGuardianRooms()
     {
         var rooms = TestRoomFiles.LoadBundledWithSyntheticRom();

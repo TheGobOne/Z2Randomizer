@@ -1305,7 +1305,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
         var primaryRooms = AllRooms.Where(room => room.Enabled).ToArray();
 
         PlaceInitialEnemies();
-        if (props.NoDuplicateRooms)
+        if (props.NoDuplicateRooms || ReusesLayouts)
         {
             RerollDuplicateEnemies();
         }

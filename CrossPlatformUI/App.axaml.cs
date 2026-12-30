@@ -86,10 +86,10 @@ public sealed partial class App : Application // , IDisposable
         try
         {
             json = files.OpenFileSync(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME);
-            main = JsonSerializer.Deserialize(json, SerializationContext.SettingsReadTypeInfo)!;
+            main = JsonSerializer.Deserialize(json, SerializationContext.SettingsReadTypeInfo)
+                ?? throw new JsonException("Settings file was null.");
         }
         catch (System.IO.FileNotFoundException) { /* No settings file exists */ }
-        catch (Exception) when (json == "") { /* No settings in the browser yet */ }
         catch (Exception)
         {
 #if DEBUG

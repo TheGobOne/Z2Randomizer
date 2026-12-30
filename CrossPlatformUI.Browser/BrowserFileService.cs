@@ -109,7 +109,7 @@ public partial class BrowserFileService : IFileSystemService
     {
         if (path == IFileSystemService.RandomizerPath.Settings)
         {
-            return GetItem(filename) ?? "";
+            return GetItem(filename) ?? throw new System.IO.FileNotFoundException("Settings not found in browser storage.", filename);
         }
         throw new NotImplementedException();
     }

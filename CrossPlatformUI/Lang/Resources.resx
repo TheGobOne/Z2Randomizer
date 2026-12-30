@@ -855,7 +855,8 @@ linear.</value>
  • Vanilla palaces: Extra item rooms replace random dead ends.
 
 0 Item Rooms Per Palace:
- • Palace items move to minor item locations.
+ • Palace items move to minor item locations when mixed with overworld items. Without
+   mixing, palaces 1 to 6 keep one item room each.
  • If there aren&apos;t enough minor items to replace (based on the number of starting
    items and heart containers), you will get a popup saying the flags are incompatible.
  • If the item count depends on indeterminate flags, those flags will be re-rolled

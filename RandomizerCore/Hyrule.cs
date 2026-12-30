@@ -714,7 +714,7 @@ public class Hyrule
     {
         // The assembler adds the palace rooms and patches to the ROM later. The version includes the commit, so it covers the patches.
         var rooms = palaces.SelectMany(palace => palace.AllRooms).Where(room => room.Enabled)
-            .SelectMany(room => room.SideView.Concat(room.GeneratedEnemies!.Bytes));
+            .SelectMany(room => room.SideView.Concat(room.ItemPresenceBits).Concat(room.GeneratedEnemies!.Bytes));
         string version = typeof(Hyrule).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         return MD5Hash.ComputeHash([.. ROMData.rawdata, .. rooms, .. Encoding.UTF8.GetBytes(version)]);
     }

@@ -16,8 +16,8 @@ if [ ${#rids[@]} -eq 0 ]; then
     rids=(linux-x64 win-x64 osx-arm64 osx-x64)
 fi
 
-if [ ! -f FtRandoLib/README.md ] && [ -z "$(ls -A FtRandoLib 2>/dev/null)" ]; then
-    git submodule update --init
+if git submodule status --recursive | grep '^-' >/dev/null; then
+    git submodule update --init --recursive
 fi
 
 project=CrossPlatformUI.Desktop/CrossPlatformUI.Desktop.csproj
