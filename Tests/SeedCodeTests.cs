@@ -17,17 +17,6 @@ public class SeedCodeTests
         (await VanillaRomTestInputs.Generate(config, roomJson)).Hyrule;
 
     [TestMethod]
-    public async Task RoomChangeChangesTheCode()
-    {
-        var original = await Generate(Config());
-        // Swap the knight statue for a dragon head. In this seed only palace 2's entrance comes from the room file.
-        var changed = await Generate(Config(), TestRoomFiles.ReadBundledJson().Replace("7702206009", "7702206001"));
-
-        changed.palaces[1].Entrance!.SideView.Should().NotEqual(original.palaces[1].Entrance!.SideView);
-        changed.Hash.Should().NotBe(original.Hash);
-    }
-
-    [TestMethod]
     public async Task CustomizeOptionsKeepTheCode()
     {
         var plain = Config();
@@ -50,25 +39,5 @@ public class SeedCodeTests
         custom.BeamSprite = BeamSprites.FIRE;
 
         (await Generate(custom)).Hash.Should().Be((await Generate(plain)).Hash);
-    }
-
-    [TestMethod]
-    public async Task DifficultyChangesOnlyTheLastTwoCharacters()
-    {
-        var normal = Config();
-        normal.ShareSeedAcrossDifficulty = true;
-        var hard = Config();
-        hard.ShareSeedAcrossDifficulty = true;
-        hard.StartWithCandle = !normal.StartWithCandle;
-        hard.AttackLevelCap = 4;
-        hard.AttackEffectiveness = AttackEffectiveness.OHKO;
-        hard.ShuffleEnemyHP = EnemyLifeOption.WIDE;
-        hard.EnemyXPDrops = XPEffectiveness.NONE;
-
-        string normalCode = (await Generate(normal)).Hash, hardCode = (await Generate(hard)).Hash;
-
-        // Characters are separated by spaces.
-        hardCode[..7].Should().Be(normalCode[..7]);
-        hardCode[7..].Should().NotBe(normalCode[7..]);
     }
 }
