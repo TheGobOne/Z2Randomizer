@@ -107,7 +107,7 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
     public byte[] Connections { get; set; }
 
     // Convenient accessor to either the room itself or the primary linked room
-    private Room PrimaryRoom => !Enabled && LinkedRoom is { Enabled: true } primary ? primary : this;
+    internal Room PrimaryRoom => !Enabled && LinkedRoom is { Enabled: true } primary ? primary : this;
 
     private bool IsSecondarySegment => !Enabled && LinkedRoomName != null;
 

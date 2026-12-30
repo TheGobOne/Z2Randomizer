@@ -307,6 +307,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
         bool bossesDropKeys, int startingKeys, KeySearch goal)
     {
         var entrance = AllRooms.First(room => room.IsEntrance);
+        // Linked rooms share one map, so its doors and keys belong to the primary room.
         var doorCosts = new Dictionary<Room, int>(ReferenceEqualityComparer.Instance);
         foreach (Room room in AllRooms)
         {
@@ -315,7 +316,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
             {
                 // The search opens a room's locked doors together and spends
                 // one key per door.
-                doorCosts.TryAdd(room, lockedDoors);
+                doorCosts.TryAdd(room.PrimaryRoom, lockedDoors);
             }
         }
 
@@ -388,18 +389,19 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                 }
 
                 var (enterFrom, room) = entry;
-                bool doorOpened = openedDoorRooms.Contains(room);
-                if (!doorOpened && doorCosts.ContainsKey(room))
+                Room primary = room.PrimaryRoom;
+                bool doorOpened = openedDoorRooms.Contains(primary);
+                if (!doorOpened && doorCosts.ContainsKey(primary))
                 {
-                    if (discoveredDoorRooms.Add(room))
+                    if (discoveredDoorRooms.Add(primary))
                     {
-                        unopenedDoorRooms.Add(room);
+                        unopenedDoorRooms.Add(primary);
                     }
 
                     int beforeDoor = room.KeysBeforeDoor(requireables, bossesDropKeys, enterFrom);
                     if (beforeDoor > 0)
                     {
-                        accessibleKeys[room] = Math.Max(accessibleKeys.GetValueOrDefault(room), beforeDoor);
+                        accessibleKeys[primary] = Math.Max(accessibleKeys.GetValueOrDefault(primary), beforeDoor);
                     }
 
                     // A locked-door room may have free exits. When its complex
@@ -422,13 +424,13 @@ public class Palace(int number, bool palaceItemsAreShufflable)
                 int keys = room.Keys(roomRequireables, bossesDropKeys, enterFrom);
                 // A room may be reached from several sides. Count its keys only once,
                 // provided at least one reachable entry gives access to them.
-                if (accessibleKeys.TryAdd(room, keys))
+                if (accessibleKeys.TryAdd(primary, keys))
                 {
                     accessibleRooms.Add(room);
                 }
                 else
                 {
-                    accessibleKeys[room] = Math.Max(accessibleKeys[room], keys);
+                    accessibleKeys[primary] = Math.Max(accessibleKeys[primary], keys);
                 }
 
                 foreach (var next in room.PossibleDirections(roomRequireables, enterFrom))

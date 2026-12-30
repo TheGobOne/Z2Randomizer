@@ -865,6 +865,29 @@ public class KeyLogicTests
         Assert.IsEmpty(secondary.SideView);
     }
 
+    /// Both halves of a linked pair are in reach. They share one map.
+    [TestMethod]
+    [DataRow(0, 1, 1, 0, true, DisplayName = "One shared door costs one key")]
+    [DataRow(1, 0, 0, 2, false, DisplayName = "One shared key opens one door")]
+    [DataRow(1, 0, 1, 2, true, DisplayName = "One shared key and one more open two doors")]
+    public void LinkedRoomsCountTheirMapOnce(int sharedKeys, int sharedDoors, int otherKeys, int otherDoors, bool expected)
+    {
+        var entrance = MakeRoom("entrance", keys: otherKeys, isEntrance: true);
+        var primary = MakeRoom("primary", keys: sharedKeys, lockedDoors: sharedDoors);
+        var secondary = MakeRoom("secondary");
+        var doors = MakeRoom("doors", lockedDoors: otherDoors);
+        secondary.Enabled = false;
+        secondary.SideView = [];
+        primary.LinkedRoom = secondary;
+        secondary.LinkedRoom = primary;
+        entrance.Right = primary;
+        entrance.Down = secondary;
+        entrance.Up = doors;
+        var palace = MakePalace(entrance, primary, secondary, doors);
+
+        Assert.AreEqual(expected, palace.SolveKeyLogic(RequirementTypeExtensions.ALL, false, 0, false, null));
+    }
+
     [TestMethod]
     [DataRow("dmInPalaces M5")]
     [DataRow("winterSolstice M10")]
