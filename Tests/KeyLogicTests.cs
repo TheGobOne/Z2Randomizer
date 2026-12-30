@@ -483,6 +483,7 @@ public class KeyLogicTests
         MarioMode = false,
         StartGlove = startGlove,
         StartRaft = startRaft,
+        StartKey = false,
     };
 
     [TestMethod]

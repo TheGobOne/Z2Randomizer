@@ -300,7 +300,12 @@ public class GauntletPalaceTests
         Assert.IsTrue(gauntletRooms.All(room => room.Group == RoomGroup.NONE), "room pools pick rooms by group");
 
         var spec = new RoomPoolSpec { Authors = [new GroupOverride { Name = "TheGobOne", Enabled = true }], TagsInclude = [GuardianDoors.GateTag] };
-        var pool = new RoomPool(rooms, 7, new RandomizerProperties { PalaceStyles = [.. Enumerable.Repeat(PalaceStyle.SEQUENTIAL, 7)] }, spec);
+        var props = new RandomizerProperties
+        {
+            PalaceStyles = [.. Enumerable.Repeat(PalaceStyle.SEQUENTIAL, 7)], BlockersAnywhere = false, ReplaceFireWithDash = false,
+            KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY, MarioMode = false,
+        };
+        var pool = new RoomPool(rooms, 7, props, spec);
         var allPicked = pool.NormalRooms.Concat(pool.Entrances).Concat(pool.BossRooms).Concat(pool.TbirdRooms).Concat(pool.ItemRooms);
         Assert.IsFalse(allPicked.Any(room => room.Name.StartsWith("Gauntlet ")), "author and tag selectors must not pull Gauntlet rooms into normal GP pools");
     }
