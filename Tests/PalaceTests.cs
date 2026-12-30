@@ -252,6 +252,25 @@ public class PalaceTests
         props.PalaceItemRoomCounts.Max().Should().Be(maximum);
     }
 
+    /// This used to loop forever.
+    [TestMethod]
+    [Timeout(10000, CooperativeCancellation = false)]
+    public void UnmixedItemsGetAPlaceWithZeroItemRooms()
+    {
+        var config = new RandomizerConfiguration { PalaceItemRoomCount = PalaceItemRoomCount.ZERO };
+        var props = new RandomizerProperties
+        {
+            PalaceStyles = Enumerable.Repeat(PalaceStyle.SEQUENTIAL, 7).ToArray(),
+            PalaceLengths = [10, 10, 10, 10, 10, 10, 40],
+            ShufflePalaceItems = true,
+            MixOverworldPalaceItems = false,
+        };
+
+        config.AssignPalaceItemCounts(props, new Random(1));
+
+        props.PalaceItemRoomCounts.Should().Equal(1, 1, 1, 1, 1, 1, 0);
+    }
+
     [TestMethod]
     public void DropZoneWithoutAnUpExitIsNotConnectedUpwards()
     {

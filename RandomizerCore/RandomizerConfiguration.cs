@@ -1849,7 +1849,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             while (palaceItemRoomCounts.Sum() < 6)
             {
                 int i = r.Next(6);
-                if (palaceItemRoomCounts[i] < palaceItemRoomsMax[i]
+                // Zero has a maximum of 0, but the items still need a place
+                if (palaceItemRoomCounts[i] < Math.Max(palaceItemRoomsMax[i], 1)
                  && palaceItemRoomCounts[i] < palaceItemRoomsLimit[i])
                 {
                     palaceItemRoomCounts[i]++;
