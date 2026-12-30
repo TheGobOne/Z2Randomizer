@@ -4047,7 +4047,8 @@ FlagHudUpdate:
             // Doing MMC5 would tell bhop that we want to use the extra MMC5 channels which doesn't work with z2ft
             music.Assign("MMC", 3);
             music.Assign("Z2FT_PATCH_ONLY", 1);
-            music.Assign("Z2FT_COMPENSATING_DELAY", props.MarioMode ? 0 : 1);
+            // The delay makes busy frames run out of time: Barba, room entry
+            music.Assign("Z2FT_COMPENSATING_DELAY", 0);
             music.Code(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.z2ft.z2ft.s"), "z2ft/z2ft.s");
 
             var asm = engine.Module();
