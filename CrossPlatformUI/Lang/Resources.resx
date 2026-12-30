@@ -973,7 +973,6 @@ Keys Per Palace
   makes sure palaces 1–5 have enough reachable keys to open every locked door.
   Blocking Rooms in Any Palace determines the logic for Palace 6:
     Enabled it is handled the same as Palace 1-5. Disabled Magic Key is required in logic.
-  Vanilla palaces keep their original keys and doors, so they need Fairy or Magic Key.
 
 Fairy or Magic Key
   Small keys can be used in any palace. For progression, the randomizer counts
@@ -1851,11 +1850,9 @@ on Controller 1</value>
 	</data>
 	<data name="LockedDoorsBlockFairyToolTip" xml:space="preserve">
 	<value>Prevent Fairy from slipping through locked palace doors without a key.
-With Fairy or Magic Key logic, palaces require Magic Key instead of Fairy. So do Vanilla palaces.
-If the Raft you need to reach the Magic Key would then be inside a palace, a Random setting here
-stays off, or a Random Shuffle Overworld Items turns on.
-Removing Magic Key requires Keys Per Palace key logic and a Normal Palace Style other than
-Vanilla, and disables Blocking Rooms in Any Palace. Random styles then leave out Vanilla.</value>
+With Fairy or Magic Key logic, palaces require Magic Key instead of Fairy. Vanilla
+Palaces 1 to 5 then need only their own small keys.
+Removing Magic Key requires Keys Per Palace key logic and disables Blocking Rooms in Any Palace.</value>
 	</data>
 	<data name="RemoveMagicKey" xml:space="preserve">
 		<value>Remove Magic Key</value>
@@ -1864,7 +1861,6 @@ Vanilla, and disables Blocking Rooms in Any Palace. Random styles then leave out
 		<value>Play without Magic Key so you have to rely on keys (or Fairy) to open all doors.
 The Magic Key is removed and the seed is guaranteed to be beatable without it.
 Removing both Magic Key and Fairy's ability to traverse doors requires Keys Per Palace key logic
-and a Normal Palace Style other than Vanilla, and disables Blocking Rooms in Any Palace.
-Random styles then leave out Vanilla.</value>
+and disables Blocking Rooms in Any Palace.</value>
 	</data>
 </root>

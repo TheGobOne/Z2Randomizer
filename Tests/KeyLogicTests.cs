@@ -13,8 +13,6 @@ namespace Z2Randomizer.Tests;
 [TestClass]
 public class KeyLogicTests
 {
-    private static readonly PalaceStyle[] NoVanillaPalaces = [.. Enumerable.Repeat(PalaceStyle.RECONSTRUCTED, 7)];
-
     [TestMethod]
     [DataRow(KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, false, false)]
     [DataRow(KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, true, true)]
@@ -27,7 +25,6 @@ public class KeyLogicTests
         {
             KeyLogic = keyLogic,
             BlockersAnywhere = blockersAnywhere,
-            PalaceStyles = NoVanillaPalaces,
         };
         for (int number = 1; number <= 5; number++)
         {
@@ -36,14 +33,6 @@ public class KeyLogicTests
         }
         Assert.AreEqual(validateP6, props.RequiresSmallKeyValidation(6));
         Assert.IsFalse(props.RequiresSmallKeyValidation(7));
-
-        // Vanilla palaces keep their own doors and keys.
-        for (int number = 1; number <= 6; number++)
-        {
-            props = new RandomizerProperties { KeyLogic = keyLogic, BlockersAnywhere = blockersAnywhere, PalaceStyles = [.. NoVanillaPalaces] };
-            props.PalaceStyles[number - 1] = PalaceStyle.VANILLA;
-            Assert.IsFalse(props.RequiresSmallKeyValidation(number));
-        }
     }
 
     private static Room MakeRoom(string name, int keys = 0, int lockedDoors = 0, bool isEntrance = false, bool hasBoss = false)
@@ -214,7 +203,6 @@ public class KeyLogicTests
         var props = new RandomizerProperties
         {
             KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE,
-            PalaceStyles = NoVanillaPalaces,
             BossItem = bossItem,
         };
 
@@ -486,7 +474,6 @@ public class KeyLogicTests
     private static RandomizerProperties MakeItemProps(bool shuffled, bool startGlove = false, bool startRaft = false) => new()
     {
         KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE,
-        PalaceStyles = NoVanillaPalaces,
         BossItem = false,
         ShufflePalaceItems = shuffled,
         MixOverworldPalaceItems = false,
@@ -572,36 +559,6 @@ public class KeyLogicTests
 
     //  E--Door--Raft
     [TestMethod]
-    [DataRow(KeyLogicOption.FAIRY_OR_MAGICKEY, 0, false, false, DisplayName = "No key for the door")]
-    [DataRow(KeyLogicOption.FAIRY_OR_MAGICKEY, 1, false, true, DisplayName = "The palace's own key opens the door")]
-    [DataRow(KeyLogicOption.FAIRY_OR_MAGICKEY, 0, true, true, DisplayName = "Magic Key opens the door")]
-    [DataRow(KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, 0, false, false, DisplayName = "Keys Per Palace, Palace 6, no key for the door")]
-    [DataRow(KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, 1, false, true, DisplayName = "Keys Per Palace, Palace 6, own key")]
-    public void StartPalaceNeedsItsOwnKeysBeforeItsEntryRequirementIsMet(KeyLogicOption keyLogic, int keys, bool magicKey, bool expected)
-    {
-        var entrance = MakeRoom("E", keys: keys, isEntrance: true);
-        var door = MakeRoom("Door", lockedDoors: 1);
-        var raft = MakeRoom("Raft");
-        raft.Collectable = Collectable.RAFT;
-        entrance.Right = door;
-        door.Right = raft;
-        var palace = MakePalace(entrance, door, raft);
-        palace.Number = 6;
-        palace.ItemRooms.Add(raft);
-        // Link can only be here without the Magic Key when he starts here.
-        var location = new Location(LocationID.WEST_PALACE1, 0, 0, 0, Continent.WEST)
-        {
-            Palace = palace,
-            AccessRequirements = new([RequirementType.MAGIC_KEY]),
-        };
-        var props = new RandomizerProperties { KeyLogic = keyLogic, BlockersAnywhere = false, BossItem = false };
-        HashSet<RequirementType> requireables = magicKey ? [RequirementType.KEY, RequirementType.MAGIC_KEY] : [RequirementType.KEY];
-
-        CollectionAssert.AreEqual(expected ? new[] { Collectable.RAFT } : [],
-            new GettableItemSet.Builder().Build().GetGettableItemsAt(props, location, requireables).ToArray());
-    }
-
-    [TestMethod]
     [DataRow(0, new Collectable[0])]
     [DataRow(1, new[] { Collectable.CANDLE })]
     public void DoorInFrontOfTheItemLeavesTheExitsFree(int keysPastTheRoom, Collectable[] expected)
@@ -615,9 +572,9 @@ public class KeyLogicTests
         item.Right = key;
         var palace = MakePalace(entrance, item, key);
         palace.ItemRooms.Add(item);
-        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, PalaceStyles = NoVanillaPalaces, BossItem = false };
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false };
 
-        palace.GetGettableItems(props, [], false, ownKeysOnly: true).Should().Equal(expected);
+        palace.GetItemsWithSmallKeys([], bossesDropKeys: true).Should().Equal(expected);
     }
 
     [TestMethod]
@@ -637,7 +594,7 @@ public class KeyLogicTests
         item.Down = key;
         var palace = MakePalace(entrance, item, left, right, key);
         palace.ItemRooms.AddRange([item, left, right]);
-        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, PalaceStyles = NoVanillaPalaces, BossItem = false };
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false };
 
         palace.SolveKeyLogic(RequirementTypeExtensions.ALL, true, 0, false, null).Should().BeTrue();
         palace.GetGettableItems(props, [], false).Should().Equal(Collectable.CANDLE);
@@ -663,7 +620,7 @@ public class KeyLogicTests
         var palace = new Palace(number, false) { Entrance = entrance };
         palace.AllRooms.AddRange([entrance, key, door, item, bag]);
         palace.ItemRooms.AddRange([item, bag]);
-        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, PalaceStyles = NoVanillaPalaces, BossItem = false };
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false };
         HashSet<RequirementType> available = [RequirementType.KEY];
 
         palace.CanReachFixedItem(props, available).Should().BeFalse();
@@ -693,7 +650,7 @@ public class KeyLogicTests
         entrance.Right = inaccessibleKey;
         inaccessibleKey.Right = door;
         var palace = MakePalace(entrance, inaccessibleKey, door);
-        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false, PalaceStyles = NoVanillaPalaces };
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false };
         var generator = new ReconstructedPalaceGenerator(System.Threading.CancellationToken.None);
 
         Assert.IsTrue(generator.AddKeysForKeyLogic(props, palace, createKeys: true, r: new Random(0)));
@@ -708,7 +665,7 @@ public class KeyLogicTests
         var door = MakeRoom("Door", lockedDoors: 1);
         entrance.Right = door;
         var palace = MakePalace(entrance, door);
-        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false, PalaceStyles = NoVanillaPalaces };
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false };
         var generator = new ReconstructedPalaceGenerator(System.Threading.CancellationToken.None);
         var originalSideView = entrance.SideView;
         var originalBits = entrance.ItemPresenceBits;
@@ -736,7 +693,6 @@ public class KeyLogicTests
         var props = new RandomizerProperties
         {
             KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE,
-            PalaceStyles = NoVanillaPalaces,
             BossItem = false,
             ShufflePalaceEnemies = shufflePalaceEnemies,
         };
@@ -1170,25 +1126,98 @@ public class KeyLogicTests
     [TestMethod]
     public void DefaultPalaceRequirementsAreSatisfiedByFairyOrMagicKey()
     {
-        Requirements requirements = Requirements.DEFAULT_PALACE_REQUIREMENTS;
+        var palace = new Palace(1, false);
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY };
 
         // FAIRY carries an implicit FOUR_CONTAINERS requirement, hence the extra requireable.
-        Assert.IsTrue(requirements.AreSatisfiedBy([RequirementType.FAIRY, RequirementType.FOUR_CONTAINERS]));
-        Assert.IsFalse(requirements.AreSatisfiedBy([RequirementType.FAIRY]));
-        Assert.IsTrue(requirements.AreSatisfiedBy([RequirementType.MAGIC_KEY]));
-        Assert.IsFalse(requirements.AreSatisfiedBy([RequirementType.KEY]));
-        Assert.IsFalse(requirements.AreSatisfiedBy(new HashSet<RequirementType>()));
+        Assert.IsTrue(palace.MeetsKeyRequirements(props, [RequirementType.FAIRY, RequirementType.FOUR_CONTAINERS]));
+        Assert.IsFalse(palace.MeetsKeyRequirements(props, [RequirementType.FAIRY]));
+        Assert.IsTrue(palace.MeetsKeyRequirements(props, [RequirementType.MAGIC_KEY]));
+        Assert.IsFalse(palace.MeetsKeyRequirements(props, [RequirementType.KEY]));
+        Assert.IsFalse(palace.MeetsKeyRequirements(props, []));
     }
 
     [TestMethod]
     public void MagicKeyGatedAccessIsNotSatisfiedByASmallKey()
     {
-        // Mirrors P6's AccessRequirements under KEYS_PER_PALACE_SOLVABLE.
-        Requirements magicKeyGate = new([RequirementType.MAGIC_KEY]);
+        var palace = new Palace(6, false);
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BlockersAnywhere = false };
+        Assert.IsTrue(palace.MeetsKeyRequirements(props, [RequirementType.MAGIC_KEY]));
+        Assert.IsFalse(palace.MeetsKeyRequirements(props, [RequirementType.KEY]));
+        Assert.IsFalse(palace.MeetsKeyRequirements(props, []));
+    }
 
-        Assert.IsTrue(magicKeyGate.AreSatisfiedBy([RequirementType.MAGIC_KEY]));
-        Assert.IsFalse(magicKeyGate.AreSatisfiedBy([RequirementType.KEY]));
-        Assert.IsFalse(magicKeyGate.AreSatisfiedBy(new HashSet<RequirementType>()));
+    [TestMethod]
+    public void ItemlessPalaceRequiresKeysAPathAndTheBossAbility()
+    {
+        var entrance = MakeRoom("Entrance", isEntrance: true);
+        var path = MakeRoom("Path");
+        var boss = MakeRoom("Boss", hasBoss: true);
+        entrance.Right = path;
+        path.Right = boss;
+        path.LinkRequirements = new([RequirementType.GLOVE]);
+        boss.LinkRequirements = new([RequirementType.REFLECT]);
+        var palace = MakePalace(entrance, path, boss);
+        var props = new RandomizerProperties
+        {
+            KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY, LockedDoorsBlockFairy = true, MarioMode = false,
+            PalaceStyles = [PalaceStyle.RANDOM_WALK]
+        };
+        HashSet<RequirementType> inventory = [RequirementType.FOUR_CONTAINERS, RequirementType.FAIRY,
+            RequirementType.REFLECT, RequirementType.GLOVE];
+        Assert.IsFalse(palace.CanBeat(props, inventory));
+        inventory.Add(RequirementType.MAGIC_KEY);
+        Assert.IsTrue(palace.CanBeat(props, inventory));
+        inventory.Remove(RequirementType.GLOVE);
+        Assert.IsFalse(palace.CanBeat(props, inventory));
+        inventory.Add(RequirementType.GLOVE);
+        inventory.Remove(RequirementType.REFLECT);
+        Assert.IsFalse(palace.CanBeat(props, inventory));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ItemlessPalaceUsesValidatedSmallKeysAndChecksTheBossSeparately(bool marioMode)
+    {
+        var entrance = MakeRoom("Entrance", isEntrance: true);
+        var key = MakeRoom("Key", keys: 1);
+        var door = MakeRoom("Door", lockedDoors: 1);
+        var boss = MakeRoom("Boss", hasBoss: true);
+        // The key is on the free west side of the door. Only Link's room data
+        // describes the key pickup and which side of the junction is locked.
+        entrance.Down = door;
+        door.Left = key;
+        key.Right = door;
+        door.Right = boss;
+        key.LinkRequirements = new([RequirementType.GLOVE]);
+        door.LinkRequirements = EastGateComplexRequirements(RequirementType.KEY);
+        boss.SetEffectiveRequirements(new([RequirementType.HAMMER]), marioMode);
+        var palace = MakePalace(entrance, key, door, boss);
+        var props = new RandomizerProperties
+        {
+            KeyLogic = KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, BossItem = false, MarioMode = marioMode
+        };
+        Assert.IsFalse(palace.SolveKeyLogic([], true, 0, false, null));
+        Assert.IsFalse(palace.MeetsKeyRequirements(props, RequirementTypeExtensions.ALL));
+        Assert.IsFalse(palace.CanBeat(props, RequirementTypeExtensions.ALL));
+        Assert.IsTrue(palace.SolveKeyLogic(RequirementTypeExtensions.ALL, true, 0, false, null));
+        Assert.IsTrue(palace.MeetsKeyRequirements(props, RequirementTypeExtensions.ALL));
+        Assert.IsFalse(palace.CanBeat(props, [RequirementType.GLOVE]));
+        Assert.IsTrue(palace.CanBeat(props, [RequirementType.GLOVE, RequirementType.HAMMER]));
+    }
+
+    [TestMethod]
+    public void ReachingTheExitSideOfAContinuingBossRoomDoesNotBeatTheBoss()
+    {
+        var entrance = MakeRoom("Entrance", isEntrance: true);
+        var boss = MakeRoom("Boss", hasBoss: true);
+        entrance.Left = boss;
+        var palace = MakePalace(entrance, boss);
+        var props = new RandomizerProperties { KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY, MarioMode = false };
+        Assert.IsFalse(palace.CanBeat(props, [RequirementType.MAGIC_KEY]));
+        entrance.Right = boss;
+        Assert.IsTrue(palace.CanBeat(props, [RequirementType.MAGIC_KEY]));
     }
 
     private static Requirements EastGateComplexRequirements(params RequirementType[] individual)

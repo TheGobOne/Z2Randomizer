@@ -322,6 +322,7 @@ public class CustomTexts
         "Rebo-shark$doot doot$doot doot$doot doot",
         "If I knew$something,$I would$tell you",
         "The owls$are not$what they$seem",
+        "Don't have$negative$thoughts.$Remember$your mantra",
     ];
 
     public static readonly string[] MARIO_KNOW_NOTHING_TEXTS =
@@ -706,7 +707,6 @@ public class CustomTexts
 
     private static Text GenerateBaguWoodsHint(Location bagu, RandomizerProperties props)
     {
-        // Same map size as WestHyrule.
         bool fullSize = props.WestBiome.UsesVanillaMap() || props.WestSize == OverworldSizeOption.LARGE;
         int rows = fullSize ? World.MAP_ROWS_FULL : props.WestSize.GetMeta().Height;
         int columns = fullSize ? World.MAP_COLS_FULL : props.WestSize.GetMeta().Width;

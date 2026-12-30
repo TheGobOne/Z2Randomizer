@@ -204,8 +204,9 @@ public class LocationCollectableTests
         location.GetShufflableCollectables().Should().Equal(shufflable ? all : []);
         var act = () => location.GetGettableItems(RequirementTypeExtensions.ALL);
         act.Should().Throw<ArgumentNullException>();
-        location.GetGettableItems(new HashSet<RequirementType>(), props).Should().Equal(Collectable.HEART_CONTAINER);
-        location.GetGettableItems(new HashSet<RequirementType> { RequirementType.HAMMER }, props)
+        location.GetGettableItems(new HashSet<RequirementType>(), props).Should().BeEmpty();
+        location.GetGettableItems(new HashSet<RequirementType> { RequirementType.MAGIC_KEY }, props).Should().Equal(Collectable.HEART_CONTAINER);
+        location.GetGettableItems(new HashSet<RequirementType> { RequirementType.MAGIC_KEY, RequirementType.HAMMER }, props)
             .Should().Equal(Collectable.HEART_CONTAINER, Collectable.HEART_CONTAINER);
         location.GetGettableItems(RequirementTypeExtensions.ALL, Direction.WEST, shufflableItemsOnly: true, props)
             .Should().Equal(shufflable ? [Collectable.HEART_CONTAINER, Collectable.HEART_CONTAINER] : []);

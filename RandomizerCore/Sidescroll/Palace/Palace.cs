@@ -30,6 +30,47 @@ public class Palace(int number, bool palaceItemsAreShufflable)
     /// <summary>True when key logic has been solved granted all requireables</summary>
     internal bool KeyLogicSolved { get; private set; } = false;
 
+    private static readonly Requirements FairyOrMagicKey = new([RequirementType.FAIRY, RequirementType.MAGIC_KEY]);
+
+    /// <summary>
+    /// Checks whether generation proved the palace has enough small keys, or the
+    /// inventory satisfies the palace's Fairy or Magic Key rule. The small-key
+    /// proof assumes full inventory. During progression, GetGettableItems still
+    /// checks which keys Link can reach with his current abilities.
+    /// </summary>
+    internal bool MeetsKeyRequirements(RandomizerProperties props, IReadOnlyCollection<RequirementType> inventory)
+    {
+        if (props.RequiresSmallKeyValidation(Number))
+            return KeyLogicSolved;
+
+        if (props.KeyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY)
+            return props.LockedDoorsBlockFairy
+                ? inventory.Contains(RequirementType.MAGIC_KEY)
+                : FairyOrMagicKey.AreSatisfiedBy(inventory);
+
+        // With vanilla palace blockers, Magic Key is in logic for P6.
+        // GP's room pool excludes rooms requiring a locked door in Keys Per Palace.
+        return Number != 6 || inventory.Contains(RequirementType.MAGIC_KEY);
+    }
+
+    /// <summary>Checks the route to the boss after all progression items have been collected.</summary>
+    internal bool CanBeat(RandomizerProperties props, IReadOnlyCollection<RequirementType> inventory)
+    {
+        if (BossRoom == null || !MeetsKeyRequirements(props, inventory))
+            return false;
+
+        // Only the route and the boss's own requirements remain to be checked.
+        HashSet<RequirementType> requireables = [.. inventory, RequirementType.KEY];
+        foreach (var (enterFrom, room) in ReachableRoomEntries(requireables, props.MarioMode))
+        {
+            // Entering a continuing boss room from the east puts Link behind the exit door.
+            if (ReferenceEquals(room, BossRoom) && enterFrom != Direction.EAST
+                && room.GetEffectiveRequirements(props.MarioMode).AreSatisfiedBy(requireables, RequirementTarget.EXIT, enterFrom, Direction.EAST))
+                return true;
+        }
+        return false;
+    }
+
     public static readonly ReadOnlyCollection<Collectable> SHUFFLABLE_SMALL_ITEMS = [
         Collectable.KEY,
         Collectable.SMALL_BAG,
@@ -502,7 +543,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
             .Contains(ItemRooms[0], ReferenceEqualityComparer.Instance);
     }
 
-    private List<Collectable> GetItemsWithSmallKeys(HashSet<RequirementType> requireables, bool bossesDropKeys)
+    internal List<Collectable> GetItemsWithSmallKeys(HashSet<RequirementType> requireables, bool bossesDropKeys)
     {
         HashSet<Room> reached = new(ReferenceEqualityComparer.Instance);
         List<Collectable> items = [];
@@ -1470,36 +1511,53 @@ public class Palace(int number, bool palaceItemsAreShufflable)
         return false;
     }
 
-    public bool CanReachAnItemRoom(IReadOnlySet<RequirementType> requireables)
+    /// <summary>
+    /// Walks the palace from its entrance in breadth-first order using
+    /// the supplied abilities. Yields each room once per reachable entry
+    /// direction because the available exits can depend on which side
+    /// Link entered from.
+    /// </summary>
+    private IEnumerable<(Direction EnterFrom, Room Room)> ReachableRoomEntries(IReadOnlyCollection<RequirementType> requireables, bool marioMode)
     {
         var entrance = AllRooms.First(i => i.IsEntrance);
         Queue<(Direction, Room)> pendingRooms = new([(Direction.WEST, entrance)]);
         HashSet<(Direction, Room)> coveredRooms = new(new RoomTupleComparer<Direction>());
 
-        while (pendingRooms.Count > 0)
+        while (pendingRooms.TryDequeue(out var entry))
         {
-            var t = pendingRooms.Dequeue();
-            (Direction enterFrom, Room room) = t;
-            if (coveredRooms.Contains(t))
+            if (!coveredRooms.Add(entry)) continue;
+            yield return entry;
+            var (enterFrom, room) = entry;
+            foreach (var next in room.PossibleDirections(requireables, enterFrom, marioMode))
             {
-                continue;
-            }
-            if (ItemRooms.Contains(room) && room.LinkRequirements.AreSatisfiedBy(requireables, RequirementTarget.ITEM, enterFrom: enterFrom))
-            {
-                Diag.Trace("palace.validation.bfs", $"palace={Number} event=item-room map={room.Map} covered={coveredRooms.Count} requireables=[{string.Join(",", requireables.Order())}]");
-                return true;
-            }
-            coveredRooms.Add(t);
-            foreach (var (exitTo, neighborEnterFrom, neighbor) in room.Exits())
-            {
-                if (room.LinkRequirements.AreSatisfiedBy(requireables, RequirementTarget.EXIT, enterFrom: enterFrom, exitTo: exitTo))
-                {
-                    pendingRooms.Enqueue((neighborEnterFrom, neighbor));
-                }
+                pendingRooms.Enqueue(next);
             }
         }
+    }
 
-        Diag.Trace("palace.validation.bfs", $"palace={Number} failed check=item-room covered={coveredRooms.Select(state => state.Item2).Distinct(ReferenceEqualityComparer.Instance).Count()}/{AllRooms.Count} states={coveredRooms.Count} itemRooms=[{string.Join(",", ItemRooms.Select(room => room.Map))}] requireables=[{string.Join(",", requireables.Order())}]");
+    public bool CanReachAnItemRoom(IReadOnlySet<RequirementType> requireables)
+    {
+#if Z2R_DIAGNOSTICS
+        int states = 0;
+        HashSet<Room> coveredRooms = new(ReferenceEqualityComparer.Instance);
+#endif
+        foreach (var (enterFrom, room) in ReachableRoomEntries(requireables, marioMode: false))
+        {
+#if Z2R_DIAGNOSTICS
+            states++;
+            coveredRooms.Add(room);
+#endif
+            if (ItemRooms.Contains(room) && room.LinkRequirements.AreSatisfiedBy(requireables, RequirementTarget.ITEM, enterFrom: enterFrom))
+            {
+#if Z2R_DIAGNOSTICS
+                Diag.Trace("palace.validation.bfs", $"palace={Number} event=item-room map={room.Map} covered={states - 1} requireables=[{string.Join(",", requireables.Order())}]");
+#endif
+                return true;
+            }
+        }
+#if Z2R_DIAGNOSTICS
+        Diag.Trace("palace.validation.bfs", $"palace={Number} failed check=item-room covered={coveredRooms.Count}/{AllRooms.Count} states={states} itemRooms=[{string.Join(",", ItemRooms.Select(room => room.Map))}] requireables=[{string.Join(",", requireables.Order())}]");
+#endif
         return false;
     }
 
@@ -1516,8 +1574,7 @@ public class Palace(int number, bool palaceItemsAreShufflable)
     /// <param name="props">Resolved randomizer properties used for palace key logic.</param>
     /// <param name="initialRequireables">The requirements satisfied on entry to the palace.</param>
     /// <param name="shufflableItemsOnly">Whether to return an empty list for a palace with fixed items.</param>
-    /// <param name="ownKeysOnly">Whether the palace's own small keys have to open its locked doors, whatever the key logic.</param>
-    public List<Collectable> GetGettableItems(RandomizerProperties props, IReadOnlyCollection<RequirementType> initialRequireables, bool shufflableItemsOnly, bool ownKeysOnly = false)
+    public List<Collectable> GetGettableItems(RandomizerProperties props, IReadOnlyCollection<RequirementType> initialRequireables, bool shufflableItemsOnly)
     {
 #if Z2R_DIAGNOSTICS
         long call = ++itemBfsCalls;
@@ -1532,22 +1589,17 @@ public class Palace(int number, bool palaceItemsAreShufflable)
 #endif
             return [];
         }
-        HashSet<RequirementType> requireables = [.. initialRequireables];
-        if (ownKeysOnly || props.RequiresSmallKeyValidation(Number))
+        if (props.RequiresSmallKeyValidation(Number))
         {
-            if (!ownKeysOnly && !KeyLogicSolved)
+            if (!KeyLogicSolved)
             {
                 throw new Exception("Key logic granted all requireables should have been solved at this point");
             }
-            return GetItemsWithSmallKeys(requireables, !props.BossItem);
+            return GetItemsWithSmallKeys([.. initialRequireables], !props.BossItem);
         }
-        if (props.KeyLogic == KeyLogicOption.KEYS_PER_PALACE_SOLVABLE)
-        {
-            // Palace is key-solvable; add KEY to requireables.
-            // If BlockersAnywhere is off, P6 location has MAGIC_KEY in AccessRequirements.
-            // GP is not covered by key logic. (Rooms with required locked doors are removed from the pool.)
-            requireables.Add(RequirementType.KEY);
-        }
+        if (!MeetsKeyRequirements(props, initialRequireables)) return [];
+        // The palace-wide rule above covers locked doors for this traversal only.
+        HashSet<RequirementType> requireables = [.. initialRequireables, RequirementType.KEY];
         var entrance = AllRooms.First(i => i.IsEntrance);
         Queue<(Direction, Room)> pendingRooms = new([(Direction.WEST, entrance)]);
         HashSet<(Direction, Room)> coveredRooms = new(new RoomTupleComparer<Direction>());

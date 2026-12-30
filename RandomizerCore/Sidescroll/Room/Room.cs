@@ -427,6 +427,7 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
 
     /// <summary>
     /// Counts the small keys Link can collect from this entrance while the room's doors are still locked.
+    /// Both characters use LinkRequirements for key pickups and free exits.
     /// </summary>
     internal int KeysBeforeDoor(IReadOnlyCollection<RequirementType> requireables, bool bossesDropKeys, Direction enterFrom)
     {
@@ -1058,11 +1059,11 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
         if (Down != null) { yield return (Direction.SOUTH, Direction.NORTH, Down); }
     }
 
-    public IEnumerable<(Direction EnterFrom, Room Left)> PossibleDirections(HashSet<RequirementType> requireables, Direction enterFrom)
+    public IEnumerable<(Direction EnterFrom, Room Left)> PossibleDirections(IReadOnlyCollection<RequirementType> requireables, Direction enterFrom, bool marioMode = false)
     {
         foreach (var (exitTo, neighborEnterFrom, neighbor) in Exits())
         {
-            if (LinkRequirements.AreSatisfiedBy(requireables, RequirementTarget.EXIT, enterFrom: enterFrom, exitTo: exitTo))
+            if (GetEffectiveRequirements(marioMode).AreSatisfiedBy(requireables, RequirementTarget.EXIT, enterFrom: enterFrom, exitTo: exitTo))
             {
                 yield return (neighborEnterFrom, neighbor);
             }

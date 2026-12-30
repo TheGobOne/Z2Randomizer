@@ -145,6 +145,20 @@ internal sealed class ReachabilitySimulation(Func<IEnumerable<Location>> itemLoc
             return false;
         }
 
+        // Reaching the entrance says nothing about the path to the boss.
+        // Check every palace, including those omitted from the item search.
+        var finalInventory = GetRequireables(props, gettableItems);
+        foreach (var location in worlds.SelectMany(world => world.AllLocations))
+        {
+            if (location.Palace is not { } palace) continue;
+            if (!location.Reachable || !palace.CanBeat(props, finalInventory))
+            {
+                failures++;
+                EmitReachabilityFailure(worlds, props, gettableItems, failures, $"palace-{palace.Number}", reachableLocationsCount, wh, eh, dm, mi);
+                return false;
+            }
+        }
+
 #if Z2R_DIAGNOSTICS
         lastReachabilityFailure = null;
         consecutiveReachabilityFailures = 0;
@@ -307,13 +321,6 @@ internal sealed class ReachabilitySimulation(Func<IEnumerable<Location>> itemLoc
         }
 
         requireables.UnionWith(RequirementTypeExtensions.UpToXContainers(accessibleMagicContainers));
-
-        // Now there are KEY requirements in palace rooms, and that responsibility is handled by
-        // AccessRequirements in the old mode - we just add KEY here
-        if (props.KeyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY)
-        {
-            requireables.Add(RequirementType.KEY);
-        }
 
         return requireables;
     }

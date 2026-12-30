@@ -35,46 +35,10 @@ public class SeedLimitTests
     public async Task UnbeatableMixEndsWithAnError()
     {
         // Every palace needs the Magic Key, the River Devil blocks the way to it, and the Flute is in a palace.
-        var config = new RandomizerConfiguration("AAABvvyhAKChiAAAACRAAqByQ#AAAAAAAAAAAAAAqR") { Seed = "1", StartWithRaft = true };
+        var config = new RandomizerConfiguration("AAABvvyhAKChiAAAACRAAqByQ#AAAAAAAAAAAAAAqR") { Seed = "1", StartWithRaft = true, NormalPalaceStyle = PalaceStyle.SEQUENTIAL, KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY };
 
         VanillaRomTestInputs.ReadBaseRom(); // without a ROM this skips the test; the assert below would fail it
         await Assert.ThrowsExactlyAsync<UserFacingException>(() => VanillaRomTestInputs.Generate(config));
-    }
-
-    [TestMethod]
-    [DataRow(PalaceStyle.SEQUENTIAL, KeyLogicOption.FAIRY_OR_MAGICKEY, true)]
-    [DataRow(PalaceStyle.SEQUENTIAL, KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, false)]
-    [DataRow(PalaceStyle.VANILLA, KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, true)] // key logic has no effect on Vanilla palaces
-    public void RaftBehindTheMagicKeyIsRefused(PalaceStyle style, KeyLogicOption keyLogic, bool refused)
-    {
-        var config = new RandomizerConfiguration { NormalPalaceStyle = style, LockedDoorsBlockFairy = true, ShuffleOverworldItems = false, KeyLogic = keyLogic };
-
-        if (refused) { Assert.ThrowsExactly<UserFacingException>(config.CheckForFlagConflicts); }
-        else { config.CheckForFlagConflicts(); }
-    }
-
-    /// The Magic Key is in the east, and the Raft to get there is in a palace that needs the Magic Key.
-    [TestMethod]
-    [DataRow(null, false, KeyLogicOption.FAIRY_OR_MAGICKEY, false)]
-    [DataRow(null, null, KeyLogicOption.FAIRY_OR_MAGICKEY, true)]
-    [DataRow(true, null, KeyLogicOption.FAIRY_OR_MAGICKEY, true)]
-    [DataRow(null, false, KeyLogicOption.KEYS_PER_PALACE_SOLVABLE, true)] // small keys open the doors
-    public void RandomOptionsNeverLockTheRaftAway(bool? doorsBlockFairy, bool? shuffleOverworldItems, KeyLogicOption keyLogic, bool doorsCanBlockFairy)
-    {
-        var config = new RandomizerConfiguration
-        {
-            NormalPalaceStyle = PalaceStyle.SEQUENTIAL,
-            LockedDoorsBlockFairy = doorsBlockFairy,
-            ShuffleOverworldItems = shuffleOverworldItems,
-            KeyLogic = keyLogic,
-        };
-        var rolls = Enumerable.Range(1, 60).Select(seed => config.Export(new Random(seed))).ToList();
-
-        rolls.Any(props => props.LockedDoorsBlockFairy).Should().Be(doorsCanBlockFairy);
-        if (keyLogic == KeyLogicOption.FAIRY_OR_MAGICKEY)
-        {
-            rolls.Should().NotContain(props => props.LockedDoorsBlockFairy && !props.ShuffleOverworldItems);
-        }
     }
 
     [TestMethod]
@@ -87,20 +51,5 @@ public class SeedLimitTests
         var config = new RandomizerConfiguration("AAABvvyhAKChiAAAACREhCEAPAg!AAAAAAAAAAAAABRh") { Seed = "1", RoomPoolOption = pool };
 
         await VanillaRomTestInputs.Generate(config);
-    }
-
-    [TestMethod]
-    [Timeout(120000)]
-    public async Task MagicKeyRuleFollowsPalace6()
-    {
-        for (int seed = 1; seed <= 5; seed++)
-        {
-            var config = new RandomizerConfiguration("AAABvvyhALRqJRAAAAmETEiADhH+AAAAABVAAAAAAAAAVJA") { Seed = seed.ToString() };
-
-            var (hyrule, _) = await VanillaRomTestInputs.Generate(config);
-
-            hyrule.AllLocations().Where(location => location.AccessRequirements.HasHardRequirement(RequirementType.MAGIC_KEY))
-                .Select(location => location.Palace?.Number).Should().Equal([6], $"seed {seed}");
-        }
     }
 }

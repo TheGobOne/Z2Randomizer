@@ -638,7 +638,9 @@ public class Hyrule
 
         void RandomizeSmallPalaceItems(int palaceNumber)
         {
-            palaces[palaceNumber - 1].RandomizeSmallItems(r, props.ExtraKeys, props.KeyLogic == KeyLogicOption.KEYS_PER_PALACE_SOLVABLE);
+            // Keep keys as keys in Vanilla so we can guarantee vanilla P1-5 is key-solvable.
+            bool preserveKeys = props.KeyLogic.UsesKeysPerPalace() || props.PalaceStyles[palaceNumber - 1] == PalaceStyle.VANILLA;
+            palaces[palaceNumber - 1].RandomizeSmallItems(r, props.ExtraKeys, preserveKeys);
         }
     }
 
@@ -814,11 +816,11 @@ public class Hyrule
 
     internal static void ShufflePalaceLocations(List<Location> palaces, bool startAtGreatPalace, IRandom r)
     {
-        // The Magic Key rule belongs to the palace, so it moves with it.
+        // Overworld requirements such as revealing a hidden palace stay with the location.
+        // Only the palace the location holds is swapped.
         static void Swap(Location a, Location b)
         {
             (a.Palace, b.Palace) = (b.Palace, a.Palace);
-            (a.AccessRequirements, b.AccessRequirements) = (b.AccessRequirements, a.AccessRequirements);
         }
 
         if (startAtGreatPalace)
@@ -1382,21 +1384,22 @@ public class Hyrule
         }
     }
 
-    // Disallow old men from holding other spell items, preventing long
-    // item chains
+    // A wizard who requires a quest item must never give another quest item.
+    // Vanilla Mirror & Water does not count.
     private void PreventSpellItemChains()
     {
         //child, trophy, medicine, mirror, water
-        List<Location> locationsThatContainWizards = [eastHyrule.darunia, westHyrule.ruto, westHyrule.mido];
+        List<Location> questTowns = [eastHyrule.darunia, westHyrule.ruto, westHyrule.mido];
         if (props.IncludeQuestItemsInShuffle)
         {
-            locationsThatContainWizards.AddRange([westHyrule.sariaNorth, eastHyrule.nabooru]);
+            questTowns.AddRange([westHyrule.sariaNorth, eastHyrule.nabooru]);
         }
 
-        // Another of these towns would start a new chain, and unmixed palace items must stay in palaces.
-        List<Location> possibleReplacementLocations = ItemLocations().Except(locationsThatContainWizards)
+        // A swap into another quest town could put the item on a wizard we already
+        // checked. Keep swaps in the overworld pool unless palace items are mixed in.
+        List<Location> possibleReplacementLocations = ItemLocations().Except(questTowns)
             .Where(location => location.Palace == null || props.MixOverworldPalaceItems).ToList();
-        foreach (Location wizardLocation in locationsThatContainWizards)
+        foreach (Location wizardLocation in questTowns)
         {
             bool replaced = false;
             TownMap wizard = wizardLocation.Town!.GetWizard()!;
@@ -4107,35 +4110,6 @@ FlagHudUpdate:
         for (int i = 0; i < 7; i++)
         {
             palaceLocations[i].Palace = palaces[i];
-        }
-        Requirements passesLockedDoors = props.LockedDoorsBlockFairy
-            ? new Requirements([RequirementType.MAGIC_KEY])
-            : Requirements.DEFAULT_PALACE_REQUIREMENTS;
-        switch (props.KeyLogic)
-        {
-            case KeyLogicOption.KEYS_PER_PALACE_SOLVABLE:
-                foreach (var loc in palaceLocations)
-                {
-                    var palace = loc.Palace!;
-                    if (props.RequiresSmallKeyValidation(palace.Number))
-                    {
-                        loc.AccessRequirements = Requirements.NONE;
-                    }
-                    else if (palace.Number < 7 && props.PalaceStyles[palace.Number - 1] == PalaceStyle.VANILLA)
-                    {
-                        loc.AccessRequirements = passesLockedDoors;
-                    }
-                    else if (palace.Number == 6)
-                    {
-                        // with vanilla palace blockers, Magic Key is in-logic for P6
-                        var p6 = palaceLocations.Single(loc => loc.Palace!.Number == 6);
-                        p6.AccessRequirements = new([RequirementType.MAGIC_KEY]);
-                    }
-                }
-                break;
-            case KeyLogicOption.FAIRY_OR_MAGICKEY:
-                palaceLocations.ForEach(loc => loc.AccessRequirements = passesLockedDoors);
-                break;
         }
     }
 

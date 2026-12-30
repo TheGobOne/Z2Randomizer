@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Overworld;
+using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
+using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
 
 namespace Z2Randomizer.Tests;
@@ -201,14 +203,12 @@ public class WorldCharacterizationTests
     }
 
     [TestMethod]
-    public void UpdateVisit_CanLeaveAStartingPalaceWithoutMeetingItsEntryRequirements()
+    public void UpdateVisit_CanReachPalaceEntrancesWithoutKeys()
     {
         var world = new TestWorld(3, 5);
         var start = LocationAt(LocationID.WEST_PALACE1, 1, 1, Terrain.PALACE);
         var nearbyLocation = LocationAt(LocationID.WEST_GRASS, 2, 1);
         var otherPalace = LocationAt(LocationID.WEST_PALACE2, 3, 1, Terrain.PALACE);
-        start.AccessRequirements = Requirements.DEFAULT_PALACE_REQUIREMENTS;
-        otherPalace.AccessRequirements = Requirements.DEFAULT_PALACE_REQUIREMENTS;
         foreach (var location in new[] { start, nearbyLocation, otherPalace })
         {
             world.AddLocation(location);
@@ -219,7 +219,41 @@ public class WorldCharacterizationTests
         world.UpdateVisit(new HashSet<RequirementType>());
 
         nearbyLocation.Reachable.Should().BeTrue();
-        otherPalace.Reachable.Should().BeFalse();
+        otherPalace.Reachable.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void ReachableStartingPalaceWithNoItemsStillNeedsABeatableBoss()
+    {
+        var west = new TestWorld(3, 5, Terrain.GRASS);
+        List<World> worlds = [west, new TestWorld(3, 5), new TestWorld(3, 5), new TestWorld(3, 5)];
+        var start = LocationAt(LocationID.WEST_PALACE1, 1, 1, Terrain.PALACE);
+        var boss = new Room { IsBossRoom = true, LinkRequirements = new([RequirementType.GLOVE]) };
+        var entrance = new Room { IsEntrance = true, Right = boss };
+        start.Palace = new Palace(1, false) { Entrance = entrance, BossRoom = boss };
+        start.Palace.AllRooms.AddRange([entrance, boss]);
+        west.AddLocation(start);
+        west.SetStart(start);
+
+        var props = new RandomizerProperties
+        {
+            KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY, MarioMode = false,
+            StartHearts = 4, MaxHearts = 4, StartMagicContainers = 4, MaxMagicContainers = 4,
+            HiddenPalace = false, HiddenKasuto = false
+        };
+        var simulation = new ReachabilitySimulation(() => []);
+        int failures = 0;
+        bool CanFinish(params Collectable[] inventory)
+        {
+            var items = new GettableItemSet.Builder()
+                .Excluding(Enum.GetValues<Collectable>().Except(inventory)).StartingWith(inventory).Build();
+            return simulation.IsEverythingReachable(worlds, props, items, ref failures);
+        }
+
+        CanFinish(Collectable.GLOVE).Should().BeFalse();
+        start.Reachable.Should().BeTrue();
+        CanFinish(Collectable.MAGIC_KEY).Should().BeFalse();
+        CanFinish(Collectable.GLOVE, Collectable.MAGIC_KEY).Should().BeTrue();
     }
 
     [TestMethod]
