@@ -54,7 +54,6 @@ App:
 
 - Generate no longer changes the options on your screen. An option that does nothing with your other settings stays on screen, but it is left out of the flags.
 - The ROM gets exactly the file name you set. Beta 4 added .nes when the name did not have it.
-- The seed code no longer covers the palace rooms and the version of the app. Racers need the same beta, because the code does not show the difference.
 - The example room pool Gob's Rooms.yaml no longer has the room aaron jam 4_4 P1_M4.
 
 ## Please test
@@ -81,7 +80,6 @@ App:
 
 You do not need to report these:
 
-- Some different generated ROMs can show the same seed code.
 - A few option mixes cannot build the Great Palace. The error says what you can change.
 - In the Gauntlet's left hub, a rare Fairy cast at one exact elevator height can drop Link above Rebonack's ceiling. Walking right gets him stuck, and walking left leaves the palace.
 
