@@ -20,13 +20,45 @@ public class SettingsStoreTests
     public void Cleanup() => folder.Delete(recursive: true);
 
     [TestMethod]
+    public async Task FailedAutomaticSaveReturnsAWarningAndAllowsTheNextSave()
+    {
+        File.WriteAllText(SettingsPath, "{}");
+        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        store.Load(TypeInfo).Should().NotBeNull();
+
+        using (File.Open(SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var warning = await store.TrySaveAsync(() => "{ }");
+            warning.Should().Contain("settings could not be saved");
+        }
+
+        File.ReadAllText(SettingsPath).Should().Be("{}");
+        var retryWarning = await store.TrySaveAsync(() => "{ }");
+        retryWarning.Should().BeNull();
+        File.ReadAllText(SettingsPath).Should().Be("{ }");
+    }
+
+    [TestMethod]
+    public async Task SerializationFailureReturnsAWarningBeforeWritingTheFile()
+    {
+        File.WriteAllText(SettingsPath, "{}");
+        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        store.Load(TypeInfo).Should().NotBeNull();
+
+        var warning = await store.TrySaveAsync(() => throw new System.Text.Json.JsonException());
+
+        warning.Should().Contain("settings could not be saved");
+        File.ReadAllText(SettingsPath).Should().Be("{}");
+    }
+
+    [TestMethod]
     public async Task FirstRunSavesWithoutWarning()
     {
         var store = new SettingsStore(new DesktopFileService(), SettingsPath);
         store.Load(TypeInfo).Should().BeNull();
         store.Warning.Should().BeNull();
 
-        await store.SaveAsync("{}");
+        await store.TrySaveAsync(() => "{}");
         File.ReadAllText(SettingsPath).Should().Be("{}");
     }
 
@@ -38,7 +70,7 @@ public class SettingsStoreTests
         store.Load(TypeInfo).Should().NotBeNull();
         store.Warning.Should().BeNull();
 
-        await store.SaveAsync("{ }");
+        await store.TrySaveAsync(() => "{ }");
         File.ReadAllText(SettingsPath).Should().Be("{ }");
         File.Exists(SettingsPath + ".bad").Should().BeFalse();
     }
@@ -54,7 +86,7 @@ public class SettingsStoreTests
         store.Load(TypeInfo).Should().BeNull();
         store.Warning.Should().Contain(SettingsPath + ".bad");
 
-        await store.SaveAsync("{}");
+        await store.TrySaveAsync(() => "{}");
         File.ReadAllText(SettingsPath + ".bad").Should().Be(damaged);
         File.ReadAllText(SettingsPath).Should().Be("{}");
     }
@@ -66,7 +98,7 @@ public class SettingsStoreTests
         File.WriteAllText(SettingsPath, "second");
         var store = new SettingsStore(new DesktopFileService(), SettingsPath);
         store.Load(TypeInfo).Should().BeNull();
-        await store.SaveAsync("{}");
+        await store.TrySaveAsync(() => "{}");
 
         File.ReadAllText(SettingsPath + ".bad").Should().Be("first");
         var backup = Directory.GetFiles(folder.FullName, "*.bad").Single(path => path != SettingsPath + ".bad");
@@ -90,8 +122,8 @@ public class SettingsStoreTests
         screen.NeedsSettingsDecision.Should().BeFalse();
         screen.Message.Should().Contain("will not be saved");
 
-        await store.SaveAsync("generation");
-        await store.SaveAsync("exit");
+        await store.TrySaveAsync(() => "generation");
+        await store.TrySaveAsync(() => "exit");
         File.ReadAllText(SettingsPath).Should().Be("damaged");
     }
 
@@ -116,7 +148,7 @@ public class SettingsStoreTests
         nextSession.Load(TypeInfo).Should().NotBeNull();
         nextSession.Warning.Should().BeNull();
 
-        await store.SaveAsync("{ }");
+        await store.TrySaveAsync(() => "{ }");
         File.ReadAllText(SettingsPath).Should().Be("{ }");
     }
 
@@ -136,7 +168,7 @@ public class SettingsStoreTests
             screen.Message.Should().Contain("Could not save");
         }
 
-        await store.SaveAsync("exit");
+        await store.TrySaveAsync(() => "exit");
         File.ReadAllText(SettingsPath).Should().Be("original");
         await screen.DiscardDamagedSettings();
         screen.NeedsSettingsDecision.Should().BeFalse();
@@ -170,7 +202,7 @@ public class SettingsStoreTests
             store.CanSave.Should().BeFalse();
         }
 
-        await store.SaveAsync("{}");
+        await store.TrySaveAsync(() => "{}");
         File.ReadAllText(SettingsPath).Should().Be("original");
     }
 }

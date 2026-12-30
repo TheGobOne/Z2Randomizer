@@ -73,6 +73,21 @@ public sealed class SettingsStore(IFileSystemService files, string filename)
         Warning = null;
     }
 
-    public Task SaveAsync(string json) =>
-        CanSave ? files.SaveFile(Settings, filename, json) : Task.CompletedTask;
+    // Automatic saves must never prevent generation or shutdown. An explicit reset
+    // still reports failure to the recovery screen so the user can retry.
+    public async Task<string?> TrySaveAsync(Func<string> serialize)
+    {
+        if (!CanSave) { return null; }
+
+        try
+        {
+            await files.SaveFile(Settings, filename, serialize());
+            return null;
+        }
+        catch (Exception ex)
+        {
+            NLog.LogManager.GetCurrentClassLogger().Error(ex, "Unable to save settings.");
+            return "Your settings could not be saved. Changes may be lost when you close the app.";
+        }
+    }
 }

@@ -72,7 +72,6 @@ Seed: {config.Seed}
             tokenSource = new CancellationTokenSource();
             ProgressHeading = "Generating";
             ProgressBody = "Starting Seed Generation";
-            await App.PersistState();
             var createAsm = App.Current?.Services?.GetService<Hyrule.NewAssemblerFn>();
             var files = App.Current?.Services?.GetService<IFileSystemService>();
             var host = (HostScreen as MainViewModel)!;
@@ -87,6 +86,7 @@ Seed: {config.Seed}
             {
                 try
                 {
+                    var settingsWarning = await App.PersistState();
                     var services = App.Current!.Services!;
                     var roomLoader = services.GetRequiredService<RoomLoaderService>();
                     var romdata = host.RomFileViewModel.RomData.ToArray();
@@ -159,6 +159,10 @@ Seed: {config.Seed}
                         }
                         ProgressHeading = "Generation Complete";
                         ProgressBody = $"Hash: {randomizer.Hash}\n\nFile: {filename}";
+                        if (settingsWarning != null)
+                        {
+                            ProgressBody += $"\n\n{settingsWarning}";
+                        }
                     }
                     else if (!output.success)
                     {

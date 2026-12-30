@@ -186,18 +186,12 @@ public sealed partial class App : Application // , IDisposable
         return window;
     }
 
-    public static async Task PersistState()
-    {
-        await Current!.PersistStateInternal();
-    }
+    public static Task<string?> PersistState() => Current!.PersistStateInternal();
 
-    private Task PersistStateInternal()
+    private Task<string?> PersistStateInternal()
     {
-        return Task.Run(async () =>
-        {
-            var json = JsonSerializer.Serialize(main!, SerializationContext.SettingsWriter.MainViewModel);
-            await settings!.SaveAsync(json);
-        });
+        return Task.Run(() => settings!.TrySaveAsync(() =>
+            JsonSerializer.Serialize(main!, SerializationContext.SettingsWriter.MainViewModel)));
     }
 
     public new static App? Current => Application.Current as App;
