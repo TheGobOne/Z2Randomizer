@@ -471,16 +471,6 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         })
             .DisposeWith(disposables);
 
-        // If shuffle overworld items is off, turn off pbag cave item shuffle too
-        SubscribeExtensions.Subscribe(
-            Main.Config.WhenAnyValue(x => x.ShuffleOverworldItems).Select(value => value == false),
-            disabled =>
-        {
-            if (!disabled) return;
-            Main.Config.IncludePBagCavesInItemShuffle = false;
-        })
-            .DisposeWith(disposables);
-
         SubscribeExtensions.Subscribe(
             Main.Config.WhenAnyValue(x => x.ShuffleEncounters).Select(value => value == false),
             disabled =>
