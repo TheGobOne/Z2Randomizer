@@ -34,6 +34,9 @@ public partial class BrowserFileService : IFileSystemService
     [JSImport("globalThis.window.localStorage.getItem")]
     private static partial string? GetItem(string key);
 
+    [JSImport("globalThis.window.localStorage.removeItem")]
+    private static partial void RemoveItem(string key);
+
     [JSImport("globalThis.window.localStorage.clear")]
     private static partial void Clear();
 
@@ -109,9 +112,22 @@ public partial class BrowserFileService : IFileSystemService
     {
         if (path == IFileSystemService.RandomizerPath.Settings)
         {
-            return GetItem(filename) ?? "";
+            return GetItem(filename) ?? throw new System.IO.FileNotFoundException();
         }
         throw new NotImplementedException();
+    }
+
+    public string BackUpSettings(string filename)
+    {
+        var original = GetItem(filename) ?? throw new System.IO.FileNotFoundException();
+        var backup = filename + ".bad";
+        if (GetItem(backup) != null)
+        {
+            backup = $"{filename}.{Guid.NewGuid():N}.bad";
+        }
+        SetItem(backup, original);
+        RemoveItem(filename);
+        return $"browser storage under {backup}";
     }
 
     public async Task<byte[]> OpenBinaryFile(IFileSystemService.RandomizerPath path, string filename)

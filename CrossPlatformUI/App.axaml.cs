@@ -65,6 +65,7 @@ public sealed partial class App : Application // , IDisposable
     public static TopLevel? TopLevel { get; private set; }
 
     private MainViewModel? main;
+    private SettingsStore? settings;
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -73,23 +74,13 @@ public sealed partial class App : Application // , IDisposable
         ServiceContainer.AddSingleton(services => new RoomLoaderService(services.GetRequiredService<IFileSystemService>()));
         ServiceContainer.AddSingleton(services => new SpriteLoaderService(services.GetRequiredService<IFileSystemService>()));
         Services = ServiceContainer.BuildServiceProvider();
-        var files = FileSystemService!;
-        try
+        settings = new SettingsStore(FileSystemService!, SETTINGS_FILENAME);
+        main = settings.Load(SerializationContext.SettingsReadTypeInfo) ?? new MainViewModel();
+        if (settings.Warning != null)
         {
-            var json = files.OpenFileSync(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME);
-            main = JsonSerializer.Deserialize(json, SerializationContext.SettingsReadTypeInfo)!;
+            // The ROM is stored in settings, so a fresh session opens on the ROM screen.
+            main.RomFileViewModel.ShowSettingsWarning(settings);
         }
-        catch (System.IO.FileNotFoundException) { /* No settings file exists */ }
-        catch (Exception)
-        {
-            // Could not load settings, so just use the default instead
-            // TODO: We need to do something to try and recover if the settings failed so we don't lose the rom data
-#if DEBUG
-            if (System.Diagnostics.Debugger.IsAttached) { throw; }
-#endif
-        }
-
-        main ??= new MainViewModel();
 
         Bind(RequestedThemeVariantProperty, main.RandomizerViewModel.WhenAnyValue(vm => vm.ThemeVariantName)
             .Select(name => name switch
@@ -163,9 +154,8 @@ public sealed partial class App : Application // , IDisposable
     {
         return Task.Run(async () =>
         {
-            var files = Current?.Services?.GetService<IFileSystemService>()!;
             var json = JsonSerializer.Serialize(main!, SerializationContext.SettingsWriter.MainViewModel);
-            await files.SaveFile(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME, json);
+            await settings!.SaveAsync(json);
         });
     }
 

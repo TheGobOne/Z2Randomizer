@@ -76,6 +76,18 @@ public class DesktopFileService : IFileSystemService
         throw new NotImplementedException();
     }
 
+    public string BackUpSettings(string filename)
+    {
+        var original = FullPath(IFileSystemService.RandomizerPath.Settings, filename);
+        var backup = original + ".bad";
+        if (File.Exists(backup))
+        {
+            backup = $"{original}.{Guid.NewGuid():N}.bad";
+        }
+        File.Move(original, backup);
+        return backup;
+    }
+
     public Task<byte[]> OpenBinaryFile(IFileSystemService.RandomizerPath path, string filename)
     {
         return File.ReadAllBytesAsync(FullPath(path, filename));
