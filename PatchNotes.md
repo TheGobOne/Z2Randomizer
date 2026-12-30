@@ -11,16 +11,17 @@
   equal chance of each. Flag strings from other versions may load with different options.
 - Tooltips of disabled checkboxes now show, so you can read what the option needs.
 - Add the Gauntlet Great Palace style. Fight all the previous bosses before unlocking Thunderbird and Dark Link. This is a very challenging setting and it is highly recommended to have Shield and Life spells and not be under leveled.
-- Add the Random (Euclidean, Per Palace) Normal Palace Style. Each palace is one of Sequential, Random Walk, Vanilla-Weighted, Tower or Mirror.
+- Add the Random (Euclidean, Per Palace) Normal Palace Style. Each palace is one of Sequential, Random Walk, Vanilla-Weighted, Tower or Mirror, or Vanilla if Random Styles Allow Vanilla is on.
 - Continued to curate Gob's Room custom room YAML.
 - Add a dragon head above the entrance of Palace 6, so you can tell it from Palace 3 at the door.
 - Fixed an issue where the seed code could match for different ROMs. It now also depends on the
-  palace rooms and the randomizer version, so seeds show a different code than before.
+  generated ROM, so seeds show a different code than before.
 - Fixed a bug from the original game where part of a window near the top of the screen could show
   the wrong colors after Link turned around or was knocked back.
 - Fixed a Guardian jumping to Link when Link touched the red door from the right.
 - Fixed seeds that never finished with short Mirror palaces and more than one item room. Mirror
-  palaces now have at least 10 rooms (12 with Item Guardian) and at most 3 item rooms.
+  palaces now have at least 8 rooms (10 with two item rooms, 12 with Item Guardian and some room
+  pools) and at most 3 item rooms.
 - Fixed the Random% preset, which always failed to generate.
 - Long tooltips now wrap.
 - When the options do not fit in the game together with Mario Mode, the error now names the options to turn off.
