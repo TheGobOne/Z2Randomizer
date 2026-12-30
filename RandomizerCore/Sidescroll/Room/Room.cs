@@ -924,7 +924,8 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
     
     internal bool CanGenerateKeys() =>
         !HasComplexKeyRequirement // Do not create new keys that would inherit requirements.
-        && Boss == Boss.NONE && (LinkedRoom?.Boss is null or Boss.NONE);
+        && LinkedRoomName == null // A new key can land in the half that Link cannot reach.
+        && Boss == Boss.NONE;
 
     public bool TryTransmuteMinorItemToKey(Random r)
     {

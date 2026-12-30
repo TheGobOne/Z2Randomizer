@@ -842,7 +842,7 @@ public class KeyLogicTests
     }
 
     [TestMethod]
-    public void FloorKeyFromSecondaryExitIsWrittenToThePrimarySideview()
+    public void LinkedRoomsGetNoNewKeys()
     {
         var rooms = TestRoomFiles.LoadNonVanillaRooms();
         var primary = new Room(rooms.GetRoomByName("dmInPalaces M15")!) { ItemPresenceBits = [0] };
@@ -853,16 +853,16 @@ public class KeyLogicTests
         primary.LinkedRoom = secondary;
         secondary.LinkedRoom = primary;
 
-        Assert.IsTrue(secondary.TryAddKeyOnFloor());
+        var sideView = primary.SideView.ToArray();
 
+        foreach (Room half in new[] { primary, secondary })
+        {
+            Assert.IsFalse(half.TryAddKeyOnFloor());
+            Assert.IsFalse(half.TryTransmuteMinorItemToKey(new Random(0)));
+        }
+
+        CollectionAssert.AreEqual(sideView, primary.SideView);
         Assert.IsEmpty(secondary.SideView);
-        Assert.IsEmpty(secondary.ItemPresenceBits);
-        Assert.IsTrue(primary.GetItemBit(0));
-        Assert.AreEqual(1, secondary.CountSmallKeys());
-        var sideview = new SideviewEditable<PalaceObject>(primary.SideView);
-        Assert.AreEqual(5, sideview.Commands.Single(command => command.IsItem(Collectable.KEY)).AbsX);
-        primary.SetItemBit(0, false);
-        Assert.AreEqual(0, secondary.CountSmallKeys());
     }
 
     [TestMethod]
