@@ -1780,13 +1780,14 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
             }
         }
 
-        //If mixed palace/overworld items is off, places must contain at least 6 items total so there is a place to put the items
+        //If mixed palace/overworld items is off, palaces must contain at least 6 items total so there place to put the items
         if (!properties.MixOverworldPalaceItems)
         {
             while (palaceItemRoomCounts.Sum() < 6)
             {
                 int i = r.Next(6);
-                if (palaceItemRoomCounts[i] < palaceItemRoomsLimit[i])
+                if (palaceItemRoomCounts[i] < palaceItemRoomsMax[i]
+                 && palaceItemRoomCounts[i] < palaceItemRoomsLimit[i])
                 {
                     palaceItemRoomCounts[i]++;
                 }

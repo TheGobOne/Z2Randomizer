@@ -213,6 +213,44 @@ public class PalaceTests
     }
 
     [TestMethod]
+    public void ShortMirrorPalaceDoesNotGetExtraItemsWhenFillingSeparatePools()
+    {
+        var config = new RandomizerConfiguration("AAABvvyhAKChiAAAACRzJCEAoAg!AABCAARAAAAAAAECA");
+        var r = new Random(MD5Hash.ComputeHashInt("200604334"u8.ToArray()));
+        var props = config.Export(r, includeDifficulty: !config.ShareSeedAcrossDifficulty);
+
+        // Filling the six palace slots used to put three items in nine-room Palace 3.
+        props.PalaceStyles[2].Should().Be(PalaceStyle.MIRROR);
+        props.PalaceLengths[2].Should().Be(9);
+        props.PalaceItemRoomCounts[2].Should().BeLessThanOrEqualTo(1);
+        props.PalaceItemRoomCounts.Sum().Should().Be(6);
+    }
+
+    [TestMethod]
+    [DataRow(10, 1)]
+    [DataRow(15, 1)]
+    [DataRow(16, 2)]
+    [DataRow(25, 2)]
+    [DataRow(26, 3)]
+    public void ExtraItemRoomsRespectPalaceLength(int length, int maximum)
+    {
+        var config = new RandomizerConfiguration { PalaceItemRoomCount = PalaceItemRoomCount.RANDOM_INCLUDE_ZERO };
+        var props = new RandomizerProperties
+        {
+            PalaceStyles = Enumerable.Repeat(PalaceStyle.SEQUENTIAL, 7).ToArray(),
+            PalaceLengths = [length, length, length, length, length, length, 40],
+            ShufflePalaceItems = true,
+            MixOverworldPalaceItems = false,
+        };
+
+        // This roll fills Palace 6 to its limit, then tries to add another item there.
+        config.AssignPalaceItemCounts(props, new Random(23));
+
+        props.PalaceItemRoomCounts.Sum().Should().Be(6);
+        props.PalaceItemRoomCounts.Max().Should().Be(maximum);
+    }
+
+    [TestMethod]
     [DataRow(PalaceItemRoomCount.ZERO, 8)]
     [DataRow(PalaceItemRoomCount.ONE, 8)]
     [DataRow(PalaceItemRoomCount.TWO, 10)]
