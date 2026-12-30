@@ -100,7 +100,11 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
 
         SaveFolder = ReactiveCommand.CreateFromTask(async () =>
         {
-            Main.OutputFilePath = await SelectSaveFolder() ?? "";
+            var folder = await SelectSaveFolder();
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Main.OutputFilePath = folder;
+            }
         });
 
         CheckForUpdates = ReactiveCommand.CreateFromTask(async () =>
