@@ -1285,19 +1285,22 @@ public class Hyrule
         }
     }
 
-    // Disallow old men from holding other spell items, preventing long
-    // item chains
+    // A wizard who requires a quest item must never give another quest item.
+    // Vanilla Mirror & Water does not count.
     private void PreventSpellItemChains()
     {
         //child, trophy, medicine, mirror, water
-        List<Location> locationsThatContainWizards = [eastHyrule.darunia, westHyrule.ruto, westHyrule.mido];
+        List<Location> questTowns = [eastHyrule.darunia, westHyrule.ruto, westHyrule.mido];
         if (props.IncludeQuestItemsInShuffle)
         {
-            locationsThatContainWizards.AddRange([westHyrule.sariaNorth, eastHyrule.nabooru]);
+            questTowns.AddRange([westHyrule.sariaNorth, eastHyrule.nabooru]);
         }
 
-        List<Location> possibleReplacementLocations = ItemLocations().ToList();
-        foreach (Location wizardLocation in locationsThatContainWizards)
+        // A swap into another quest town could put the item on a wizard we already
+        // checked. Keep swaps in the overworld pool unless palace items are mixed in.
+        List<Location> possibleReplacementLocations = ItemLocations().Except(questTowns)
+            .Where(location => location.Palace == null || props.MixOverworldPalaceItems).ToList();
+        foreach (Location wizardLocation in questTowns)
         {
             bool replaced = false;
             TownMap wizard = wizardLocation.Town!.GetWizard()!;

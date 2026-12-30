@@ -129,6 +129,43 @@ public class StartingSpellItemTests
     }
 
     [TestMethod]
+    [DataRow(1, false, false)]
+    [DataRow(9, false, true)]
+    [DataRow(0, true, false)]
+    [DataRow(28, true, true)]
+    public void QuestWizardsCannotGiveAnotherQuestItem(int seed, bool mixedPools, bool shuffleMirrorAndWater)
+    {
+        var hyrule = ShuffleItems(seed, true, mixedPools, false, includeQuestItems: shuffleMirrorAndWater,
+            configure: props => props.PreventSpellItemChains = true);
+
+        // Check every wizard after all swaps. A later swap used to give a
+        // quest item to a wizard that had already been checked.
+        List<Location> questTowns = [hyrule.eastHyrule.darunia, hyrule.westHyrule.ruto, hyrule.westHyrule.mido];
+        if (shuffleMirrorAndWater)
+        {
+            questTowns.AddRange([hyrule.westHyrule.sariaNorth, hyrule.eastHyrule.nabooru]);
+        }
+
+        foreach (var town in questTowns)
+        {
+            var wizard = town.Town!.GetWizard()!;
+            questItems.Should().NotContain(wizard.Collectable!.Value, $"{wizard.Name} requires a quest item");
+        }
+    }
+
+    [TestMethod]
+    public void PreventingSpellItemChainsKeepsSeparatePalaceItemsInPalaces()
+    {
+        // The swap used to trade the Mirror for the Raft from the separate palace pool.
+        var hyrule = ShuffleItems(6, true, false, false, configure: props => props.PreventSpellItemChains = true);
+        var palaceItems = hyrule.ItemLocations().Where(location => location.Palace != null)
+            .SelectMany(location => location.GetAllCollectables());
+
+        palaceItems.Should().BeEquivalentTo(new[] { Collectable.CANDLE, Collectable.GLOVE, Collectable.RAFT,
+            Collectable.BOOTS, Collectable.FLUTE, Collectable.CROSS });
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void PreventingSpellItemChainsPreservesFixedTownMinorItemsAndQuestItems(bool mixedPools)
