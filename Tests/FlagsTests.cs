@@ -55,7 +55,6 @@ public class FlagsTests
             MarioMode = true,
         };
 
-        Assert.IsFalse(config.randomStylesAllowVanillaEnabled());
         Assert.IsFalse(config.darkLinkMinDistanceEnabled());
         Assert.IsFalse(config.fasterDashFairyEnabled());
 
@@ -66,7 +65,6 @@ public class FlagsTests
 
         config.GpStyle = PalaceStyle.RANDOM;
         config.MarioMode = false;
-        Assert.IsTrue(config.randomStylesAllowVanillaEnabled());
         Assert.IsTrue(config.darkLinkMinDistanceEnabled());
         Assert.IsTrue(config.fasterDashFairyEnabled());
     }

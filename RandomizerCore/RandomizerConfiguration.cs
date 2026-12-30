@@ -383,9 +383,6 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     [ConditionallyIncludeInFlags]
     private bool randomStylesAllowVanilla = false;
     public bool randomStylesAllowVanillaIncluded() => palaceStylesAnyMetastyleSelected();
-    // Random Euclidean has no vanilla style to allow.
-    public bool randomStylesAllowVanillaEnabled() => randomStylesAllowVanillaIncluded()
-        && (normalPalaceStyle != PalaceStyle.RANDOM_EUCLIDEAN_PER_PALACE || gpStyle == PalaceStyle.RANDOM);
 
     [Reactive]
     [ConditionallyIncludeInFlags]
