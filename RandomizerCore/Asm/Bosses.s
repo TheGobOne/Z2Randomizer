@@ -231,9 +231,9 @@ CheckThunderbirdFrame := $a407
 FREE_UNTIL CheckThunderbirdFrame
 .endif
 
-; The Gauntlet's Thunderbird moves 50% faster: his movement code ($a436 to $a46b) runs once on even frames and twice on
-; odd ones. That code changes his vertical speed every 4th frame and picks a sideways speed every 32nd. It has to count
-; its own runs for that, not frames, or he swings wider. Then he flies the vanilla path in two thirds of the time.
+; The Gauntlet's Thunderbird moves 25% faster: his movement code ($a436 to $a46b) runs once a frame, and twice on every
+; 4th one. That code changes his vertical speed every 4th frame and picks a sideways speed every 32nd. It has to count
+; its own runs for that, not frames, or he swings wider. Then he flies the vanilla path in four fifths of the time.
 .if GAUNTLET
 .org $a436
     jmp GauntletThunderbirdMove
@@ -246,12 +246,14 @@ ThunderbirdMoveVertical := $a439
 GauntletThunderbirdMove:
     lda $12
     lsr
-    php                 ; carry: odd frame
+    lsr
     clc
     adc $12
-    sta zp_03           ; frame * 1.5 = the number of this run
-    plp
-    bcc @Move
+    sta zp_03           ; frame * 1.25 = the number of this run
+    lda $12
+    and #3
+    cmp #3
+    bne @Move
     jsr @Move
     inc zp_03
 @Move:
