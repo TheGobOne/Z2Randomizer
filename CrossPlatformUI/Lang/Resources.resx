@@ -402,7 +402,7 @@ major items being shuffled into their locations. (This does not include Bagu.)</
     <data name="ShuffleSmallItemsToolTip" xml:space="preserve">
 <value>Replaces each small item (red/blue jar, key, 1-up, or P-Bag) with another random small
 item. This includes item locations in the shuffle pool and general locations not shuffled
-that contain small items.</value>
+that contain small items. Keys stay keys in Vanilla palaces and with Keys Per Palace.</value>
 	</data>
 	<data name="RemoveSpellItemsToolTip" xml:space="preserve">
 <value>Link starts with the Trophy, Medicine, Child, Water, and Mirror and random small items are
@@ -433,7 +433,8 @@ Glove, Downstab, Fairy, Thunder, Reflect, Magic key, Raft, Boots, Hammer, Flute,
 Jump (Mario Mode uses a different order)</value>
 	</data>
 	<data name="PreventSpellItemChainsToolTip" xml:space="preserve">
-    <value>When checked, a spell item can never be required to obtain another town item.</value>
+    <value>When checked, a spell item can never be required to obtain another town item.
+Mirror and Water do not count when they are not shuffled.</value>
 	</data>
 	<data name="ShuffleAllExperienceToolTip" xml:space="preserve">
 <value>Shuffles the experience required to gain each level of the selected attribute. The new EXP
