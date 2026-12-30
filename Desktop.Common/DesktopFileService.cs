@@ -45,6 +45,7 @@ public class DesktopFileService : IFileSystemService
             SettingsBasePath = Path.Combine(OSBasePath, "Z2Randomizer-gob-stuff");
             ImportSettings(Path.Combine(OSBasePath, "Z2Randomizer"), SettingsBasePath);
         }
+        if (NLog.LogManager.Configuration is { } logging) { logging.Variables["logdir"] = SettingsBasePath; }
         SpriteBasePath = Path.Combine(AppContext.BaseDirectory, "Sprites");
         RoomsBasePath = Path.Combine(AppContext.BaseDirectory, "Rooms");
         PalacesBasePath = Path.GetDirectoryName(AppContext.BaseDirectory)! + Path.DirectorySeparatorChar;
