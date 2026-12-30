@@ -1072,7 +1072,7 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
     /// Exits of a locked-door room that can be used without spending a small key. Only rooms whose
     /// complex requirements contain a KEY requirement in some capacity have any such exits.
     public IEnumerable<(Direction EnterFrom, Room Left)> FreeExitsInLockedDoorRoom(Direction enterFrom,
-        IReadOnlyCollection<RequirementType>? requireables = null)
+        IReadOnlyCollection<RequirementType> requireables)
     {
         if (!LinkRequirements.ComplexRequirementsContains(RequirementType.KEY))
         {
@@ -1081,7 +1081,7 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
         foreach (var (exitTo, neighborEnterFrom, neighbor) in Exits())
         {
             if (!LinkRequirements.ExitRequiresKey(enterFrom, exitTo)
-                && (requireables == null || LinkRequirements.AreSatisfiedBy(requireables, RequirementTarget.EXIT, enterFrom: enterFrom, exitTo: exitTo)))
+                && LinkRequirements.AreSatisfiedBy(requireables, RequirementTarget.EXIT, enterFrom: enterFrom, exitTo: exitTo))
             {
                 yield return (neighborEnterFrom, neighbor);
             }

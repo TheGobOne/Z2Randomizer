@@ -252,6 +252,24 @@ public class PalaceTests
         props.PalaceItemRoomCounts.Max().Should().Be(maximum);
     }
 
+    /// Shuffle Small Items leaves the keys of Vanilla palaces alone, and the spoiler gives their number of rooms.
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
+    public async Task VanillaPalacesKeepTheirKeys()
+    {
+        async Task<Hyrule> Generate(bool shuffle) => (await VanillaRomTestInputs.Generate(new RandomizerConfiguration
+        {
+            Seed = "1", NormalPalaceStyle = PalaceStyle.VANILLA, GpStyle = PalaceStyle.VANILLA, ShuffleSmallItems = shuffle,
+        })).Hyrule;
+        static int[] Keys(Hyrule hyrule) => [.. hyrule.palaces.Take(6).Select(palace => palace.AllRooms.Sum(room => room.CountSmallKeys()))];
+
+        var shuffled = await Generate(true);
+
+        Keys(shuffled).Should().Equal(Keys(await Generate(false)));
+        var rooms = shuffled.GenerateSpoiler().Split('\n').Where(line => line.StartsWith("Rooms: ")).Select(line => int.Parse(line[7..]));
+        rooms.Should().Equal(14, 21, 15, 21, 28, 27, 55);
+    }
+
     /// This used to loop forever.
     [TestMethod]
     [Timeout(10000, CooperativeCancellation = false)]
