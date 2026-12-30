@@ -182,15 +182,16 @@ LoadDamage:
     beq @Double
     cmp #GAUNTLET_GOOMA_ROW
     beq @Double
+    bit $0c             ; bit 7 is set for a projectile, see ProjectileDamage
+    bpl @Normal
     cmp #GAUNTLET_CAROCK_ROW
     beq @Carock
     cmp #GAUNTLET_HELMETHEAD_ROW
     bne @Normal
-    lda $0c             ; bit 7 is set for a projectile, see ProjectileDamage
-    bpl @Normal
 @Double:
     pla
     asl
+@Cap:
     bcc @Done
     lda #$ff
 @Done:
@@ -199,16 +200,12 @@ LoadDamage:
     pla
     rts
 @Carock:
-    lda $0c
-    bpl @Normal
     pla
     sta $0c             ; free to use: the caller stores the final damage there
     lsr
     clc
     adc $0c             ; damage + damage / 2
-    bcc @Done
-    lda #$ff
-    rts
+    jmp @Cap
 
 ; The damage routine at $e30d is shared by contact and projectile hits. It keeps the damage class in $0c
 ; until LoadDamage runs, and shifts it left three times to find the table row, which drops bit 7.
