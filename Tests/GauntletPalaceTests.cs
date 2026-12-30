@@ -203,8 +203,8 @@ public class GauntletPalaceTests
         var rom = new ROM(vanilla, true);
         rom.BuildGauntletBossBank(null!, ohko: true, helmetheadMap: 0x2A, barbaMap: 0x2B, await HarderCarockFor(rom));
 
-        // The calls and the length of each routine: Rebonack's start, flying heads' spit, Helmethead's spit, Carock's beams.
-        foreach (var (call, length) in new[] { (0x22FB2, 15), (0x23D79, 5), (0x23AED, 10), (0x22EAB, 18) })
+        // The calls and the length of each routine: Rebonack's start, flying heads' spit, Helmethead's spit, Carock's beams, Barba's two-volley window.
+        foreach (var (call, length) in new[] { (0x22FB2, 15), (0x23D79, 5), (0x23AED, 10), (0x22EAB, 18), (0x23193, 8), (0x232C1, 8), (0x23336, 8) })
         {
             Assert.AreEqual(0x20, rom.GetByte(call));
             int target = rom.GetShort(call + 2, call + 1);
@@ -212,6 +212,9 @@ public class GauntletPalaceTests
             Assert.IsFalse(target is >= 0xBF60 and < 0xBFF0, "the routine overwrote taken bytes");
             Assert.AreEqual(0x60, rom.GetByte(0x20010 + target - 0x8000 + length - 1), "the routine ends with rts");
         }
+        Assert.AreEqual(0xD0, rom.GetByte(0x23172)); // Barba stays up for 208 frames (two volleys, 128 frames apart)
+        Assert.AreEqual(rom.GetShort(0x23195, 0x23194), rom.GetShort(0x232C3, 0x232C2));
+        Assert.AreEqual(rom.GetShort(0x23195, 0x23194), rom.GetShort(0x23338, 0x23337));
     }
 
     [TestMethod]

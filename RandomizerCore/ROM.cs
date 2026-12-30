@@ -2878,14 +2878,21 @@ FaceExitSide:
         }
         Edit(bank4 + fastRollAt + 2, [0xF0, 0x10], [0xEA, 0xEA]);
 
-        // Barba moves up and down twice as fast, so each phase lasts half as long and he shoots every frame it allows.
+        // Barba moves up and down twice as fast, stays up for $D0 frames (3.47 s) and shoots twice, 128 frames (2.13 s) apart.
         Edit(0x1316A, [0xD6, 0x2A, 0xD6, 0x2A, 0xD6, 0x2A], [0xE9, 0x06, 0x95, 0x2A, 0xEA, 0xEA]); // rise 6, not 3
         Edit(0x131DE, [0xF6, 0x2A, 0xF6, 0x2A], [0x69, 0x04, 0x95, 0x2A]);                         // sink 4, not 2
-        Edit(0x13172, [0xA0], [0x50]);
+        Edit(0x13172, [0xA0], [0xD0]);
         Edit(0x131E9, [0x60], [0x30]);
         Edit(0x13181, [0xD0, 0x0D], [0xEA, 0xEA]);
         Edit(0x13189, [0x20], [0x10]);
-        foreach (int offset in new[] { 0x13194, 0x13196, 0x1319D, 0x132C2, 0x132C4, 0x132CA, 0x13337, 0x13339, 0x1333F })
+        // Mask the up-timer to 7 bits so both $AF..$98 and $2F..$18 open the mouth and fire.
+        // and #$7F / sec / sbc #$18 / cmp #$18 / rts
+        byte[] barbaFireWindow = [.. PlaceBytes([0x29, 0x7F, 0x38, 0xE9, 0x18, 0xC9, 0x18, 0x60]), 0xEA];
+        foreach (int offset in new[] { 0x13193, 0x132C1, 0x13336 })
+        {
+            Edit(offset, [0xE9, 0x30, 0xC9, 0x30], barbaFireWindow);
+        }
+        foreach (int offset in new[] { 0x1319D, 0x132CA, 0x1333F })
         {
             Edit(offset, [0x30], [0x18]);
         }

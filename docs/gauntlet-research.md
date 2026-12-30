@@ -111,7 +111,7 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 | Gooma | Double health and damage only | None. He walks and swings as in palace 5 since 2026-12-29. Before, both were 2x | See "Double damage" |
 | Rebonack, unhorsed | Swords 2x | `0x11DF9` `18` to `0C`, `0x11DD0` `3F` to `1F` | 54 to 100 swords |
 | Carock | Harder Carock, beams 3x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` (shots at timer `$E8`, `$E0` and `$D8`) and six `EA`; `BuffCarock.s` in the copy, with its 50/50 fast beam branch `F0 10` replaced by `EA EA` | Three beams per 49 frames instead of one, 8 frames apart, all at speed `$30`. Harder Carock: wave shots, random high or low, teleports to the side away from Link |
-| Barba | Rise, sink and fire 2x | 18 small edits, listed below | Cycle of 361 frames to about 183 |
+| Barba | Rise, sink and bob 2x, stay up longer (`$D0` frames) and fire twice per surfacing | 14 small edits + 8-byte window helper, listed below | Cycle of about 303 frames (up 208 frames, 2 volleys 128 frames apart) |
 | Hub statue | Always the red jar | `$A53B` in bank 5: `A9 30 95` to `jmp $A541` | Vanilla drops a jar or a Red Fokka by RNG bit 7. The 50/50 jar option patches that check at `$A536`. Bank 5 holds only the one Great Palace in this ROM |
 
 All edits except the routines (`HeadSpit`, `HelmetSpit`, `CarockFire`) and the head release were applied together in one
@@ -158,14 +158,14 @@ HelmetSpit:              ; Z set when the frame counter is a multiple of 43
 ```
 
 Barba edits: `0x1316A` `D6 2A D6 2A D6 2A` to `E9 06 95 2A EA EA`; `0x131DE` `F6 2A F6 2A` to `69 04 95 2A`;
-`0x13172` `A0` to `50`; `0x131E9` `60` to `30`; `0x13181` `D0 0D` to `EA EA`; `0x13189` `20` to `10`;
-`0x13194`, `0x13196`, `0x1319D`, `0x132C2`, `0x132C4`, `0x132CA`, `0x13337`, `0x13339`, `0x1333F` `30` to `18`;
-`0x131A3` `90 29` to `EA EA`; `0x132CB`, `0x13340` `4A` to `EA`.
+`0x13172` `A0` to `D0`; `0x131E9` `60` to `30`; `0x13181` `D0 0D` to `EA EA`; `0x13189` `20` to `10`;
+`0x13193`, `0x132C1`, `0x13336` `E9 30 C9 30` to `jsr BarbaFireWindow; nop` (`and #$7F; sec; sbc #$18; cmp #$18; rts`);
+`0x1319D`, `0x132CA`, `0x1333F` `30` to `18`; `0x131A3` `90 29` to `EA EA`; `0x132CB`, `0x13340` `4A` to `EA`.
 
 What the player will notice:
 
 - Rebonack throws swords only after he loses his horse. The mounted form has no projectile, so it does not change.
-- Barba stays up for half as long, so there is half the time to hit him on each surfacing.
+- Barba rises and sinks at 2x speed, stays up for about 3.5 seconds, and fires a second volley of fireballs about 2.1 seconds after the first before sinking.
 - Horsehead's swing and Rebonack's swords come out at 1.8x to 1.9x, because the waits between attacks
   are partly random or on a separate timer.
 
