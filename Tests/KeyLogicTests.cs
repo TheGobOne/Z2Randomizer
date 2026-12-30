@@ -523,6 +523,24 @@ public class KeyLogicTests
         Assert.IsTrue(Palaces.CanGetRaft(MakeItemProps(shuffled, startGlove, startRaft: true), true, palaces));
     }
 
+    /// Every palace needs the Magic Key. With fixed overworld items it is in the east.
+    [TestMethod]
+    [DataRow(false, false, false)]
+    [DataRow(true, false, true)]
+    [DataRow(false, true, true)]
+    public void RequiredRaftCountsTheMagicKeyOnlyWhenItCanBeFound(bool shuffleOverworldItems, bool startKey, bool expected)
+    {
+        var props = MakeItemProps(true, startGlove: true);
+        using var rewrites = props.AllowRewrites();
+        props.KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY;
+        props.LockedDoorsBlockFairy = true;
+        props.PalaceStyles = [.. Enumerable.Repeat(PalaceStyle.SEQUENTIAL, 7)];
+        props.ShuffleOverworldItems = shuffleOverworldItems;
+        props.StartKey = startKey;
+
+        Assert.AreEqual(expected, Palaces.CanGetRaft(props, true, [MakeItemPalace(1, true), MakeItemPalace(2, true), MakeItemPalace(3, true)]));
+    }
+
     //  E--Glove--Blocks--Door--Gem
     //               |
     //              Key

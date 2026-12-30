@@ -46,10 +46,20 @@ public class PalaceTests
 
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]
+    [DataRow("1", null, DisplayName = "Vanilla Palace 4 with Keys Per Palace")]
     [DataRow("288781113", "AAABvvyhAKChiAAAACRJACRA7H+AAAAAAAAAAAAAAVJA", DisplayName = "Vanilla Shuffled with fixed palace items")]
-    public async Task KeysPerPalaceSeedFinishes(string seed, string flags)
+    public async Task KeysPerPalaceSeedFinishes(string seed, string? flags)
     {
-        var config = new RandomizerConfiguration(flags) { Seed = seed };
+        var config = flags != null ? new RandomizerConfiguration(flags) : new RandomizerConfiguration
+        {
+            NormalPalaceStyle = PalaceStyle.VANILLA,
+            GpStyle = PalaceStyle.RECONSTRUCTED,
+            RoomPoolOption = RoomPoolOption.V5_0,
+            PalaceItemRoomCount = PalaceItemRoomCount.ONE,
+            ShufflePalaceItems = false,
+            ShufflePalaceEnemies = true,
+        };
+        config.Seed = seed;
         var hyrule = new Hyrule((options, debug) => new DesktopJsEngine(options, debug), TestRoomFiles.LoadBundledWithBaseRom(), null);
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         var result = await hyrule.Randomize(VanillaRomTestInputs.ReadBaseRom(), config, _ => Task.CompletedTask, timeout.Token);
@@ -75,6 +85,63 @@ public class PalaceTests
 
     [TestMethod]
     [TestCategory("RequiresVanillaRom")]
+    [DataRow(1, new int[] { 1, 2, 3 })]
+    [DataRow(2, new int[] { 17, 23, 28, 30 })]
+    [DataRow(3, new int[] { 4, 6, 7, 10 })]
+    [DataRow(4, new int[] { 16, 17, 22, 25, 32, 35 })]
+    [DataRow(5, new int[] { 37, 43, 50, 52, 54 })]
+    public async Task VanillaPalaceIsKeySolvable(int number, int[] keyMaps)
+    {
+        var (palace, props) = await CreateVanillaPalace(number);
+        var original = palace.AllRooms.Select(room => new Room(room)).ToList();
+        HashSet<RequirementType> inventory = number switch
+        {
+            1 => [],
+            2 => [RequirementType.GLOVE, RequirementType.JUMP],
+            3 => [RequirementType.GLOVE, RequirementType.DOWNSTAB],
+            4 => [RequirementType.GLOVE, RequirementType.JUMP, RequirementType.UPSTAB,
+                RequirementType.DOWNSTAB, RequirementType.FAIRY, RequirementType.REFLECT],
+            5 => [RequirementType.JUMP, RequirementType.FAIRY],
+            _ => throw new ArgumentOutOfRangeException(nameof(number))
+        };
+        inventory.UnionWith(RequirementTypeExtensions.UpToXContainers(4));
+
+        // Count each physical pickup once even when the map has two segments (P5 M50).
+        var maps = palace.AllRooms.Where(room => room.Enabled).ToList();
+        maps.SelectMany(room => Enumerable.Repeat((int)room.Map, room.CountSmallKeys()))
+            .Should().BeEquivalentTo(keyMaps);
+        maps.Sum(room => room.LockedDoors()).Should().Be(keyMaps.Length + 1);
+
+        palace.SolveKeyLogic(inventory, bossesDropKeys: true, startingKeys: 0, createKeys: false, r: null)
+            .Should().BeTrue("the player should be able to open every door regardless of which one they open first");
+        palace.SolveKeyLogic(inventory, false, 0, false, null).Should().BeFalse("the last door needs the boss drop");
+
+        foreach (int map in keyMaps)
+        {
+            var room = maps.Single(room => room.Map == map);
+            var key = new SideviewEditable<PalaceObject>(room.SideView).Commands
+                .Single(cmd => cmd.IsItem(Collectable.KEY) && room.GetItemBit(cmd.Page));
+            room.SetItemBit(key.Page, false);
+            palace.SolveKeyLogic(inventory, true, 0, false, null).Should().BeFalse($"the key in map {map} is required");
+            room.SetItemBit(key.Page, true);
+        }
+
+        var vanillaItems = palace.GetVanillaCollectables(1);
+        palace.SetCollectables(vanillaItems);
+        if (number == 2) inventory.Remove(RequirementType.GLOVE);
+        palace.GetGettableItems(props, inventory, false).Should().Equal(vanillaItems);
+
+        props.RequiresSmallKeyValidation(number).Should().BeTrue();
+        new VanillaPalaceGenerator().AddKeysForKeyLogic(props, palace, true, new Random(1)).Should().BeTrue();
+        for (int i = 0; i < original.Count; i++)
+        {
+            palace.AllRooms[i].SideView.Should().Equal(original[i].SideView);
+            palace.AllRooms[i].ItemPresenceBits.Should().Equal(original[i].ItemPresenceBits);
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("RequiresVanillaRom")]
     public async Task VanillaPalaceFourNeedsTheKeyBeforeTheDoor()
     {
         var (palace, _) = await CreateVanillaPalace(4);
@@ -86,6 +153,12 @@ public class PalaceTests
         var mirrored = keyRoom.Mirror<PalaceObject, EnemiesPalace125>();
         mirrored.KeysBeforeDoor(inventory, true, Direction.WEST).Should().Be(1);
         mirrored.KeysBeforeDoor(inventory, true, Direction.EAST).Should().Be(0);
+
+        foreach (var missing in new[] { RequirementType.GLOVE, RequirementType.JUMP, RequirementType.UPSTAB })
+        {
+            palace.SolveKeyLogic(inventory.Except([missing]).ToList(), true, 0, false, null)
+                .Should().BeFalse($"the key in room 17 requires {missing}");
+        }
     }
 
     [TestMethod]
@@ -237,6 +310,46 @@ public class PalaceTests
     }
 
     [TestMethod]
+    [DataRow(PalaceItemRoomCount.ZERO, 8)]
+    [DataRow(PalaceItemRoomCount.ONE, 8)]
+    [DataRow(PalaceItemRoomCount.TWO, 10)]
+    public async Task ShortestMirrorPalaceFitsItsItemRooms(PalaceItemRoomCount itemRooms, int expectedLength)
+    {
+        var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
+        {
+            NormalPalaceStyle = PalaceStyle.MIRROR,
+            NormalPalaceLength = PalaceLengthOption.RANDOM,
+            PalaceItemRoomCount = itemRooms,
+            BossRoomsExitType = BossRoomsExitType.OVERWORLD,
+            RoomPoolOption = RoomPoolOption.V5_0,
+        };
+        if (itemRooms == PalaceItemRoomCount.ZERO)
+        {
+            // Standard has only three spare overworld slots for the six displaced palace items.
+            config.StartWithCandle = config.StartWithGlove = config.StartWithRaft = true;
+        }
+        var r = new Random(1);
+        var props = config.Export(r);
+        using (props.AllowRewrites())
+        {
+            props.PalaceLengths = Palaces.RollPalaceLengths(config, props, new MockRandomMinRoll());
+        }
+        props.PalaceLengths[0].Should().Be(expectedLength);
+        var pool = new RoomPool(TestRoomFiles.LoadBundledWithBaseRom(), 1, props, RoomPoolConfigs.Get(RoomPoolOption.V5_0));
+
+        for (int attempt = 0; attempt < 1000; attempt++)
+        {
+            var palace = await new MirrorPalaceGenerator().GeneratePalace(props, pool, r, props.PalaceLengths[0], 1, attempt);
+            if (palace.IsValid)
+            {
+                palace.ItemRooms.Should().HaveCount((int)itemRooms);
+                return;
+            }
+        }
+        Assert.Fail($"No valid palace with {props.PalaceLengths[0]} rooms");
+    }
+
+    [TestMethod]
     [DataRow(1, false, RoomPoolOption.V5_0, 8)]
     [DataRow(2, false, RoomPoolOption.V5_0, 10)]
     [DataRow(3, false, RoomPoolOption.V5_0, 10)]
@@ -244,7 +357,7 @@ public class PalaceTests
     [DataRow(1, true, RoomPoolOption.VANILLA, 12)] // the vanilla pool has the fewest rooms
     [DataRow(2, true, RoomPoolOption.VANILLA, 10)]
     [DataRow(3, true, RoomPoolOption.VANILLA, 10)]
-    public async Task ShortestMirrorPalaceFitsItsItemRooms(int itemRooms, bool itemGuardian, RoomPoolOption roomPool, int shortest)
+    public async Task ShortestMirrorPalaceFitsGuardianRooms(int itemRooms, bool itemGuardian, RoomPoolOption roomPool, int shortest)
     {
         var config = new RandomizerConfiguration(StandardPreset.Preset.SerializeFlags())
         {
