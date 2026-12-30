@@ -1,4 +1,4 @@
-Gob Stuff beta 5 is a test build of Zelda II Randomizer. It takes in initsu's newest key logic and palace fixes, corrects the rules of 26 palace rooms, and changes two Gauntlet bosses and the Great Palace colors. It is built on the `testing` branch of initsu/Z2Randomizer (up to commit 7a1f654e) with our fixes on top. It is not an official release.
+Gob Stuff beta 5 is a test build of Zelda II Randomizer. The title bar says `[gob-stuff-beta-5]`. It takes in initsu's newest key logic and palace fixes, corrects the rules of 26 palace rooms, and changes two Gauntlet bosses and the Great Palace colors. It is built on the `testing` branch of initsu/Z2Randomizer (up to commit 7a1f654e) with our fixes on top. It is not an official release.
 
 ## Install
 
