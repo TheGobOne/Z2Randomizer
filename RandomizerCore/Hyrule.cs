@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -457,8 +458,8 @@ public class Hyrule
             {
                 byte[] sharedRngState = new byte[32];
                 r.NextBytes(sharedRngState);
-                // Hash the ROM before the difficulty settings change it, so every difficulty shows the same first characters.
-                sharedHash = CalculateHash(sharedSeedFlags, SeedHash, MD5Hash.ComputeHash(ROMData.rawdata), sharedRngState);
+                // Hash the palace rooms and ROM before the difficulty settings change them, so every difficulty shows the same first characters.
+                sharedHash = CalculateHash(sharedSeedFlags, SeedHash, CalculateRomHash(), sharedRngState);
 
                 config.ApplyDifficultyOnlySettings(props, difficultyRng!);
                 ReplaceDifficultyStartingItemsInWorld(difficultyRng!, texts);
@@ -471,7 +472,7 @@ public class Hyrule
             randomizedStats.Write(ROMData);
 
             // ideally this should be calculated later, but custom music changes asm patches
-            byte[] randoRomHash = MD5Hash.ComputeHash(ROMData.rawdata);
+            byte[] randoRomHash = CalculateRomHash();
 
             // ROM changes after this will vary with customize tab options
             //Allows casting magic without requeueing a spell
@@ -707,6 +708,15 @@ public class Hyrule
             0xf4,
             (byte)(((inthash >> 25)  & 0x1F) + 0xD0)
         ];
+    }
+
+    private byte[] CalculateRomHash()
+    {
+        // The assembler adds the palace rooms and patches to the ROM later. The version includes the commit, so it covers the patches.
+        var rooms = palaces.SelectMany(palace => palace.AllRooms).Where(room => room.Enabled)
+            .SelectMany(room => room.SideView.Concat(room.GeneratedEnemies!.Bytes));
+        string version = typeof(Hyrule).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        return MD5Hash.ComputeHash([.. ROMData.rawdata, .. rooms, .. Encoding.UTF8.GetBytes(version)]);
     }
 
     private static byte[] CalculateHash(string flags, int seedHash, byte[] romHash, byte[] rngState)
