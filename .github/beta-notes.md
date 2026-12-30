@@ -73,7 +73,7 @@ App:
 - The guardian options need a Normal Palace Style other than Vanilla or Vanilla Shuffle. They do not change the Great Palace.
 - Option mixes that cannot work stop with an error. This can take about a minute.
 - With Locked Doors Block Fairy, some mixes need the Raft to reach the Magic Key and the Magic Key to reach the Raft. The app refuses them at once and says what to change.
-- Locked Doors Block Fairy, Remove Magic Key and Vanilla as the Normal Palace Style cannot work together. The app refuses that mix.
+- Locked Doors Block Fairy and Remove Magic Key cannot work together when both palace styles are Vanilla, or when Keys Per Palace is off. The app refuses those mixes.
 - With Locked Doors Block Fairy and Fairy or Magic Key logic, spend the small keys of a Vanilla palace in that palace. They also open doors in other palaces, and the logic counts on them in their own palace.
 
 ## Known issues
