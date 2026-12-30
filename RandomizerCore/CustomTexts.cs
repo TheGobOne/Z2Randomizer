@@ -320,6 +320,7 @@ public class CustomTexts
         "Rebo-shark$doot doot$doot doot$doot doot",
         "If I knew$something,$I would$tell you",
         "The owls$are not$what they$seem",
+        "Don't have$negative$thoughts.$Remember$your mantra",
     ];
 
     public static readonly string[] MARIO_KNOW_NOTHING_TEXTS =
