@@ -452,11 +452,13 @@ public class Hyrule
 #if Z2R_DIAGNOSTICS
             diagnostics.Stage("difficulty");
 #endif
-            byte[]? sharedRngState = null;
+            byte[]? sharedHash = null;
             if (shareSeedAcrossDifficulty)
             {
-                sharedRngState = new byte[32];
+                byte[] sharedRngState = new byte[32];
                 r.NextBytes(sharedRngState);
+                // Hash the ROM before the difficulty settings change it, so every difficulty shows the same first characters.
+                sharedHash = CalculateHash(sharedSeedFlags, SeedHash, MD5Hash.ComputeHash(ROMData.rawdata), sharedRngState);
 
                 config.ApplyDifficultyOnlySettings(props, difficultyRng!);
                 ReplaceDifficultyStartingItemsInWorld(difficultyRng!, texts);
@@ -593,10 +595,8 @@ public class Hyrule
             }
 
             byte[] z2Hash;
-            if (shareSeedAcrossDifficulty)
+            if (sharedHash != null)
             {
-                byte[] sharedHash = CalculateHash(sharedSeedFlags, SeedHash, randoRomHash, sharedRngState!);
-
                 byte[] difficultyRngState = new byte[32];
                 difficultyRng!.NextBytes(difficultyRngState);
                 byte[] finalHash = CalculateHash(Flags, SeedHash, randoRomHash, difficultyRngState);

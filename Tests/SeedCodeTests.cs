@@ -40,4 +40,24 @@ public class SeedCodeTests
 
         (await Generate(custom)).Hash.Should().Be((await Generate(plain)).Hash);
     }
+
+    [TestMethod]
+    public async Task DifficultyChangesOnlyTheLastTwoCharacters()
+    {
+        var normal = Config();
+        normal.ShareSeedAcrossDifficulty = true;
+        var hard = Config();
+        hard.ShareSeedAcrossDifficulty = true;
+        hard.StartWithCandle = !normal.StartWithCandle;
+        hard.AttackLevelCap = 4;
+        hard.AttackEffectiveness = AttackEffectiveness.OHKO;
+        hard.ShuffleEnemyHP = EnemyLifeOption.WIDE;
+        hard.EnemyXPDrops = XPEffectiveness.NONE;
+
+        string normalCode = (await Generate(normal)).Hash, hardCode = (await Generate(hard)).Hash;
+
+        // Characters are separated by spaces.
+        hardCode[..7].Should().Be(normalCode[..7]);
+        hardCode[7..].Should().NotBe(normalCode[7..]);
+    }
 }
