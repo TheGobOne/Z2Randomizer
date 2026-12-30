@@ -1936,7 +1936,8 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
 
         throw new UserFacingException("Incompatible Palace Flags",
             "The Raft is inside a palace that requires the Magic Key, but you need the Raft to reach the Magic Key.\n\n"
-            + "Turn on Shuffle Overworld Items, start with the Raft or Magic Key, use Keys Per Palace, or turn off Locked Doors Block Fairy.");
+            + "Turn on Shuffle Overworld Items, start with the Raft or Magic Key, use Keys Per Palace, or turn off Locked Doors Block Fairy."
+            + (resolved == null ? "" : "\n\nAnother seed with the same options may also work."));
     }
 
     /// Let the user know when their combination of flags will not be
