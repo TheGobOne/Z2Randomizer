@@ -416,7 +416,7 @@ public class Hyrule
             randomizedStats.Write(ROMData);
 
             // ideally this should be calculated later, but custom music changes asm patches
-            byte[] randoRomHash = CalculateHash(ROMData.rawdata, roomPool!.GetDeterministicHash());
+            byte[] randoRomHash = CalculateHash(ROMData.rawdata, palaceRooms.Hash, roomPool?.GetDeterministicHash() ?? -1);
 
             // ROM changes after this will vary with customize tab options
             //Allows casting magic without requeueing a spell
