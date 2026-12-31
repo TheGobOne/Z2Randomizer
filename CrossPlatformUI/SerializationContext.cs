@@ -49,9 +49,30 @@ public partial class SerializationContext : JsonSerializerContext
     {
         options.Converters.Add(new SafeBoolConverter());
         AddSavedEnumConverters(options);
-        options.TypeInfoResolver = Default.WithAddedModifier(typeInfo => ConfigureNumericReads(typeInfo, recoverInvalidValues: true));
+        options.TypeInfoResolver = Default
+            .WithAddedModifier(typeInfo => ConfigureNumericReads(typeInfo, recoverInvalidValues: true))
+            .WithAddedModifier(IgnoreNullRequiredSections);
         options.MakeReadOnly();
         return options;
+    }
+
+    private static void IgnoreNullRequiredSections(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Type != typeof(MainViewModel))
+            return;
+
+        foreach (var property in typeInfo.Properties)
+        {
+            if (property.Set is { } set && property.Name is nameof(ViewModels.MainViewModel.Config)
+                or nameof(ViewModels.MainViewModel.RomFileViewModel)
+                or nameof(ViewModels.MainViewModel.RandomizerViewModel)
+                or nameof(ViewModels.MainViewModel.SaveNewPresetViewModel)
+                or nameof(ViewModels.MainViewModel.WindowPosition)
+                or nameof(ViewModels.MainViewModel.WindowSize))
+            {
+                property.Set = (obj, value) => { if (value != null) set(obj, value); };
+            }
+        }
     }
 
     private static void ConfigureNumericReads(JsonTypeInfo typeInfo, bool recoverInvalidValues)

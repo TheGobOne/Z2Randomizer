@@ -142,6 +142,8 @@ HeadSpit:                CarockFire:
     asl a                    beq @Fire
     rts                      cmp #$E0
                              beq @Fire
+                             cmp #$D8
+                             beq @Fire
                              rts
                          @Fire:
                              lda #$02
@@ -219,9 +221,7 @@ Measured in Mesen over about 3,100 frames, vanilla speeds against gauntlet speed
 | Barba | Movement | 567 | 1,278 |
 | Barba | Fireballs | 48 | 90 |
 
-Damage at Life 1: Horsehead contact 48 to 96. Helmethead's spit is 192 against 96 for the same class in Carock's room,
-and his body contact stays 48. Rebonack hits are 96. Carock's beams were 96 and are now 144 (calculated from the Life 7 measurement, not measured at Life 1). Gooma's hit is 224 and
-doubles to the limit of 255. Barba's fireball hits for 224 and is not doubled.
+Early beta 5 measurements at Life 1 (before beta 6 damage tuning above): Horsehead contact 48 to 96, Helmethead spit 192 and body 48, Rebonack 96, Carock beams 144, Gooma 255, Barba fireball 224. See Scaled damage above for current values.
 
 ## Known limit
 
@@ -245,7 +245,7 @@ Other options with Mario mode, counted on 2026-12-27 with random walk palaces:
   fast. In 32 simulated tests of Carock's doubled beam, it skipped Link's shield 6 times when he walked into it.
 - Carock fires three beams each time he appears. The alternative is a cycle that is twice as fast, which also halves
   the time he can be hit.
-- Carock's beams do 1.5x damage, as asked. The alternative is 2x, as with Helmethead's spit.
+- Carock's beams do 2x damage, matching Helmethead's spit (up from 1.5x in beta 5).
 - Barba's fireballs come twice as often at vanilla speed. Doubling their speed overflows; 1.25x to 1.4x is possible.
 - The six gauntlet bosses always have 2x vanilla health, even when the boss health option is on.
 - Dark Link keeps the seed's normal behavior and health. Thunderbird is always aggressive (as with the Aggressive
@@ -268,7 +268,7 @@ Assembly:
 
 C#, small edits in about ten files plus one new generator:
 
-- `PalaceStyle.GAUNTLET`, added at the end of the enum so existing flag strings still parse. Exclude it from normal
+- `PalaceStyle.GAUNTLET`, added after the earlier styles so existing flag strings still parse (now followed by `RANDOM_EUCLIDEAN_PER_PALACE`). Exclude it from normal
   palaces. `DefaultWeight(0)` keeps it out of Random.
 - A generator with a fixed layout and a fixed palace length.
 - Six boss rooms built from Great Palace tiles. Barba comes up at X `$18`, `$6B` and `$B8` in palace 6. Rebonack's room
@@ -308,7 +308,7 @@ item in the middle of the screen, which is a pit here, so the copy's item routin
 Object `1x` (a red strip) is solid, so it can't be on the floor of an arena. None of the six rooms sets `is_boss_room`,
 because a palace may have only one.
 `Room.IsMiniBossCompatibleWithPalace` allows Gooma and Carock when the room's target palace is 7 and the palace is 7.
-`Palaces.cs` copies palace 4's boss requirements to the Carock room (Reflect) and palace 5's to the Gooma room.
+`Palaces.cs` sets Carock's and Gooma's fight requirements via `BossFightRequirements` (Reflect for Carock, plus Hammer or Tanooki for Gooma in Mario Mode).
 
 Sprite banks: Horsehead and Helmethead 0x2C, Rebonack and Barba 0x64, Carock 0x54, Gooma 0x5C. That number is the
 palace's sprite bank 4. `LoadGauntletSpriteBanks` loads banks 1 to 6 of the palace, because Gooma's legs and mace and

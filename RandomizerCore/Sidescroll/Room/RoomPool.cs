@@ -36,7 +36,7 @@ public class RoomPool
         PalaceStyle palaceStyle = props.PalaceStyles[palaceNumber - 1];
         var allRooms = GatherRoomsFromSpec(palaceRooms, roomsForPalace, roomPoolSpec, palaceNumber, palaceStyle);
         ApplyRoomPoolExclusions(allRooms, roomPoolSpec, palaceNumber, palaceStyle);
-        BuildPool(allRooms, roomsForPalace, palaceRooms.BundledRooms, palaceNumber, props, r);
+        BuildPool(allRooms, roomsForPalace, palaceRooms.BundledRooms, palaceNumber, props, r, roomPoolSpec);
     }
 
     public RoomPool(PalaceRooms palaceRooms, int palaceNumber, RandomizerProperties props, Random? r = null)
@@ -48,7 +48,7 @@ public class RoomPool
 
     /// <param name="allBundledRooms">The built-in rooms of every palace. <paramref name="palaceRooms"/> can lack the ones made for other palaces.</param>
     /// <param name="r">Picks the bosses of Shuffle Item Guardians. No other option uses it.</param>
-    private void BuildPool(List<Room> rooms, PalaceRooms palaceRooms, PalaceRooms allBundledRooms, int palaceNumber, RandomizerProperties props, Random? r)
+    private void BuildPool(List<Room> rooms, PalaceRooms palaceRooms, PalaceRooms allBundledRooms, int palaceNumber, RandomizerProperties props, Random? r, RoomPoolSpec? spec = null)
     {
         var palaceBossRoom = palaceRooms.BundledRooms.VanillaBossRoom(palaceNumber);
         var guardianLayouts = new HashSet<string>();
@@ -68,6 +68,7 @@ public class RoomPool
         // Only these rooms have Barba's lava pits, so he always brings one of them.
         var barbaItemRooms = allBundledRooms.RoomsInInputOrder
             .Where(room => shuffleGuardians && room.Enabled && room.HasItem && room.Boss == Boss.BARBA && !UsesOverriddenRoom(room) && rooms.All(other => other.Name != room.Name)).ToList();
+        ApplySpecExclusions(barbaItemRooms);
         for (int i = 0; i < rooms.Count; i++) { rooms[i] = WithGuardian(rooms[i]); }
         // Few item rooms fit the palace's boss, so a pool with fewer than three that do also gets the other bundled ones.
         if (itemGuardian && rooms.Count(room => room.HasItem && GuardianDoors.IsGuardianRoom(room)) < 3)
@@ -77,6 +78,7 @@ public class RoomPool
                 .Where(room => room.Enabled && room.HasItem && room.InPoolForPalace(palaceNumber) && !names.Contains(room.Name) && !UsesOverriddenRoom(room)
                     && !(shuffleGuardians && room.Boss == Boss.BARBA)).ToList();
             ApplyPropertyExclusions(extras, props);
+            ApplySpecExclusions(extras);
             rooms.AddRange(extras.Select(WithGuardian).Where(GuardianDoors.IsGuardianRoom));
         }
         GatherLinkedRooms(rooms, palaceRooms);
@@ -113,6 +115,13 @@ public class RoomPool
             var barbaRoom = barbaItemRooms.Sample(r)!;
             barbaItemRooms.Remove(barbaRoom);
             return new Room(barbaRoom) { Priority = itemRoom.Priority };
+        }
+
+        void ApplySpecExclusions(List<Room> extraRooms)
+        {
+            if (spec == null) { return; }
+            ApplyRoomPoolExclusions(extraRooms, spec, palaceNumber, props.PalaceStyles[palaceNumber - 1]);
+            extraRooms.RemoveAll(room => spec.Rooms?.Any(rule => !rule.Enabled && rule.Name == room.Name) == true);
         }
 
         bool UsesOverriddenRoom(Room room) => overriddenNames.Contains(room.Name) ||

@@ -34,7 +34,7 @@
     <input id="load-file" type="file" accept=".yaml,.yml" hidden>
     <button id="save">Save as...</button>
     <div id="file-status" role="status"></div>
-    <div>Save it in the RoomPools folder next to Z2Randomizer.exe (Chrome blocks saving under AppData). In the app, choose Palaces &gt; Room Pool &gt; Custom, then pick it under Pool File. Reload Rooms finds new files.</div>
+    <div>Save it with a new file name in the RoomPools folder next to Z2Randomizer.exe (Chrome blocks saving under AppData; if a file with the same name exists in your user settings RoomPools folder, the app loads that one first). In the app, choose Palaces &gt; Room Pool &gt; Custom, then pick it under Pool File. Reload Rooms finds new files.</div>
   </div>
   <script>
     (async () => {
@@ -59,7 +59,7 @@
       const imageOf = card => card.querySelector('img').getAttribute('src');
       const picked = new Set(JSON.parse(localStorage.getItem('z2r-room-picks') ?? '[]'));
       let poolName = 'My Room Pool';
-      let fileName = 'CustomRoomPool.yaml';
+      let fileName = 'My Room Pool.yaml';
       const descriptionBox = byId('description');
       descriptionBox.value = localStorage.getItem('z2r-room-description') ?? '';
       descriptionBox.addEventListener('input', () => localStorage.setItem('z2r-room-description', descriptionBox.value));
@@ -157,7 +157,7 @@
         }
         // Saving over a file that has group rules would lose them, so only a plain room list keeps its file name.
         const isPlainList = Object.keys(pool).every(key => ['name', 'description', 'version', 'rooms_include'].includes(key));
-        fileName = isPlainList ? file.name : 'CustomRoomPool.yaml';
+        fileName = isPlainList ? file.name : 'My Room Pool.yaml';
         if (pool.name) { poolName = pool.name; }
         descriptionBox.value = (pool.description ?? '').replace(/\s+/g, ' ').trim();
         localStorage.setItem('z2r-room-description', descriptionBox.value);

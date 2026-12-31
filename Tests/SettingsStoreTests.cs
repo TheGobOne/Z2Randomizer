@@ -16,6 +16,11 @@ public class SettingsStoreTests
     private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory();
     private string SettingsPath => Path.Combine(folder.FullName, App.SETTINGS_FILENAME);
 
+    [TestInitialize]
+    public void Setup() => File.WriteAllText(Path.Combine(folder.FullName, "portable_mode.txt"), "");
+
+    private DesktopFileService CreateFileService() => new(folder.FullName);
+
     [TestCleanup]
     public void Cleanup() => folder.Delete(recursive: true);
 
@@ -23,7 +28,7 @@ public class SettingsStoreTests
     public async Task FailedAutomaticSaveReturnsAWarningAndAllowsTheNextSave()
     {
         File.WriteAllText(SettingsPath, "{}");
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         store.Load(TypeInfo).Should().NotBeNull();
 
         using (File.Open(SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
@@ -42,7 +47,7 @@ public class SettingsStoreTests
     public async Task SerializationFailureReturnsAWarningBeforeWritingTheFile()
     {
         File.WriteAllText(SettingsPath, "{}");
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         store.Load(TypeInfo).Should().NotBeNull();
 
         var warning = await store.TrySaveAsync(() => throw new System.Text.Json.JsonException());
@@ -54,7 +59,7 @@ public class SettingsStoreTests
     [TestMethod]
     public async Task FirstRunSavesWithoutWarning()
     {
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         store.Load(TypeInfo).Should().BeNull();
         store.Warning.Should().BeNull();
 
@@ -66,7 +71,7 @@ public class SettingsStoreTests
     public async Task ValidSettingsLoadAndSaveWithoutABackup()
     {
         File.WriteAllText(SettingsPath, "{}");
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         store.Load(TypeInfo).Should().NotBeNull();
         store.Warning.Should().BeNull();
 
@@ -82,7 +87,7 @@ public class SettingsStoreTests
     public async Task DamagedSettingsArePreservedBeforeSavingDefaults(string damaged)
     {
         File.WriteAllText(SettingsPath, damaged);
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         store.Load(TypeInfo).Should().BeNull();
         store.Warning.Should().Contain(SettingsPath + ".bad");
 
@@ -96,7 +101,7 @@ public class SettingsStoreTests
     {
         File.WriteAllText(SettingsPath + ".bad", "first");
         File.WriteAllText(SettingsPath, "second");
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         store.Load(TypeInfo).Should().BeNull();
         await store.TrySaveAsync(() => "{}");
 
@@ -111,7 +116,7 @@ public class SettingsStoreTests
     {
         Directory.CreateDirectory(SettingsPath + ".bad");
         File.WriteAllText(SettingsPath, "damaged");
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         store.Load(TypeInfo).Should().BeNull();
         store.CanSave.Should().BeFalse();
 
@@ -132,7 +137,7 @@ public class SettingsStoreTests
     {
         Directory.CreateDirectory(SettingsPath + ".bad");
         File.WriteAllText(SettingsPath, "damaged");
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         store.Load(TypeInfo).Should().BeNull();
         var screen = new RomFileViewModel();
         screen.ShowSettingsWarning(store);
@@ -144,7 +149,7 @@ public class SettingsStoreTests
         screen.NeedsSettingsDecision.Should().BeFalse();
         store.Warning.Should().BeNull();
         File.ReadAllText(SettingsPath).Should().Be("{}");
-        var nextSession = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var nextSession = new SettingsStore(CreateFileService(), SettingsPath);
         nextSession.Load(TypeInfo).Should().NotBeNull();
         nextSession.Warning.Should().BeNull();
 
@@ -156,7 +161,7 @@ public class SettingsStoreTests
     public async Task FailedResetKeepsBothOptionsAvailableAndSavingDisabledUntilRetrySucceeds()
     {
         File.WriteAllText(SettingsPath, "original");
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         var screen = new RomFileViewModel();
         using (File.Open(SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
@@ -179,7 +184,7 @@ public class SettingsStoreTests
     public async Task SuccessfulBackupDoesNotOfferDiscard()
     {
         File.WriteAllText(SettingsPath, "damaged");
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         store.Load(TypeInfo).Should().BeNull();
         var screen = new RomFileViewModel();
         screen.ShowSettingsWarning(store);
@@ -195,7 +200,7 @@ public class SettingsStoreTests
     public async Task LockedSettingsStayProtectedAfterTheLockIsReleased()
     {
         File.WriteAllText(SettingsPath, "original");
-        var store = new SettingsStore(new DesktopFileService(), SettingsPath);
+        var store = new SettingsStore(CreateFileService(), SettingsPath);
         using (File.Open(SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             store.Load(TypeInfo).Should().BeNull();

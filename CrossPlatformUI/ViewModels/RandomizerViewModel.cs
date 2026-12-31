@@ -51,7 +51,7 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
     [JsonIgnore]
     public string? SelectedRoomPoolFile
     {
-        get => RoomPoolFiles.Contains(Main.Config.CustomRoomPoolFile) ? Main.Config.CustomRoomPoolFile : null;
+        get => RoomPoolFiles.FirstOrDefault(f => f.Equals(Main.Config.CustomRoomPoolFile, StringComparison.OrdinalIgnoreCase));
         // The drop-down sends null when its list changes. That must not erase the saved choice.
         set { if (value != null) { Main.Config.CustomRoomPoolFile = value; } }
     }
@@ -237,10 +237,15 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         // Replacing an identical list would make the drop-down clear its selection.
         if (!files.SequenceEqual(RoomPoolFiles)) { RoomPoolFiles = files; }
         var saved = Main.Config.CustomRoomPoolFile;
-        bool replaceSaved = files.Count != 0 && !files.Contains(saved);
+        var matched = files.FirstOrDefault(f => f.Equals(saved, StringComparison.OrdinalIgnoreCase));
+        if (matched != null && matched != saved)
+        {
+            Main.Config.CustomRoomPoolFile = matched;
+        }
+        bool replaceSaved = files.Count != 0 && matched == null;
         if (replaceSaved)
         {
-            var replacement = files.Contains(CustomRoomLoader.SpecFilename) ? CustomRoomLoader.SpecFilename : files[0];
+            var replacement = files.FirstOrDefault(f => f.Equals(CustomRoomLoader.SpecFilename, StringComparison.OrdinalIgnoreCase)) ?? files[0];
             missingPoolFile = new("MissingRoomPoolFile", RoomDiagnosticSeverity.Warning, "", null, null, false,
                 $"{saved} is not in the {CustomRoomLoader.SpecFolder} folder. The Pool File is now {replacement}. To use {saved} again, put it back, press Reload Rooms and choose it.");
             Main.Config.CustomRoomPoolFile = replacement;
@@ -466,9 +471,9 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
                 (palaceItems, overworldItems) =>
                     !(palaceItems ?? true) || !(overworldItems ?? true)
             ),
-            _ =>
+            disabled =>
         {
-            if (!(Main.Config.ShufflePalaceItems ?? true) || !(Main.Config.ShufflePalaceItems ?? true))
+            if (disabled)
             {
                 Main.Config.MixOverworldAndPalaceItems = false;
             }

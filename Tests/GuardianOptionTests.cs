@@ -268,6 +268,37 @@ public class GuardianOptionTests
     }
 
     [TestMethod]
+    public void ShuffledGuardianFallbacksRespectSpecExclusions()
+    {
+        var rooms = LoadRooms();
+        var barbaNames = rooms.RoomsInInputOrder.Where(room => room.HasItem && room.Boss == Boss.BARBA).Select(room => room.Name).ToList();
+        var extraItem = rooms.RoomsInInputOrder.First(room => room.Group != RoomGroup.VANILLA && room.HasItem && Convert(rooms, room, 1, true, false) != null).Name;
+        string yaml = $"""
+            groups_include: [VANILLA]
+            rooms_exclude:
+              - "{barbaNames[0]}"
+              - "{extraItem}"
+            rooms:
+              - name: "{barbaNames[1]}"
+                enabled: false
+            """;
+        var spec = RoomPoolSpecDeserializer.FromString(yaml)!;
+        var props = PoolProps(noDuplicateLayouts: true);
+        props.ShuffleItemGuardians = true;
+        var r = new Random(1);
+        bool sawAllowedBarba = false;
+        for (int i = 0; i < 40; i++)
+        {
+            var names = new RoomPool(rooms, 1, props, spec, r).ItemRooms.Select(room => room.Name).ToHashSet();
+            Assert.IsFalse(names.Contains(barbaNames[0]), "rooms_exclude must block Barba fallback");
+            Assert.IsFalse(names.Contains(barbaNames[1]), "enabled: false must block Barba fallback");
+            Assert.IsFalse(names.Contains(extraItem), "rooms_exclude must block bundled item fallback");
+            sawAllowedBarba |= names.Contains(barbaNames[2]);
+        }
+        Assert.IsTrue(sawAllowedBarba);
+    }
+
+    [TestMethod]
     [DataRow(false, false)]
     [DataRow(true, false)]
     [DataRow(false, true)]

@@ -15,6 +15,7 @@ Gauntlet Great Palace bosses:
 - Carock's beams do 2x vanilla damage (up from 1.5x in beta 5; 1.5 blocks at Life 8). His body contact stays at 1x.
 - Gooma uses the same damage scaling as Thunderbird's fireballs (2.5 blocks at Life 8, down from 3 blocks in beta 5).
 - Dark Link does 3x vanilla damage, capped at 255 (up from 1x in beta 5; 3 blocks at Life 8). This applies whether Thunderbird is in the palace or removed.
+- The Gauntlet center hub now has curtains, a steel floor, and two inward-facing bird-knight statues so you can tell it apart from the two side hubs at a glance.
 
 Other changes (from initsu's testing branch):
 

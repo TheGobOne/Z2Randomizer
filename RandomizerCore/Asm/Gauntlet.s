@@ -138,13 +138,13 @@ LoadGauntletSpriteBanks:
     ; Load banks 6 to 1. The boss is in 4 and 5, and 1 to 3 have tiles too (Gooma's legs and mace, Carock's beam).
     ; Bank 0 stays: it holds Link, and in Mario mode it is not ours to change.
     ldx GauntletSpriteBanks - 1,y
-    ldy #5
+    ldy #6
 @Next:
     txa
-    sta SpChrBank1Reg,y
+    sta SpChrBank1Reg - 1,y
     dex
     dey
-    bpl @Next
+    bne @Next ; ends with Y = 0 so @Normal always clears StatueInRoom to 0
     jsr RestoreBgChrBank
 @Normal:
     lda StatueInRoom

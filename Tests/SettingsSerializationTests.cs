@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -248,5 +249,57 @@ public class SettingsSerializationTests
         while (!File.Exists(Path.Combine(dir.FullName, "CommandLine", "Sample.json"))) { dir = dir.Parent!; }
         var json = File.ReadAllText(Path.Combine(dir.FullName, "CommandLine", "Sample.json"));
         Assert.IsNotNull(JsonSerializer.Deserialize(json, SerializationContext.ConfigurationReadTypeInfo));
+    }
+
+    [TestMethod]
+    public void NullRequiredSectionsKeepTheirDefaults()
+    {
+        var typeInfo = SerializationContext.SettingsReadTypeInfo;
+        var config = new RandomizerConfiguration();
+        var romFile = (RomFileViewModel)RuntimeHelpers.GetUninitializedObject(typeof(RomFileViewModel));
+        var randomizer = (RandomizerViewModel)RuntimeHelpers.GetUninitializedObject(typeof(RandomizerViewModel));
+        var savePreset = (SaveNewPresetViewModel)RuntimeHelpers.GetUninitializedObject(typeof(SaveNewPresetViewModel));
+        var position = new CustomPixelPoint();
+        var size = new CustomSize { Width = 800, Height = 600 };
+
+        var options = new JsonSerializerOptions(typeInfo.Options)
+        {
+            TypeInfoResolver = typeInfo.Options.TypeInfoResolver!.WithAddedModifier(info =>
+            {
+                if (info.Type == typeof(MainViewModel))
+                {
+                    info.CreateObject = () =>
+                    {
+                        var vm = (MainViewModel)RuntimeHelpers.GetUninitializedObject(typeof(MainViewModel));
+                        vm.Config = config;
+                        vm.RomFileViewModel = romFile;
+                        vm.RandomizerViewModel = randomizer;
+                        vm.SaveNewPresetViewModel = savePreset;
+                        vm.WindowPosition = position;
+                        vm.WindowSize = size;
+                        return vm;
+                    };
+                }
+            })
+        };
+
+        const string json = """
+            {
+              "Config": null,
+              "RomFileViewModel": null,
+              "RandomizerViewModel": null,
+              "SaveNewPresetViewModel": null,
+              "WindowPosition": null,
+              "WindowSize": null
+            }
+            """;
+
+        var main = JsonSerializer.Deserialize<MainViewModel>(json, options)!;
+        Assert.AreSame(config, main.Config);
+        Assert.AreSame(romFile, main.RomFileViewModel);
+        Assert.AreSame(randomizer, main.RandomizerViewModel);
+        Assert.AreSame(savePreset, main.SaveNewPresetViewModel);
+        Assert.AreSame(position, main.WindowPosition);
+        Assert.AreSame(size, main.WindowSize);
     }
 }

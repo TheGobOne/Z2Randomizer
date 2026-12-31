@@ -35,7 +35,7 @@ foreach (var room in inputs.Select(i => i.Room))
         if (primary.LockedDoors() > 0) { CheckDoor(room, layout); } // 0 in guardian rooms, where the guardian opens the door
         CheckBlocks(room, layout);
         CheckRoutes(room);
-        if (room == primary && room.Enabled && room.CanBeMirrored() && NamesSide(room)) { CheckMirrored(room, primary.LockedDoors() > 0); }
+        if (room == primary && room.Enabled && room.TargetPalaceNumber != 7 && room.CanBeMirrored() && NamesSide(room)) { CheckMirrored(room, primary.LockedDoors() > 0); }
     }
     catch (Exception e) when (e is ArgumentException or NotImplementedException or IndexOutOfRangeException)
     {
@@ -136,12 +136,12 @@ void CheckRoutes(Room room)
 static bool NamesSide(Room room) => room.LinkRequirements.ComplexRequirements.SelectMany(c => c.Routes ?? [])
     .Any(r => (r.From ?? []).Concat(r.To ?? []).Any(d => d is Direction.EAST or Direction.WEST));
 
-// Room.Mirror swaps the exits but copies the requirements unchanged, so check the copy too. The types are the ones that Mirror palaces use.
+// Room.Mirror swaps exits and east/west routes; check the mirrored copy for regular palaces (Great Palace cannot use Mirror style).
 void CheckMirrored(Room room, bool hasDoor)
 {
     mirrored = true;
     Room copy = room.Mirror<PalaceObject, Z2Randomizer.RandomizerCore.Enemy.EnemiesPalace125>();
-    var layout = copy.TargetPalaceNumber == 7 ? Layout.Read<GreatPalaceObject>(copy) : Layout.Read<PalaceObject>(copy);
+    var layout = Layout.Read<PalaceObject>(copy);
     if (hasDoor) { CheckDoor(copy, layout); }
     CheckBlocks(copy, layout);
     mirrored = false;

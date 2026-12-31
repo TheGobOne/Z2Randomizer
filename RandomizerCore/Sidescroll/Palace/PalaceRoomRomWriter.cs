@@ -52,15 +52,14 @@ internal static class PalaceRoomRomWriter
         // Give item rooms distinct temporary collectables before deduplication.
         // Each room needs its own sideview so its final collectable can be written independently.
         int itemRoomIndex = 0;
-        Collectable[] temporaryCollectables = Enum.GetValues<Collectable>().Where(item => !item.IsInternalUse() && !item.IsMinorItem()).ToArray();
+        Collectable[] temporaryCollectables = Enum.GetValues<Collectable>()
+            .Where(item => !item.IsInternalUse() && !item.IsMinorItem())
+            .DistinctBy(item => item.GetROMCollectableIndex())
+            .ToArray();
         foreach (Palace palace in palaces)
         {
             foreach (Room itemRoom in palace.ItemRooms)
             {
-                while (((Collectable)itemRoomIndex).IsMinorItem())
-                {
-                    itemRoomIndex++;
-                }
                 itemRoom.UpdateSideviewItem(temporaryCollectables[itemRoomIndex++]);
             }
         }
