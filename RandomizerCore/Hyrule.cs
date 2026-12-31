@@ -416,7 +416,7 @@ public class Hyrule
             randomizedStats.Write(ROMData);
 
             // ideally this should be calculated later, but custom music changes asm patches
-            byte[] randoRomHash = MD5Hash.ComputeHash(ROMData.rawdata);
+            byte[] randoRomHash = CalculateHash(ROMData.rawdata, roomPool!.GetDeterministicHash());
 
             // ROM changes after this will vary with customize tab options
             //Allows casting magic without requeueing a spell
@@ -627,6 +627,31 @@ public class Hyrule
             0xf4,
             (byte)(((inthash >> 25)  & 0x1F) + 0xD0)
         ];
+    }
+
+    // variable param amount version
+    private static byte[] CalculateHash(params object[] args)
+    {
+        var sb = new StringBuilder();
+
+        foreach (var arg in args)
+        {
+            switch (arg)
+            {
+                case byte[] bytes:
+                    sb.Append(Util.ByteArrayToHexString(bytes));
+                    break;
+                case null:
+                    // Ignore nulls, matching standard string concatenation (+) behavior
+                    break;
+                default:
+                    // Handles string, int, and any other primitives via .ToString()
+                    sb.Append(arg);
+                    break;
+            }
+        }
+
+        return MD5Hash.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString()));
     }
 
     private static byte[] CalculateHash(string flags, int seedHash, byte[] romHash, byte[] rngState)
