@@ -5,7 +5,7 @@
 ; runs its enemies, that copy is mapped. All other code still sees bank 5.
 ;
 ; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW, GAUNTLET_HELMETHEAD_ROW,
-; GAUNTLET_CAROCK_ROW, GAUNTLET_REBONACK_ROW, GAUNTLET_GOOMA_ROW and GAUNTLET_STATUE_CHR_BANK, and DARK_LINK_MAP when
+; GAUNTLET_CAROCK_ROW, GAUNTLET_REBONACK_ROW, GAUNTLET_DARK_LINK_MAP and GAUNTLET_STATUE_CHR_BANK, and DARK_LINK_MAP when
 ; Dark Link fights before Thunderbird. It appends BrickPaletteTiles (see the statue) and three lists.
 ; Row 1 is the first gauntlet boss room, row 0 is any other room:
 ; GauntletMaps: the room's map number (starts at row 1)
@@ -169,43 +169,53 @@ SparksInGreatPalace:
 @Gauntlet:
     jmp SparksPRG4
 
-; Horsehead and Gooma do double damage. In Helmethead's room, so do projectiles (his spit and the flying heads').
-; In Carock's room, projectiles (his beams) do 1.5x damage.
+; Horsehead does 4x damage. Helmethead does 2x (body, flying heads, and projectiles).
+; Carock's beams do 2x (body contact stays 1x). Dark Link does 3x. Gooma uses damage class 6 in the boss bank copy.
 .org $e326
     jsr LoadDamage
 .reloc
 LoadDamage:
     lda LifeDamageTable,y
     pha
+    lda WorldNumber
+    cmp #5
+    bne @Normal
+    lda MapNumber
+    cmp #GAUNTLET_DARK_LINK_MAP
+    beq @Triple
     jsr FindGauntletRow
     cmp #GAUNTLET_HORSEHEAD_ROW
-    beq @Double
-    cmp #GAUNTLET_GOOMA_ROW
+    beq @Quad
+    cmp #GAUNTLET_HELMETHEAD_ROW
     beq @Double
     bit $0c             ; bit 7 is set for a projectile, see ProjectileDamage
     bpl @Normal
     cmp #GAUNTLET_CAROCK_ROW
-    beq @Carock
-    cmp #GAUNTLET_HELMETHEAD_ROW
     bne @Normal
 @Double:
     pla
+@Shift:
     asl
-@Cap:
-    bcc @Done
+    bcs @Max
+    rts
+@Quad:
+    pla
+    asl
+    bcc @Shift
+@Max:
     lda #$ff
-@Done:
+    rts
+@Triple:
+    pla
+    sta $0c             ; free to use: the caller stores the final damage there
+    asl
+    bcs @Max
+    adc $0c             ; carry is clear: 2 * damage + damage
+    bcs @Max
     rts
 @Normal:
     pla
     rts
-@Carock:
-    pla
-    sta $0c             ; free to use: the caller stores the final damage there
-    lsr
-    clc
-    adc $0c             ; damage + damage / 2
-    jmp @Cap
 
 ; The damage routine at $e30d is shared by contact and projectile hits. It keeps the damage class in $0c
 ; until LoadDamage runs, and shifts it left three times to find the table row, which drops bit 7.

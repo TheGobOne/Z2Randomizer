@@ -2673,7 +2673,8 @@ FaceExitSide:
         {
             a.Assign("ENABLE_Z2_MARIO", 1);
         }
-        if (greatPalace.AllRooms.FirstOrDefault(room => room.Name == GauntletPalaceGenerator.DarkLinkRoomName) is { } darkLinkRoom)
+        var darkLinkRoom = greatPalace.AllRooms.FirstOrDefault(room => room.Name == GauntletPalaceGenerator.DarkLinkRoomName);
+        if (darkLinkRoom != null)
         {
             a.Assign("DARK_LINK_MAP", darkLinkRoom.Map);
         }
@@ -2684,7 +2685,7 @@ FaceExitSide:
             GAUNTLET_HELMETHEAD_ROW = {rooms.FindIndex(room => room.Boss == Boss.HELMETHEAD) + 1}
             GAUNTLET_CAROCK_ROW = {rooms.FindIndex(room => room.Boss == Boss.CAROCK) + 1}
             GAUNTLET_REBONACK_ROW = {rooms.FindIndex(room => room.Boss == Boss.REBONACK) + 1}
-            GAUNTLET_GOOMA_ROW = {rooms.FindIndex(room => room.Boss == Boss.GOOMA) + 1}
+            GAUNTLET_DARK_LINK_MAP = {(darkLinkRoom ?? greatPalace.BossRoom!).Map}
             GAUNTLET_STATUE_CHR_BANK = {GauntletStatueChrBank}
 
             """ + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Gauntlet.s") + $"""
@@ -2906,6 +2907,9 @@ FaceExitSide:
         // A boss drops his item in the middle of the screen, which is a lava pit here. Move it to the ground right of the pit.
         // lda MapNumber / cmp #room / bne done / lda #$A8 / sta $4E,x / done: jmp $D959, the routine that ran each frame before
         Edit(0x1299F, [0x59, 0xD9], PlaceBytes([0xAD, 0x61, 0x05, 0xC9, barbaMap, 0xD0, 0x04, 0xA9, 0xA8, 0x95, 0x4E, 0x4C, 0x59, 0xD9])[1..]);
+
+        // Gooma uses damage class 6 (same scaling as Thunderbird's fireballs: 80 at Life 8, 224 at Life 1).
+        Edit(0x13C8B, [0x35], [0x36]);
 
         // One-hit-KO mode picks boss health so that Rebonack still falls off his horse first.
         if (ohko) { return; }

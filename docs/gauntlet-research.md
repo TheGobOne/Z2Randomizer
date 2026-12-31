@@ -108,7 +108,7 @@ These bytes change in the private copy. ROM offsets are for the original bank 4,
 | Helmethead | Helmets off at the start | `0x13B13`: `F0 4F` to `EA EA`, `0x13B1B`: `A9 10` to `A9 04` | First helmet at the start, second 16 frames later |
 | Flying heads | Join the fight about 1 second after release | `0x13B47` (wait `$1E` in `$0504` instead of the launch), `0x13B55` (drift toward Link, table `$BCE7`), `0x13D0F` (`C0 03` to `C0 00`), `0x13D3F` (`95 71` to `EA EA`) | Flying 58 to 60 frames after release, on screen the whole time |
 | Flying heads | Spit 2x | `0x13D79`: `BD 01 04` to `jsr HeadSpit` | A chance to spit every 64 frames instead of 128 |
-| Gooma | Double health and damage only | None. He walks and swings as in palace 5 since 2026-12-29. Before, both were 2x | See "Double damage" |
+| Gooma | Double health and class 6 damage (same as Thunderbird's fireballs) | `0x13C8B`: `35` to `36`. Walks and swings as in palace 5 | 80 damage at Life 8, 224 at Life 1 |
 | Rebonack, unhorsed | Swords 2x | `0x11DF9` `18` to `0C`, `0x11DD0` `3F` to `1F` | 54 to 100 swords |
 | Carock | Harder Carock, beams 3x | `0x12EAB`: `C9 E8 D0 05 A9 02 20 D3 AE` to `jsr CarockFire` (shots at timer `$E8`, `$E0` and `$D8`) and six `EA`; `BuffCarock.s` in the copy, with its 50/50 fast beam branch `F0 10` replaced by `EA EA` | Three beams per 49 frames instead of one, 8 frames apart, all at speed `$30`. Harder Carock: wave shots, random high or low, teleports to the side away from Link |
 | Barba | Rise, sink and bob 2x, stay up longer (`$D0` frames) and fire twice per surfacing | 14 small edits + 8-byte window helper, listed below | Cycle of about 303 frames (up 208 frames, 2 volleys 128 frames apart) |
@@ -169,38 +169,19 @@ What the player will notice:
 - Horsehead's swing and Rebonack's swords come out at 1.8x to 1.9x, because the waits between attacks
   are partly random or on a separate timer.
 
-## Double damage
+## Scaled damage
 
-Damage is looked up at `$E326` (ROM `0x1E336`, `B9 AE E2`). A hook there doubles the value and caps it at 255. A
-second hook at `$E461` (ROM `0x1E471`, `20 0D E3`) marks projectile hits, so spit can double without doubling
-Helmethead's body contact. The final value is doubled, so this also works with randomized damage tables.
+Damage is looked up at `$E326` (ROM `0x1E336`, `B9 AE E2`). `LoadDamage` scales the looked-up value and caps it at 255,
+so it also works with randomized damage tables. A second hook at `$E461` (ROM `0x1E471`, `20 0D E3`) marks projectile
+hits in bit 7 of `$0C`, so Carock's beams double without changing his body contact.
 
-`Flags` and `Active` are two RAM bytes, not yet chosen. Set both on room load: `$80` for Horsehead (all contact),
-`$40` for Helmethead (projectiles only), `$00` for every other room.
+Current multipliers in `Gauntlet.s` and `ROM.BuildGauntletBossBank`:
 
-```
-DamageLookup:            ProjectileDamage:
-    lda $E2AE,y              pha
-    bit Active               lda Flags
-    bpl @Done                asl a
-    asl a                    sta Active
-    bcc @Done                pla
-    lda #$FF                 jsr $E30D
-@Done:                       php
-    rts                      lda Flags
-                             sta Active
-                             plp
-                             rts
-```
-
-Simulated at Life levels 1, 4 and 8: Horsehead 48/32/12 became 96/64/24, both kinds of spit doubled exactly, and
-Helmethead's body contact did not change. Horsehead's body and mace share one damage value, so both double.
-
-In Gooma's room (`GAUNTLET_GOOMA_ROW`) all damage doubles, as in Horsehead's. In Mesen at Life 8 his hits took 96 where they
-took 48. By the vanilla table, Life 1 to 8: 224/160/128/112/96/80/64/48 become 255/255/255/224/192/160/128/96.
-
-In Carock's room (`GAUNTLET_CAROCK_ROW`) the same projectile mark gives 1.5x: damage + damage / 2, capped at 255. His body
-contact is not changed. In Mesen at Life 7, his beams hit for 42 where they hit for 28, and a touch still took 28.
+- Horsehead (`GAUNTLET_HORSEHEAD_ROW`): 4x all damage (body and mace share one value: Life 1/4/8 = 192/128/48).
+- Helmethead (`GAUNTLET_HELMETHEAD_ROW`): 2x all damage (body contact 96/64/24, flying head contact 64/32/16, body fireballs 192/96/48, flying head spit 32/24/8).
+- Carock (`GAUNTLET_CAROCK_ROW`): 2x projectiles only (beams 192/96/48; body contact stays 1x at 96/48/24).
+- Gooma: damage class 6 in the boss bank copy (`0x13C8B` `35` to `36`), matching Thunderbird's fireballs (Life 1 to 8: 224/192/160/144/128/112/96/80).
+- Dark Link (`GAUNTLET_DARK_LINK_MAP`, whether Thunderbird is present or removed): 3x all damage, capped at 255 (Life 1/4/8 = 255/216/96).
 
 ## Full health and overhealth
 
