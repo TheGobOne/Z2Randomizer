@@ -34,8 +34,8 @@ public class ROM
     //addresses for palace bricks and curtains
     private readonly int[] outBricks = { 0x10485, 0x10495, 0x104A5, 0x104B5, 0x104C5, 0x104D5, 0x14023 };
     private readonly int[] inBricks = { 0x13F15, 0x13F25, 0x13F35, 0x13F45, 0x13F55, 0x13F65, 0x14033 };
-    private readonly int[] inWindows = { 0x13F19, 0x13F29, 0x13F39, 0x13F49, 0x13F59, 0x13F69, 0x14027 };
-    private readonly int[] inCurtains = { 0x13F1D, 0x13F2D, 0x13F3D, 0x13F4D, 0x13F5D, 0x13F6D, 0x1402B };
+    private readonly int[] inWindows = { 0x13F19, 0x13F29, 0x13F39, 0x13F49, 0x13F59, 0x13F69, 0x14037 };
+    private readonly int[] inCurtains = { 0x13F1D, 0x13F2D, 0x13F3D, 0x13F4D, 0x13F5D, 0x13F6D, 0x1403B };
 
     private readonly int[] brickSprites = {
         ChrRomOffset + 0x9640,
@@ -397,6 +397,10 @@ public class ROM
                 Put(inBrickSprites[i] + j, (byte)binSprites[binRows[i], j]);
             }
         }
+
+        // Defeating Dark Link restores the background from a separate PPU command.
+        Put(RomMap.GP_AFTER_DARK_LINK_PALETTE + 5, GetBytes(inBricks[^1], 3));
+        Put(RomMap.GP_AFTER_DARK_LINK_PALETTE + 13, GetBytes(inCurtains[^1], 3));
     }
 
     public void ChangeMapperToMMC5(Assembler asm, int[] palaceOrder, bool preventFlash, bool enableZ2Ft, bool enableZ2Mario)
