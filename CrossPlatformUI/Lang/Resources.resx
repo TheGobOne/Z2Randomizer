@@ -246,7 +246,9 @@ taking damage. Play at your own risk.</value>
 <value>Regular Enemy HP</value>
 	</data>
 	<data name="ShuffleEnemyHPToolTip" xml:space="preserve">
-<value>If selected, each enemy type will have between 50% and 150% of its vanilla HP value.</value>
+<value>Each enemy type gets a random roll based on its vanilla HP value. The range depends on the option
+chosen: Narrow 75% to 125%, Medium 50% to 150%, Wide 25% to 300%, Slightly High 100% to 133%,
+High 50% to 200%, Very High 100% to 200%.</value>
 	</data>
 	<data name="ShuffleBossHP" xml:space="preserve">
 <value>Boss Enemy HP</value>
@@ -354,9 +356,9 @@ retroactively generate a spoiler file for a non-spoiler seed.</value>
 <value>Show an orange jar to reveal places to hit for a hidden jar or enemy.</value>
 	</data>
 	<data name="ShufflePalaceItemsToolTip" xml:space="preserve">
-<value>Each normal palace contains exactly one item room. When selected, this shuffles which item
-is available in this palace with a different palace item, or with a general item if &quot;Mix
-Overworld and Palace Items&quot; is selected.</value>
+<value>When selected, this shuffles the palace items between the palaces.
+If &quot;Mix Overworld and Palace Items&quot; is selected, palace items
+are added to the general item shuffle.</value>
 	</data>
 	<data name="ShuffleOverworldItemsToolTip" xml:space="preserve">
 <value>Shuffles all of the items available in the overworld with other overworld items (or with a
@@ -372,7 +374,7 @@ palaces. This setting allows all items to be found anywhere.</value>
 	</data>
 	<data name="IncludePBagCavesInItemShuffleToolTip" xml:space="preserve">
 <value>Adds the 1 cave in the west and the 2 caves on the east that normally contain P-Bags to
-the item pool. Those locations can contain any item and 3 P-Bags (2 medium and 1 large)
+the item pool. Those locations can contain any item and 3 P-Bags (1 large and 2 extra large)
 are added to the pool of possible items.</value>
 	</data>
 	<data name="IncludeSpellsInShuffleToolTip" xml:space="preserve">
@@ -426,8 +428,8 @@ one copy of each important item, replacing minor items (like P-Bags), as space a
 There can only be as many duplicates as there are minor items to replace.
 
 What is duplicated, in order (and if they are in the pool) is:
-Glove, Downstab, Fairy, Thunder, Reflect, Magic key, Hammer, Raft, Flute, Jump, Upstab,
-Boots</value>
+Glove, Downstab, Fairy, Thunder, Reflect, Magic key, Raft, Boots, Hammer, Flute, Upstab,
+Jump (Mario Mode uses a different order)</value>
 	</data>
 	<data name="PreventSpellItemChainsToolTip" xml:space="preserve">
     <value>When checked, a spell item can never be required to obtain another town item.</value>
@@ -479,15 +481,18 @@ what percentage of the max level it represents</value>
 attack level is at least the same as the previous, even if randomized.
 
 Vanilla:
-Identical to an unrandomized game.
+Identical to an unrandomized game. (2, 3, 4, 6,  9, 12, 18, 24 damage)
 
 Low Attack:
 Each attack level deals 50% less than the vanilla value. For levels 1-6, this is
-specifically 1 damage per level.
+specifically 1 damage per level. (1, 2, 3, 4,  5,  6,  9, 12 damage)
 
 Randomize (Low):
 Each attack level is between 50% and 100% of the vanilla value. Level 2 is at least 2
 damage.
+
+Balanced:
+Rebalanced vanilla curve. (2, 3, 4, 6, 8, 12, 16 and 18 damage)
 
 Randomize:
 Each attack level is between 67% and 150% of the vanilla value. Level 1 is at least 2
@@ -514,14 +519,15 @@ a setting would cause it to be more.
 Vanilla:
 All spells cost the same as the base game.
 
-High Spell Cost:
-Each spell is 150% of the vanilla cost.
-
 Randomize (High Cost):
 Each spell is between 100% and 150% of the vanilla cost.
 
 Randomize:
 Each spell is between 50% and 150% of the vanilla cost.
+
+Randomize (Controlled):
+Each spell is between 60% and 140% of the vanilla cost.
+Additional constraints are applied. Linked Fire is expensive; Thunder is expensive.
 
 Randomize (Low Cost):
 Each spell is between 50% and 100% of the vanilla cost.
@@ -555,7 +561,7 @@ Randomize:
 Damage taken is between 75% and 150% of the vanilla amount.
 
 Randomize (High):
-Damage taken is between 75% and 100% of the vanilla amount.
+Damage taken is between 50% and 100% of the vanilla amount.
 
 High Defense:
 Damage taken is 50% of the vanilla amount.
@@ -611,7 +617,7 @@ Blocks Town: River devils have besieged a town and you&apos;ll need the flute to
 Remember to use the flute again on the way out.</value>
 	</data>
 	<data name="EastRocksToolTip" xml:space="preserve">
-<value>If enabled, 0-2 of the path blocks on the east may be rocks.</value>
+<value>If enabled, at most one of the path blocks on the east may be a rock.</value>
 	</data>
 	<data name="RestrictConnectionCaveShuffleToolTip" xml:space="preserve">
 <value>When this option is selected, passthrough caves will be placed in a more logical way.
@@ -813,8 +819,9 @@ Enable at your own risk.</value>
 <value>Normal Length</value>
 	</data>
 	<data name="NormalPalaceLengthToolTip" xml:space="preserve">
-<value>If selected, palaces will be fewer rooms. The exact way this is handled varies by palace
-style, but on average the palace is 25% to 50% fewer rooms than otherwise.</value>
+<value>Sets how long palaces are. Short is 50% to 65% of the full length, Medium 60% to 80%, Full
+85% to 115% and Random 50% to 115%. The exact way this is handled varies by palace style.
+Vanilla palaces keep their length.</value>
 	</data>
 	<data name="RandomStylesAllowVanillaToolTip" xml:space="preserve">
 <value>If selected, random palace styles can include vanilla or vanilla(shuffled).</value>
@@ -851,8 +858,7 @@ linear.</value>
    items and heart containers), you will get a popup saying the flags are incompatible.
  • If the item count depends on indeterminate flags, those flags will be re-rolled
    until valid.
- • If needed, the &quot;Include P-Bag Caves in Item Shuffle&quot; setting will be overriden to
-   make room.
+ • If there is not enough room, generation stops with an &quot;Impossible Item Flags&quot; error.
 
 Random Item Rooms Per Palace:
  • Each palace gets 0–3 item rooms (varies by palace length/style).
@@ -879,8 +885,8 @@ appears in GP, and may be required anyway if the palace style or randomized layo
 requires it.</value>
 	</data>
 	<data name="RemoveTBirdToolTip" xml:space="preserve">
-<value>If selected, Thunderbird will not appear in Great Palace. For vanilla styles, his room
-will be removed and bypassed. For generated styles, one additional normal room will appear
+<value>If selected, Thunderbird will not appear in Great Palace. This does nothing when the Great
+Palace style is Vanilla. For generated styles, one additional normal room will appear
 instead.</value>
 	</data>
     <data name="RoomPoolOption" xml:space="preserve">
@@ -1044,8 +1050,9 @@ styles.</value>
 <value>GP Length</value>
 	</data>
 	<data name="GpLengthToolTip" xml:space="preserve">
-<value>If selected, palaces will be fewer rooms. The exact way this is handled varies by palace
-style, but on average the palace is 25% to 50% fewer rooms than otherwise.</value>
+<value>Sets how long palaces are. Short is 50% to 65% of the full length, Medium 60% to 80%, Full
+85% to 115% and Random 50% to 115%. The exact way this is handled varies by palace style.
+Vanilla palaces keep their length.</value>
 	</data>
 	<data name="ShuffleLifeRefillAmountToolTip" xml:space="preserve">
 <value>Causes the life spell to recover a random amount between 1-5 bars instead of the vanilla
@@ -1091,7 +1098,7 @@ be available, but it does nothing.</value>
 dash, the Dash spell will still appear, but do nothing.</value>
 	</data>
 	<data name="FasterDashFairyToolTip" xml:space="preserve">
-<value>Make Fairy move 50% faster horizontally if you also cast Dash.</value>
+<value>Make Fairy move 67% faster horizontally if you also cast Dash.</value>
 	</data>
 	<data name="PermanentBeamSwordToolTip" xml:space="preserve">
 <value>Link will always shoot beams from his sword, regardless of life.</value>
@@ -1165,13 +1172,12 @@ Adjusts the total number of heart containers available:
     the game will be replaced with minor items.
   • If the total exceeds the starting count by more than 4, minor items in the item
     shuffle will be replaced with heart containers until the total is met.
-    ◦ If needed, the &quot;Include P-Bag Caves in Item Shuffle&quot; setting will be overriden to
-      make room.
+    ◦ If there is not enough room, generation stops with an &quot;Impossible Item Flags&quot; error.
 </value>
 	</data>
 	<data name="MagicContainersToolTip" xml:space="preserve">
 <value>Start Min / Max:
-Options: 0-8
+Options: 1-8
 
 Adjust the minimum and maximum starting magic containers. The actual starting number will be
 randomly selected between these values (inclusive).
