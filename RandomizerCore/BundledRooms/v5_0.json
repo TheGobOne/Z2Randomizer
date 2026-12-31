@@ -8,8 +8,10 @@
     "enemies": "057B1F725F",
     "connections": "1001",
     "requirements": [
-      "GLOVE",
-      "FAIRY",
+      {
+        "target": "EXIT",
+        "requires": ["GLOVE", "FAIRY"]
+      },
       {
         "target": "KEY",
         "requires": [

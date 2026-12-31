@@ -258,6 +258,24 @@ public class StatRandomizerTests
     }
 
     [TestMethod]
+    public void WideBossHpIsCappedAtDoubleVanilla()
+    {
+        int horseheadHp = RomMap.bossHpAddresses[0];
+        var rom = CreateRom();
+        rom.Put(horseheadHp, (byte)32);
+        var properties = CreateProperties(props => props.ShuffleBossHP = EnemyLifeOption.WIDE);
+        var output = CreateRom();
+
+        for (int seed = 0; seed < 32; seed++)
+        {
+            var randomizer = new StatRandomizer(rom, properties);
+            randomizer.Randomize(new Random(seed));
+            randomizer.Write(output);
+            Assert.IsLessThanOrEqualTo((byte)64, output.GetByte(horseheadHp));
+        }
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void NoEnemyXpClearsOnlyTheXpBitsForRegularEnemiesAndBosses(bool sharedSeed)

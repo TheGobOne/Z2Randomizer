@@ -674,7 +674,7 @@ public class StatRandomizer
             return;
         }
         double low = range.Low;
-        double high = range.High;
+        double high = Math.Min(range.High, 2.0);
         for (int i = 0; i < BossHpTable.Length; i++) { RandomizeInsideArray(r, BossHpTable, i, low, high); }
     }
 

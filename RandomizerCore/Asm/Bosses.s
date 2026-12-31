@@ -324,6 +324,7 @@ HandleOverHP:
         dex
         dex
         dex
+        bmi @Exit ; 8 segments max ($1c down to $00); stop before wrapping to $fc ($03bd)
         dey
         bpl @overhp  
 @Exit:

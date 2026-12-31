@@ -89,4 +89,14 @@ namespace Z2Randomizer.Tests;
                 Console.WriteLine(JsonConvert.SerializeObject(output));
             }
         }
+
+        [TestMethod]
+        public void RandomSpriteResolvesToAConcreteSprite()
+        {
+            var service = new CommandLine.PlayerOptionsService();
+            var config = new RandomizerConfiguration();
+            service.ApplyOptionsToConfiguration(new PlayerOptions { Sprite = "Random" }, config);
+
+            Assert.AreNotEqual(CharacterSprite.RANDOM, config.Sprite);
+        }
     }

@@ -95,4 +95,18 @@ public class BundledRoomRequirementsTests
         requirements.AreSatisfiedBy([KEY, GLOVE, JUMP, TWO_CONTAINERS], RequirementTarget.KEY, from).Should().BeFalse();
         requirements.AreSatisfiedBy([KEY, GLOVE, UPSTAB], RequirementTarget.KEY, from).Should().BeFalse();
     }
+
+    [TestMethod]
+    public void TetrisBlockClipsKeyRequiresGloveWithJumpOrUpstab()
+    {
+        var requirements = Rooms.GetRoomByName("Tetris Block Clips")!.LinkRequirements;
+        requirements.AreSatisfiedBy([], RequirementTarget.EXIT, WEST, EAST).Should().BeFalse();
+        requirements.AreSatisfiedBy([GLOVE], RequirementTarget.EXIT, WEST, EAST).Should().BeTrue();
+        requirements.AreSatisfiedBy([FAIRY, FOUR_CONTAINERS], RequirementTarget.EXIT, WEST, EAST).Should().BeTrue();
+
+        requirements.AreSatisfiedBy([GLOVE], RequirementTarget.KEY, WEST).Should().BeFalse();
+        requirements.AreSatisfiedBy([FAIRY, FOUR_CONTAINERS], RequirementTarget.KEY, WEST).Should().BeFalse();
+        requirements.AreSatisfiedBy([GLOVE, JUMP, TWO_CONTAINERS], RequirementTarget.KEY, WEST).Should().BeTrue();
+        requirements.AreSatisfiedBy([GLOVE, UPSTAB], RequirementTarget.KEY, WEST).Should().BeTrue();
+    }
 }

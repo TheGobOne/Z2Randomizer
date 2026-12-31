@@ -68,8 +68,18 @@ public class Program
                 logger.Error($"The specified Configuration file does not exist: {Configuration}");
                 return -4;
             }
-            string configurationString = File.ReadAllText(Configuration);
-            configuration = JsonSerializer.Deserialize(configurationString, SerializationContext.ConfigurationReadTypeInfo);
+            try
+            {
+                string configurationString = File.ReadAllText(Configuration);
+                configuration = JsonSerializer.Deserialize(configurationString, SerializationContext.ConfigurationReadTypeInfo)
+                    ?? throw new JsonException("The configuration file is empty.");
+            }
+            catch (JsonException exception)
+            {
+                logger.Error($"Could not read configuration file {Configuration}: {exception.Message}");
+                return -4;
+            }
+            configuration = configuration.CopyThroughFlags();
         }
 
         if (!Seed.HasValue)
@@ -110,10 +120,7 @@ public class Program
             return -4;
         }
 
-        if (Flags == null)
-        {
-            Flags = configuration.SerializeFlags();
-        }
+        Flags = configuration.SerializeFlags();
         logger.Info($"Flags: {Flags}");
         logger.Info($"Rom: {Rom}");
         logger.Info($"Seed: {Seed}");
@@ -174,31 +181,21 @@ public class Program
 
         if (rom.success)
         {
-            char os_sep = Path.DirectorySeparatorChar;
-            var filename = Rom!;
-            var outpath = OutputPath;
-            if (outpath == null)
-            {
-                // Try to get the file path of the input rom, if that fails, then just use the current dir.
-                outpath = filename.LastIndexOf(os_sep) != -1
-                    ? filename[..filename.LastIndexOf(os_sep)]
-                    : Directory.GetCurrentDirectory();
-            }
-            string newFileName = $"{outpath}/Z2_{Seed}_{Flags}.nes";
+            var outpath = OutputPath ?? Path.GetDirectoryName(Path.GetFullPath(Rom!))!;
+            string newFileName = Path.Combine(outpath, $"Z2_{Seed}_{Flags}.nes");
             await File.WriteAllBytesAsync(newFileName, rom.romdata!);
             logger.Info($"File {newFileName} has been created!");
             if (rom.notice != null) { logger.Warn(rom.notice); }
             if (rom.debuginfo != null)
             {
-                var mlbfile = $"{outpath}/Z2_{Seed}_{Flags}.mlb";
+                var mlbfile = Path.Combine(outpath, $"Z2_{Seed}_{Flags}.mlb");
                 await File.WriteAllTextAsync(mlbfile, rom.debuginfo);
                 logger.Info($"File {mlbfile} has been created!");
             }
         }
         else
         {
-            logger.Error("An exception occurred generating the rom");
-            logger.Error(rom.messages!);
+            throw new UserFacingException("Seed Generation Failed", $"An exception occurred generating the rom.\n{rom.messages}");
         }
     }
 

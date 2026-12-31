@@ -87,9 +87,10 @@ namespace Z2Randomizer.CommandLine
             configuration.BeamSprite = playerOptions.BeamSprite;
 
             var sprite = GetSprite(playerOptions.Sprite);
-            // If somehow sprite is null, default to Link
-            configuration.Sprite = sprite ?? CharacterSprite.LINK;
-            // configuration.Sprite = CharacterSprite.LINK;
+            // If somehow sprite is null, default to Link; resolve Random so the ROM gets a real sprite.
+            configuration.Sprite = sprite == CharacterSprite.RANDOM
+                ? CharacterSprite.Random([.. spriteOptions])
+                : sprite ?? CharacterSprite.LINK;
         }
 
         private static void ValidateTunicColor(string? color)
