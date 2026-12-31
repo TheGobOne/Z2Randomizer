@@ -85,10 +85,6 @@ The numbers are the numbers in the tables. Use each flag string only in the vers
 
 </details>
 
-### Known limits
-
-- Mario Mode seeds have the wrong hurt sound for Link. In beta 4, only some of them do.
-
 ## Build it yourself
 
 You need Git and the .NET 10 SDK.
