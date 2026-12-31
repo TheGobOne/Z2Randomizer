@@ -1,4 +1,4 @@
-Gob Stuff beta 6 is a test build of Zelda II Randomizer. The title bar says `[gob-stuff-beta-6]`. It reworks Gauntlet Barba's timing, restores smooth movement for Gauntlet Thunderbird, tunes Gauntlet boss damage, and fixes several small bugs found in beta 5. It is built on the `testing` branch of initsu/Z2Randomizer (up to commit 7a1f654e) with our fixes on top. It is not an official release.
+Gob Stuff beta 6 is a test build of Zelda II Randomizer. The title bar says `[gob-stuff-beta-6]`. It reworks Gauntlet Barba's timing, restores smooth movement for Gauntlet Thunderbird, tunes Gauntlet boss damage, pulls in initsu's latest fixes from `testing`, and fixes several small bugs found in beta 5. It is built on the `testing` branch of initsu/Z2Randomizer (up to commit 4d58446e) with our fixes on top. It is not an official release.
 
 ## Install
 
@@ -15,6 +15,12 @@ Gauntlet Great Palace bosses:
 - Carock's beams do 2x vanilla damage (up from 1.5x in beta 5; 1.5 blocks at Life 8). His body contact stays at 1x.
 - Gooma uses the same damage scaling as Thunderbird's fireballs (2.5 blocks at Life 8, down from 3 blocks in beta 5).
 - Dark Link does 3x vanilla damage, capped at 255 (up from 1x in beta 5; 3 blocks at Life 8). This applies whether Thunderbird is in the palace or removed.
+
+Other changes (from initsu's testing branch):
+
+- Balanced attack effectiveness now uses the SGL curve (2, 3, 4, 6, 8, 12, 16 and 18 damage).
+- Damaged settings files now show an improved recovery screen with the backup location and an option to continue without saving or reset.
+- Startup folder errors now show an in-app error window on Windows, Linux and Mac.
 
 ## Fixed in beta 6
 
