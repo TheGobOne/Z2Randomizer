@@ -56,7 +56,7 @@ public class RoomPool
         rooms.RemoveAll(room => !palaceRooms.GetPrimaryRoom(room).InPoolForPalace(palaceNumber));
         // Only the Gauntlet's own generator places these rooms. It loads them directly by name.
         rooms.RemoveAll(room => room.HasTag(GuardianDoors.GateTag)
-            || (room.TargetPalaceNumber == 7 && (GauntletPalaceGenerator.IsGauntletBossRoom(room) || room.Name is "Gauntlet Hub" or "Gauntlet Dark Link")));
+            || (room.TargetPalaceNumber == 7 && (GauntletPalaceGenerator.IsGauntletBossRoom(room) || room.Name is "Gauntlet Hub" or "Gauntlet Center Hub" or "Gauntlet Dark Link")));
         // Remove the targets of all selected overrides before filtering out disabled rooms.
         var overriddenNames = rooms.Select(room => room.Overrides).OfType<string>().ToHashSet(StringComparer.Ordinal);
         rooms.RemoveAll(room => !room.Enabled || UsesOverriddenRoom(room));

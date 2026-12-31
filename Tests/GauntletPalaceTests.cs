@@ -38,6 +38,10 @@ public class GauntletPalaceTests
                 new[] { EnemiesGreatPalace.FAIRY, EnemiesGreatPalace.STRIKE_FOR_RED_JAR_OR_FOKKA },
                 new EnemiesEditable<EnemiesGreatPalace>(room.Enemies!).Enemies.Select(enemy => enemy.Id).ToArray(), room.Name);
         }
+        Assert.AreEqual("Gauntlet Center Hub", center.Name);
+        Assert.AreEqual("Gauntlet Hub", center.Left!.Name);
+        Assert.AreEqual("Gauntlet Hub", center.Right!.Name);
+        CollectionAssert.AreNotEqual(center.SideView, center.Left.SideView);
         foreach (var hub in new[] { center.Left!, center, center.Right! })
         {
             var sideView = new SideviewEditable<GreatPalaceObject>(hub.SideView);
@@ -132,9 +136,16 @@ public class GauntletPalaceTests
         var rom = new ROM(VanillaRomTestInputs.ReadBaseRom(), true);
         byte[] Tile(int bank, int tile) => rom.GetBytes(ROM.ChrRomOffset + bank * 0x400 + tile * 16, 16);
         Assert.IsTrue(rom.GetBytes(ROM.ChrRomOffset + 0x7F * 0x400, 0x400).All(b => b == 0xFF), "the graphics bank is blank");
+        Assert.IsTrue(rom.GetBytes(ROM.ChrRomOffset + 0x7E * 0x400, 0x400).All(b => b == 0xFF), "the hub graphics bank is blank");
         rom.DrawThunderbirdStatue();
 
         CollectionAssert.AreEqual(Tile(0x34, 0x34), Tile(0x7F, 0x34), "the dragon head");
+        CollectionAssert.AreEqual(Tile(0x34, 0x34), Tile(0x7E, 0x34), "the hub dragon head");
+        // The mirrored Fokka statue swaps left/right columns of $40-$43 and $48-$4B (bank $35) and reverses each row's bits.
+        CollectionAssert.AreEqual(Tile(0x35, 0x02).Select(Util.ReverseByte).ToArray(), Tile(0x7E, 0x00), "mirrored Fokka top-left");
+        CollectionAssert.AreEqual(Tile(0x35, 0x00).Select(Util.ReverseByte).ToArray(), Tile(0x7E, 0x02), "mirrored Fokka top-right");
+        CollectionAssert.AreEqual(Tile(0x35, 0x0A).Select(Util.ReverseByte).ToArray(), Tile(0x7E, 0x04), "mirrored Fokka bottom-left");
+        CollectionAssert.AreEqual(Tile(0x35, 0x08).Select(Util.ReverseByte).ToArray(), Tile(0x7E, 0x06), "mirrored Fokka bottom-right");
         // Tiles 32 and 34 are the left and right half of the middle block in the fourth row, and 17 is in the bottom left corner.
         CollectionAssert.AreEqual(Tile(0x34, 0x22), Tile(0x7F, 32), "his body");
         CollectionAssert.AreEqual(Tile(0x34, 0x22).Select(row => Enumerable.Range(0, 8).Sum(bit => (row >> bit & 1) << (7 - bit))).ToArray(),
@@ -286,6 +297,7 @@ public class GauntletPalaceTests
         int tiles = 0x14010 + (result.romdata[0x14512] | result.romdata[0x14513] << 8) - 0x8000;
         CollectionAssert.AreEqual(vanilla[0x142D7..0x1431B], result.romdata[tiles..(tiles + 68)]);
         CollectionAssert.AreEqual(Enumerable.Range(0, 64).Where(tile => tile is < 0x34 or > 0x37).ToArray(), result.romdata[(tiles + 68)..(tiles + 128)].Select(tile => (int)tile).ToArray());
+        CollectionAssert.AreEqual(Enumerable.Range(0, 8).ToArray(), result.romdata[(tiles + 128)..(tiles + 136)].Select(tile => (int)tile).ToArray());
         // The hub statue always drops the red jar: jmp $A541 skips the Red Fokka. Global5050Jar's jsr and beq before it stay whole.
         Assert.AreEqual(0x20, result.romdata[0x16546]);
         CollectionAssert.AreEqual(new byte[] { 0xF0, 0x06, 0x4C, 0x41, 0xA5 }, result.romdata[0x16549..0x1654E]);
@@ -300,7 +312,7 @@ public class GauntletPalaceTests
     {
         var rooms = new PalaceRooms(TestRoomFiles.ReadBundledJson(), false, new VanillaRoomData(VanillaRomTestInputs.ReadBaseRom()));
         var gauntletRooms = rooms.RoomsInInputOrder.Where(room => room.Name.StartsWith("Gauntlet ")).ToList();
-        Assert.AreEqual(9, gauntletRooms.Count);
+        Assert.AreEqual(10, gauntletRooms.Count);
         Assert.IsTrue(gauntletRooms.All(room => room.Group == RoomGroup.NONE), "room pools pick rooms by group");
 
         var spec = new RoomPoolSpec { Authors = [new GroupOverride { Name = "TheGobOne", Enabled = true }], TagsInclude = [GuardianDoors.GateTag] };

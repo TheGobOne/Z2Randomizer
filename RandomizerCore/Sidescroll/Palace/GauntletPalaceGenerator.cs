@@ -47,23 +47,23 @@ internal class GauntletPalaceGenerator(PalaceRooms bundledRooms) : PalaceGenerat
             right.Left = left;
         }
 
-        Room AddHub(string above, string below)
+        Room AddHub(string hubName, string above, string below)
         {
-            Room hub = Add("Gauntlet Hub");
+            Room hub = Add(hubName);
             Stack(Add(above), hub);
             Stack(hub, Add(below));
             return hub;
         }
 
-        Room center = AddHub("Vanilla GP Entrance", "Gauntlet Gate");
+        Room center = AddHub("Gauntlet Center Hub", "Vanilla GP Entrance", "Gauntlet Gate");
         palace.Entrance = center.Up!;
         palace.Entrance.IsRoot = true;
 
-        Room leftHub = AddHub("Gauntlet Horsehead", "Gauntlet Helmethead");
+        Room leftHub = AddHub("Gauntlet Hub", "Gauntlet Horsehead", "Gauntlet Helmethead");
         Join(Add("Gauntlet Rebonack"), leftHub);
         Join(leftHub, center);
 
-        Room rightHub = AddHub("Gauntlet Carock", "Gauntlet Gooma");
+        Room rightHub = AddHub("Gauntlet Hub", "Gauntlet Carock", "Gauntlet Gooma");
         Join(center, rightHub);
         Join(rightHub, Add("Gauntlet Barba"));
 

@@ -2687,6 +2687,7 @@ FaceExitSide:
             GAUNTLET_REBONACK_ROW = {rooms.FindIndex(room => room.Boss == Boss.REBONACK) + 1}
             GAUNTLET_DARK_LINK_MAP = {(darkLinkRoom ?? greatPalace.BossRoom!).Map}
             GAUNTLET_STATUE_CHR_BANK = {GauntletStatueChrBank}
+            GAUNTLET_HUB_CHR_BANK = {GauntletHubChrBank}
 
             """ + Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.Gauntlet.s") + $"""
 
@@ -2697,8 +2698,8 @@ FaceExitSide:
                 jmp $A541
 
             .reloc
-            BrickPaletteTiles: ; the 17 codes the Great Palace has, then Thunderbird's statue
-                .byte {Bytes([.. GetBytes(0x142D7, 17 * 4).Select(tile => (int)tile), .. GauntletStatueTiles])}
+            BrickPaletteTiles: ; the 17 codes the Great Palace has, Thunderbird's statue, then the mirrored Fokka statue
+                .byte {Bytes([.. GetBytes(0x142D7, 17 * 4).Select(tile => (int)tile), .. GauntletStatueTiles, 0, 1, 2, 3, 4, 5, 6, 7])}
 
             .segment "PRG7"
             .reloc
@@ -2715,6 +2716,7 @@ FaceExitSide:
     }
 
     private const int GauntletStatueChrBank = 0x7F; // blank and unused in the game
+    private const int GauntletHubChrBank = 0x7E; // blank and unused in the game
     /// <summary>All 64 tiles of the bank except $34 to $37, the dragon head, which is in the same room.</summary>
     private static readonly int[] GauntletStatueTiles = [.. Enumerable.Range(0, 0x34), .. Enumerable.Range(0x38, 8)];
 
@@ -2757,6 +2759,18 @@ FaceExitSide:
             }
         }
         Put(statue, tiles);
+
+        // Mirrored Fokka statue for the left side of Gauntlet Center Hub, facing right toward the elevator.
+        // Tiles $40-$43 (top) and $48-$4B (bottom) live in CHR bank $35. Swap each left/right pair and reverse each byte.
+        const int hub = ChrRomOffset + GauntletHubChrBank * 0x400;
+        var hubTiles = GetBytes(palaceTiles, 0x400);
+        int[] fokkaMirrorOrder = [0x42, 0x43, 0x40, 0x41, 0x4A, 0x4B, 0x48, 0x49];
+        for (int i = 0; i < fokkaMirrorOrder.Length; i++)
+        {
+            byte[] mirrored = [.. GetBytes(palaceTiles + fokkaMirrorOrder[i] * 16, 16).Select(Util.ReverseByte)];
+            mirrored.CopyTo(hubTiles, i * 16);
+        }
+        Put(hub, hubTiles);
     }
 
     /// <summary>

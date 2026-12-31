@@ -5,7 +5,7 @@
 ; runs its enemies, that copy is mapped. All other code still sees bank 5.
 ;
 ; The randomizer defines GAUNTLET_PRG_BANK, GAUNTLET_ROOM_COUNT, GAUNTLET_HORSEHEAD_ROW, GAUNTLET_HELMETHEAD_ROW,
-; GAUNTLET_CAROCK_ROW, GAUNTLET_REBONACK_ROW, GAUNTLET_DARK_LINK_MAP and GAUNTLET_STATUE_CHR_BANK, and DARK_LINK_MAP when
+; GAUNTLET_CAROCK_ROW, GAUNTLET_REBONACK_ROW, GAUNTLET_DARK_LINK_MAP, GAUNTLET_STATUE_CHR_BANK and GAUNTLET_HUB_CHR_BANK, and DARK_LINK_MAP when
 ; Dark Link fights before Thunderbird. It appends BrickPaletteTiles (see the statue) and three lists.
 ; Row 1 is the first gauntlet boss room, row 0 is any other room:
 ; GauntletMaps: the room's map number (starts at row 1)
@@ -23,7 +23,7 @@ RunEnemies := $d5a7
 LifeDamageTable := $e2ae
 ENEMY_TABLES = $6d00
 ENEMY_TABLES_SIZE = $2a1
-StatueInRoom := PreviousRegionNumber ; unused in the randomizer. 1 from the statue's drawing until the room's graphics banks are set
+StatueInRoom := PreviousRegionNumber ; unused in the randomizer. CHR bank to load into BgChrBank0Reg for the room, or 0
 
 .segment "PRG7"
 
@@ -104,8 +104,7 @@ LoadRoomEnemyTables:
     lda WorldNumber
     cmp #5
     bne @Done
-    jsr SwapToEnemyPRG
-    jsr FindGauntletRow
+    jsr SwapToEnemyPRG  ; leaves Y = gauntlet row (SwapPRG and SwapToSavedPRG keep Y)
     ; The first pass copies the part of a page at the start, the other two copy whole pages.
     ldx GauntletEnemyTables,y
     dex
@@ -148,10 +147,10 @@ LoadGauntletSpriteBanks:
     bpl @Next
     jsr RestoreBgChrBank
 @Normal:
-    lsr StatueInRoom
-    bcc @NoStatue
-    lda #GAUNTLET_STATUE_CHR_BANK
+    lda StatueInRoom
+    beq @NoStatue
     sta BgChrBank0Reg
+    sty StatueInRoom ; Y is 0 from FindGauntletRow whenever StatueInRoom is non-zero
 @NoStatue:
     jmp CheckToOverwriteChrBank
 
@@ -281,10 +280,13 @@ FairyInit:
 ; makes its graphics, which replace the room's first background bank (only the dragon head uses that one). Its 15 tile
 ; codes run down the three columns. They follow the 17 codes of the brick palette, so the statue has the palace's color.
 STATUE_CODE = $51
+FOKKA_MIRROR_CODE = $60
 GetMapPosition := $c944     ; Y = where the room object is in the map at ($0e)
 StoreCodeAndMoveDown := $df56
 .org $813b
     .word DrawStatue
+.org $814f
+    .word DrawMirroredFokka
 .org $8502                  ; the tiles of codes $40 to $7f
     .word BrickPaletteTiles
 .reloc
@@ -301,7 +303,19 @@ DrawStatue:
     inc $0730               ; the object's column
     cpx #STATUE_CODE + 15
     bne @Column
-    inc StatueInRoom
+    lda #GAUNTLET_STATUE_CHR_BANK
+    sta StatueInRoom
+    rts
+
+.reloc
+DrawMirroredFokka:
+    jsr GetMapPosition
+    lda #FOKKA_MIRROR_CODE
+    jsr StoreCodeAndMoveDown
+    lda #FOKKA_MIRROR_CODE + 1
+    sta ($0e),y
+    lda #GAUNTLET_HUB_CHR_BANK
+    sta StatueInRoom
     rts
 
 ; Codes from the first brick on are solid. The statue's codes come after it, but Link walks past the statue.

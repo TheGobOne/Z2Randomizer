@@ -23,8 +23,8 @@ Rebonack - Hub - Center - Hub - Barba
                   Gate - Dark Link - Thunderbird - ending
 ```
 
-- The center and both hubs are the room "Gauntlet Hub": one screen, a level floor, a red jar in the dragon head and a
-  fairy opposite it. `FairyInit` centers her to the pixel. The floor is at row 10, because an elevator car stops
+- The two side hubs are "Gauntlet Hub" and the center is "Gauntlet Center Hub" (with curtains, Fokka statues and a
+  steel floor so it stands out): one screen, a level floor, a red jar in the dragon head and a fairy opposite it. `FairyInit` centers her to the pixel. The floor is at row 10, because an elevator car stops
   there without an offset. The walls of the shaft keep Link from stepping off the car above the floor and falling down
   the shaft.
 - Vanilla puts Link on the left side of a room when its entry page is 0. In a one-screen room both sides are page 0, so
@@ -324,9 +324,11 @@ the room's first background bank, and it keeps the four tiles of the dragon head
 to `$5F` of the brick palette, so it has the color of the palace. Those codes come after the first solid one, so the
 solid check at `$8516` skips them and Link walks past the statue.
 
-The room objects are drawn before the game sets the graphics banks. `DrawStatue` therefore leaves a flag in `$070A`, and
-`LoadGauntletSpriteBanks` reads it. Mario mode writes a background bank register whenever it changes Mario's sprites. It
-writes bank 1's now, because bank 0 is the statue's.
+The room objects are drawn before the game sets the graphics banks. `DrawStatue` leaves CHR bank `0x7F` in `$070A`, and
+`DrawMirroredFokka` (object `$0E`, codes `$60` and `$61`, mirrored Fokka tiles in CHR bank `0x7E` for the left side of
+`Gauntlet Center Hub`) leaves `0x7E` there. `LoadGauntletSpriteBanks` loads that bank into background bank 0 and clears
+`$070A`. Mario mode writes a background bank register whenever it changes Mario's sprites. It writes bank 1's now,
+because bank 0 is the statue's.
 
 ## Downstab
 

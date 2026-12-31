@@ -1,8 +1,16 @@
 # Rooms for the Gauntlet Great Palace style. GauntletPalaceGenerator finds them by name.
 # They have no group, so no other palace style can pick them.
 
-# One screen with a level floor and an exit on every side. The generator uses it three times. The elevator car starts at
-# the floor, so Link can walk across the shaft. The dragon head drops a red jar, and a fairy floats opposite it.
+# One screen with a level floor and an exit on every side. The elevator car starts at the floor, so Link can walk across
+# the shaft. The dragon head drops a red jar, and a fairy floats opposite it. The center hub adds curtains, bird-knight
+# statues and a steel floor so it stands out from the two side hubs.
+- name: Gauntlet Center Hub
+  author: TheGobOne
+  enabled: true
+  target_palace_number: 7
+  sideview: "2600010810A5A04662013100820E11933093509370F2F1500006010671F2A04611A5800A3200"
+  enemies: "0542053D00"
+  connections: "1111"
 - name: Gauntlet Hub
   author: TheGobOne
   enabled: true
