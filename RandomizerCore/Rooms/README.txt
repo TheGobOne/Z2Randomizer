@@ -21,6 +21,11 @@ groups:
 The optional priority setting tries these rooms before regular priority 0
 rooms when they fit.
 
+The full field reference, including boss values, overrides, vanilla ROM
+references, segmented rooms, and requirements, is available at
+https://github.com/Ellendar/Z2Randomizer/wiki/Rooms-File-Format
+
+
 The JSON and YAML examples below describe the same room. Save just one.
 
 JSON example

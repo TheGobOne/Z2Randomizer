@@ -20,15 +20,26 @@ public static class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
-        BuildAvaloniaApp()
+        bool startupFailed = false;
+        int exitCode = BuildAvaloniaApp()
             .AfterSetup(_ =>
             {
+                try
+                {
+                    App.FileSystemService = new DesktopFileService();
+                }
+                catch (IOException ex)
+                {
+                    App.Current!.StartupError = ex.Message;
+                    startupFailed = true;
+                    return;
+                }
+
                 App.ServiceContainer ??= new();
                 App.ServiceContainer.AddSingleton<Hyrule.NewAssemblerFn>((opts, debug) => new DesktopJsEngine(opts, debug));
                 App.ServiceContainer.AddSingleton<IFileSystemService>(x => App.FileSystemService!);
-                App.FileSystemService = CreateFileService();
                 App.ServiceContainer.AddSingleton<RomLoadedHandler>((main, file) =>
                 {
                     if (string.IsNullOrEmpty(main.OutputFilePath))
@@ -58,34 +69,8 @@ public static class Program
                 }
             })
             .StartWithClassicDesktopLifetime(args);
+        return startupFailed ? 1 : exitCode;
     }
-
-    private static DesktopFileService CreateFileService()
-    {
-        try
-        {
-            return new DesktopFileService();
-        }
-        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
-        {
-            string message = "The randomizer cannot start, because it cannot create or open a folder it needs.\n\n" + exception.Message
-                + "\n\nCheck that you have permission to write to that folder.";
-            if (OperatingSystem.IsWindows())
-            {
-                const uint errorIcon = 0x10;
-                MessageBox(IntPtr.Zero, message, "Zelda II Randomizer", errorIcon);
-            }
-            else
-            {
-                Console.Error.WriteLine(message);
-            }
-            Environment.Exit(1);
-            throw;
-        }
-    }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int MessageBox(IntPtr owner, string text, string caption, uint type);
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()

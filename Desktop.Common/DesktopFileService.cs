@@ -15,7 +15,9 @@ public class DesktopFileService : IFileSystemService
     private string BundledRoomPoolsPath => Path.Combine(PalacesBasePath, RoomPoolsFolder);
     private const string RoomPoolsFolder = "RoomPools";
 
-    public DesktopFileService()
+    public DesktopFileService() : this(AppContext.BaseDirectory) { }
+
+    public DesktopFileService(string baseDirectory)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -34,10 +36,10 @@ public class DesktopFileService : IFileSystemService
         {
             throw new NotImplementedException();
         }
-        var portableFile = Path.Combine(AppContext.BaseDirectory, "portable_mode.txt");
+        var portableFile = Path.Combine(baseDirectory, "portable_mode.txt");
         if (File.Exists(portableFile))
         {
-            SettingsBasePath = Path.Combine(AppContext.BaseDirectory, "Settings");
+            SettingsBasePath = Path.Combine(baseDirectory, "Settings");
         }
         else
         {
@@ -46,13 +48,13 @@ public class DesktopFileService : IFileSystemService
             ImportSettings(Path.Combine(OSBasePath, "Z2Randomizer"), SettingsBasePath);
         }
         if (NLog.LogManager.Configuration is { } logging) { logging.Variables["logdir"] = SettingsBasePath; }
-        SpriteBasePath = Path.Combine(AppContext.BaseDirectory, "Sprites");
-        RoomsBasePath = Path.Combine(AppContext.BaseDirectory, "Rooms");
-        PalacesBasePath = Path.GetDirectoryName(AppContext.BaseDirectory)! + Path.DirectorySeparatorChar;
-        Directory.CreateDirectory(SpriteBasePath);
-        Directory.CreateDirectory(SettingsBasePath);
-        Directory.CreateDirectory(PalacesBasePath);
-        Directory.CreateDirectory(UserRoomPoolsPath);
+        SpriteBasePath = Path.Combine(baseDirectory, "Sprites");
+        RoomsBasePath = Path.Combine(baseDirectory, "Rooms");
+        PalacesBasePath = baseDirectory;
+        EnsureFolder(SpriteBasePath);
+        EnsureFolder(SettingsBasePath);
+        EnsureFolder(PalacesBasePath);
+        EnsureFolder(UserRoomPoolsPath);
 
         // Older versions read a single pool file directly from the settings folder.
         var oldPool = Path.Combine(SettingsBasePath, "CustomRoomPool.yaml");
@@ -69,7 +71,7 @@ public class DesktopFileService : IFileSystemService
     public static void ImportSettings(string officialFolder, string ownFolder)
     {
         if (Directory.Exists(ownFolder)) { return; }
-        Directory.CreateDirectory(ownFolder);
+        EnsureFolder(ownFolder);
         foreach (var name in new[] { App.SETTINGS_FILENAME, "CustomRoomPool.yaml" })
         {
             var file = Path.Combine(officialFolder, name);
@@ -77,6 +79,21 @@ public class DesktopFileService : IFileSystemService
             // Without the copy, the app starts with the default settings.
             try { File.Copy(file, Path.Combine(ownFolder, name)); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private static void EnsureFolder(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            var reason = File.Exists(path)
+                ? "A file already has this name. Move or rename the file, then restart the randomizer."
+                : $"Check that you have permission to create folders here and that the drive is available.\n\n{ex.Message}";
+            throw new IOException($"Could not create the required folder\n{path}\n\n{reason}", ex);
         }
     }
 
@@ -107,6 +124,18 @@ public class DesktopFileService : IFileSystemService
             return File.ReadAllText(FullPath(path, filename));
         }
         throw new NotImplementedException();
+    }
+
+    public string BackUpSettings(string filename)
+    {
+        var original = FullPath(IFileSystemService.RandomizerPath.Settings, filename);
+        var backup = original + ".bad";
+        if (File.Exists(backup))
+        {
+            backup = $"{original}.{Guid.NewGuid():N}.bad";
+        }
+        File.Move(original, backup);
+        return backup;
     }
 
     public Task<byte[]> OpenBinaryFile(IFileSystemService.RandomizerPath path, string filename)

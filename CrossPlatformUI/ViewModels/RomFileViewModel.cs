@@ -21,6 +21,9 @@ public partial class RomFileViewModel : ViewModelBase, IRoutableViewModel
 {
     private static readonly Logger logger = LogManager.GetCurrentClassLogger();
 
+    private const string RomPrompt = "Select your Zelda 2 ROM to get started!";
+    private SettingsStore? failedSettings;
+
     private byte[] romData = [];
     public byte[] RomData
     {
@@ -34,7 +37,7 @@ public partial class RomFileViewModel : ViewModelBase, IRoutableViewModel
 
     [JsonIgnore]
     [RUISG.Reactive]
-    public partial string Message { get; set; } = "Select your Zelda 2 ROM to get started!";
+    public partial string Message { get; set; } = RomPrompt;
 
     [JsonIgnore]
     public IObservable<byte[]> RomDataObservable => this.WhenAnyValue(x => x.RomData);
@@ -44,6 +47,59 @@ public partial class RomFileViewModel : ViewModelBase, IRoutableViewModel
 
     [JsonIgnore]
     public IObservable<bool> HasRomDataObservable => this.WhenAnyValue(x => x.HasRomData);
+
+    [JsonIgnore]
+    [RUISG.Reactive]
+    public partial bool NeedsSettingsDecision { get; private set; }
+
+    [JsonIgnore]
+    [RUISG.Reactive]
+    public partial bool IsResettingSettings { get; private set; }
+
+    public void ShowSettingsWarning(SettingsStore settings)
+    {
+        if (settings.CanSave)
+        {
+            Message = $"{settings.Warning}\n\n{RomPrompt}";
+            return;
+        }
+
+        failedSettings = settings;
+        Message = $"{settings.Warning}\nYou can use the defaults without saving changes, or discard the old settings to enable saving.";
+        NeedsSettingsDecision = true;
+    }
+
+    public void ContinueWithoutSaving()
+    {
+        if (failedSettings == null || IsResettingSettings) { return; }
+
+        failedSettings = null;
+        NeedsSettingsDecision = false;
+        Message = $"Changes will not be saved this session.\n\n{RomPrompt}";
+    }
+
+    public async Task DiscardDamagedSettings()
+    {
+        if (failedSettings == null || IsResettingSettings) { return; }
+
+        IsResettingSettings = true;
+        try
+        {
+            await failedSettings.DiscardDamagedSettingsAsync();
+            failedSettings = null;
+            NeedsSettingsDecision = false;
+            Message = RomPrompt;
+        }
+        catch (Exception exception)
+        {
+            logger.Error(exception, "Unable to reset settings.");
+            Message = "Could not save the default settings. Check storage space and write permissions, then try again or continue without saving.";
+        }
+        finally
+        {
+            IsResettingSettings = false;
+        }
+    }
 
     [JsonConstructor]
 #pragma warning disable CS8618

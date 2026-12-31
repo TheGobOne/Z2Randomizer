@@ -1840,7 +1840,7 @@
     "requirements": [
       {
         "target": "EXIT",
-        "requires": ["GLOVE"],
+        "requires": [["GLOVE", "UPSTAB"]],
         "routes": [
           {"from": ["SOUTH"]}
         ]
@@ -1886,7 +1886,7 @@
     "requirements": [
       {
         "target": "EXIT",
-        "requires": ["GLOVE"],
+        "requires": [["GLOVE", "UPSTAB"]],
         "routes": [
           {"from": ["SOUTH"]}
         ]
@@ -2906,6 +2906,7 @@
         "target": "EXIT",
         "requires": ["GLOVE"],
         "routes": [
+          {"from": ["NORTH"]},
           {"to": ["NORTH"]}
         ]
       }

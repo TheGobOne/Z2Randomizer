@@ -58,6 +58,8 @@ public sealed partial class App : Application // , IDisposable
         Title = $"Zelda II Randomizer {Version}";
     }
 
+    public string? StartupError { get; set; }
+
     public static ServiceCollection? ServiceContainer;
 
     public static IFileSystemService? FileSystemService;
@@ -72,38 +74,28 @@ public sealed partial class App : Application // , IDisposable
     public static TopLevel? TopLevel { get; private set; }
 
     private MainViewModel? main;
-    private bool keepOldSettings;
+    private SettingsStore? settings;
 
     public override void OnFrameworkInitializationCompleted()
     {
+        if (StartupError != null && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
+        {
+            lifetime.MainWindow = CreateStartupErrorWindow(StartupError);
+            base.OnFrameworkInitializationCompleted();
+            return;
+        }
+
         ServiceContainer ??= new();
         ServiceContainer.AddSingleton<IFileDialogService>(x => new FileDialogService(TopLevel));
         ServiceContainer.AddSingleton(services => new RoomLoaderService(services.GetRequiredService<IFileSystemService>()));
         ServiceContainer.AddSingleton(services => new SpriteLoaderService(services.GetRequiredService<IFileSystemService>()));
         Services = ServiceContainer.BuildServiceProvider();
-        var files = FileSystemService!;
-        string? json = null;
-        try
+        settings = new SettingsStore(FileSystemService!, SETTINGS_FILENAME);
+        main = settings.Load(SerializationContext.SettingsReadTypeInfo) ?? new MainViewModel();
+        if (settings.Warning != null)
         {
-            json = files.OpenFileSync(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME);
-            main = JsonSerializer.Deserialize(json, SerializationContext.SettingsReadTypeInfo)
-                ?? throw new JsonException("Settings file was null.");
-        }
-        catch (System.IO.FileNotFoundException) { /* No settings file exists */ }
-        catch (Exception)
-        {
-#if DEBUG
-            if (System.Diagnostics.Debugger.IsAttached) { throw; }
-#endif
-            keepOldSettings = true;
-        }
-
-        main ??= new MainViewModel();
-        if (keepOldSettings)
-        {
-            // The ROM was in the settings too, so the app opens on the ROM screen.
-            main.RomFileViewModel.Message = $"Your settings file could not be read, so the app uses the default settings.\n"
-                + $"The old file will be kept as {SETTINGS_FILENAME}.bad.\n\n{main.RomFileViewModel.Message}";
+            // The ROM is stored in settings, so a fresh session opens on the ROM screen.
+            main.RomFileViewModel.ShowSettingsWarning(settings);
         }
 
         Bind(RequestedThemeVariantProperty, main.RandomizerViewModel.WhenAnyValue(vm => vm.ThemeVariantName)
@@ -177,26 +169,44 @@ public sealed partial class App : Application // , IDisposable
         base.OnFrameworkInitializationCompleted();
     }
 
-    public static async Task PersistState()
+    private static Window CreateStartupErrorWindow(string message)
     {
-        await Current!.PersistStateInternal();
+        var close = new Button { Content = "Close", IsDefault = true, IsCancel = true };
+        var window = new Window
+        {
+            Title = "Zelda II Randomizer could not start",
+            Width = 500,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                Spacing = 16,
+                Children =
+                {
+                    new ScrollViewer
+                    {
+                        MaxHeight = 320,
+                        Content = new SelectableTextBlock
+                        {
+                            Text = message,
+                            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                        }
+                    },
+                    close
+                }
+            }
+        };
+        close.Click += (_, _) => window.Close();
+        return window;
     }
 
-    private Task PersistStateInternal()
+    public static Task<string?> PersistState() => Current!.PersistStateInternal();
+
+    private Task<string?> PersistStateInternal()
     {
-        return Task.Run(async () =>
-        {
-            var files = Current?.Services?.GetService<IFileSystemService>()!;
-            if (keepOldSettings)
-            {
-                // If the copy fails, the old file must stay as it is.
-                var oldSettings = await files.OpenFile(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME);
-                await files.SaveFile(IFileSystemService.RandomizerPath.Settings, $"{SETTINGS_FILENAME}.bad", oldSettings);
-                keepOldSettings = false;
-            }
-            var json = JsonSerializer.Serialize(main!, SerializationContext.SettingsWriter.MainViewModel);
-            await files.SaveFile(IFileSystemService.RandomizerPath.Settings, SETTINGS_FILENAME, json);
-        });
+        return Task.Run(() => settings!.TrySaveAsync(() =>
+            JsonSerializer.Serialize(main!, SerializationContext.SettingsWriter.MainViewModel)));
     }
 
     public new static App? Current => Application.Current as App;

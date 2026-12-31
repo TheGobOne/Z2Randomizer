@@ -7,12 +7,21 @@
              x:Class="CrossPlatformUI.Views.RomFileView"
              x:DataType="vm:RomFileViewModel">
     <Grid RowDefinitions="*, Auto">
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-            <Button Command="{Binding OpenFileCommand}">Choose ROM</Button>
-        </StackPanel>
-        <StackPanel Grid.Row="1" HorizontalAlignment="Right">
+        <ScrollViewer VerticalAlignment="Center">
+            <StackPanel HorizontalAlignment="Center" MaxWidth="520" Margin="16" Spacing="12">
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                <StackPanel IsVisible="{Binding NeedsSettingsDecision}" IsEnabled="{Binding !IsResettingSettings}" Spacing="12">
+                    <TextBlock TextWrapping="Wrap" FontWeight="SemiBold"
+                               Text="Discarding settings permanently deletes your saved presets, preferences, and the stored copy of your ROM. Your original ROM file is safe." />
+                    <Button Command="{Binding ContinueWithoutSaving}">Continue without saving</Button>
+                    <Button Theme="{StaticResource Z2OutlineButton}" Command="{Binding DiscardDamagedSettings}">
+                        <TextBlock TextWrapping="Wrap" Text="Discard damaged settings and use defaults" />
+                    </Button>
+                </StackPanel>
+                <Button IsVisible="{Binding !NeedsSettingsDecision}" Command="{Binding OpenFileCommand}">Choose ROM</Button>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Row="1" HorizontalAlignment="Right" IsVisible="{Binding !NeedsSettingsDecision}">
             <Button Theme="{StaticResource Z2OutlineButton}" Classes="accent" Command="{Binding HostScreen.Router.NavigateBack}">Just View For Now</Button>
         </StackPanel>
     </Grid>

@@ -123,7 +123,7 @@ public enum AttackEffectiveness
     LOW,
     [Description("Randomize (Low)"), RandomRangeDouble(Low = .5, High = 1.0)]
     AVERAGE_LOW,
-    [Description("Balanced"),    FixedBytes(3, 3, 4, 6,  8, 12, 16, 18)]
+    [Description("Balanced"),    FixedBytes(2, 3, 4, 6,  8, 12, 16, 18)]
     BALANCED,
     [Description("Randomize"), RandomRangeDouble(Low = .667, High = 1.5)]
     AVERAGE,

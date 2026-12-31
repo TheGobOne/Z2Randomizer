@@ -71,16 +71,6 @@ Seed: {config.Seed}
             tokenSource = new CancellationTokenSource();
             ProgressHeading = "Generating";
             ProgressBody = "Starting Seed Generation";
-            string settingsWarning = "";
-            try
-            {
-                await App.PersistState();
-            }
-            catch (Exception e)
-            {
-                NLog.LogManager.GetCurrentClassLogger().Error(e, "Unable to save the settings.");
-                settingsWarning = $"\n\nYour settings could not be saved: {e.Message}";
-            }
             var createAsm = App.Current?.Services?.GetService<Hyrule.NewAssemblerFn>();
             var files = App.Current?.Services?.GetService<IFileSystemService>();
             var host = (HostScreen as MainViewModel)!;
@@ -95,6 +85,7 @@ Seed: {config.Seed}
             {
                 try
                 {
+                    var settingsWarning = await App.PersistState();
                     var services = App.Current!.Services!;
                     var roomLoader = services.GetRequiredService<RoomLoaderService>();
                     var romdata = host.RomFileViewModel.RomData.ToArray();
@@ -164,7 +155,11 @@ Seed: {config.Seed}
                         }
                         ProgressHeading = "Generation Complete";
                         string notice = output.notice == null ? "" : $"\n\n{output.notice}";
-                        ProgressBody = $"Hash: {randomizer.Hash}\n\nFile: {filename}{notice}{settingsWarning}";
+                        ProgressBody = $"Hash: {randomizer.Hash}\n\nFile: {filename}{notice}";
+                        if (settingsWarning != null)
+                        {
+                            ProgressBody += $"\n\n{settingsWarning}";
+                        }
                     }
                     else if (!output.success)
                     {

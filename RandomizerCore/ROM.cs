@@ -40,7 +40,7 @@ public class ROM
     private readonly int[] inWindows = { 0x13F19, 0x13F29, 0x13F39, 0x13F49, 0x13F59, 0x13F69, 0x14037 };
     private readonly int[] inCurtains = { 0x13F1D, 0x13F2D, 0x13F3D, 0x13F4D, 0x13F5D, 0x13F6D, 0x1403B };
     // The other color tables of the Great Palace: Gauntlet boss rooms, and the room after Dark Link's defeat
-    private readonly int[] gpIndoorColors = { 0x1403E, 0x1404E, 0x1405E, 0x1407E, 0x1C4A3 };
+    private readonly int[] gpIndoorColors = { 0x1403E, 0x1404E, 0x1405E, 0x1407E, RomMap.GP_AFTER_DARK_LINK_PALETTE };
     private const int GP_ROOM_COLORS = 0x1402E;
     private const int GP_OUTDOOR_BOSS_COLORS = 0x1408E;
 
