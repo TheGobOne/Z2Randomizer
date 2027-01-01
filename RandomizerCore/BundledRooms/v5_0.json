@@ -2314,7 +2314,6 @@
     "enemies": "071C487D997919",
     "connections": "1010",
     "itemPresenceBits": "0000",
-    "requirements": ["FAIRY"],
     "suppressWarnings": ["FallingBlockGenerator"]
   },
   {
