@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using ReactiveUI;
 using ReactiveUI.Avalonia;
@@ -12,5 +13,7 @@ public partial class PresetsView : ReactiveUserControl<PresetsViewModel>
     {
         this.WhenActivated((MultipleDisposable disposables) => { });
         AvaloniaXamlLoader.Load(this);
+        var details = this.FindControl<ScrollViewer>("PresetDetails")!;
+        this.FindControl<ListBox>("PresetList")!.SelectionChanged += (_, _) => details.ScrollToHome();
     }
 }

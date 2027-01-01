@@ -341,9 +341,13 @@ focus handling.
 
 ## 10. Preset presentation
 
-`Views/Tabs/PresetsView.axaml` contains the preset list and the expandable
-"Compare To Current Flags" panel. The diff displays the normal flag editors next
-to the preset's values, so changes apply to the live configuration.
+`Views/Tabs/PresetsView.axaml` shows the preset list beside the details. In
+compact mode, a dropdown replaces the list and the actions wrap below the
+description. The details scroll as a unit so the actions and comparison stay
+reachable even with a long description.
+
+"Compare To Current Flags" shows the preset's values beside the normal flag
+editors, or below them in compact mode. Edits apply to the live configuration.
 
 `Controls/Z2Presets.axaml` provides the list selection, diff header, and expander
 themes.

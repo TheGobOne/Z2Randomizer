@@ -1,14 +1,56 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:CrossPlatformUI"
+             xmlns:views="clr-namespace:CrossPlatformUI.Views"
+             xmlns:z="clr-namespace:CrossPlatformUI.Controls"
              xmlns:vmt="clr-namespace:CrossPlatformUI.ViewModels.Tabs"
              xmlns:behaviors="clr-namespace:CrossPlatformUI.Behaviors"
              Design.Width="{x:Static ui:MainWindowSize.TabPreviewWidth}"
              Design.Height="{x:Static ui:MainWindowSize.TabPreviewHeight}"
              x:Class="CrossPlatformUI.Views.Tabs.PresetsView"
              x:DataType="vmt:PresetsViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="PresetName" x:DataType="vmt:PresetItem">
+            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Classes.custom="{Binding IsCustom}" />
+        </DataTemplate>
+    </UserControl.Resources>
     <UserControl.Styles>
-        <Style Selector="Grid.diffRemoving">
+        <Style Selector="TextBlock.custom">
+            <Setter Property="Foreground" Value="{DynamicResource Z2PrimaryBrush}" />
+        </Style>
+        <Style Selector="ScrollViewer#PresetDetails">
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="Margin" Value="16,0,0,0" />
+        </Style>
+        <Style Selector="ContentControl.DiffEditor">
+            <Setter Property="Width" Value="310" />
+        </Style>
+        <Style Selector=":is(Control).CompactOnly">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="views|RandomizerView.CompactLayout :is(Control).WideOnly">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="views|RandomizerView.CompactLayout :is(Control).CompactOnly">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="views|RandomizerView.CompactLayout ScrollViewer#PresetDetails">
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.ColumnSpan" Value="2" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="views|RandomizerView.CompactLayout ContentControl.DiffEditor">
+            <Setter Property="DockPanel.Dock" Value="Top" />
+            <Setter Property="Width" Value="NaN" />
+        </Style>
+        <Style Selector="views|RandomizerView.CompactLayout TextBlock.DiffValue">
+            <Setter Property="Margin" Value="16,0,0,8" />
+        </Style>
+        <Style Selector="views|RandomizerView.CompactLayout z|Z2ComboBox /template/ StackPanel#FieldLayout,
+                         views|RandomizerView.CompactLayout z|Z2SelectionBox /template/ StackPanel#FieldLayout">
+            <Setter Property="Margin" Value="0,4" />
+        </Style>
+        <Style Selector="DockPanel.diffRemoving">
             <!-- Duration matches RemovalFadeMilliseconds in PresetsViewModel. -->
             <Setter Property="Opacity" Value="0.5"/>
             <Style.Animations>
@@ -24,68 +66,60 @@
         </Style>
     </UserControl.Styles>
     <Grid ColumnDefinitions="3*,5*" Margin="4">
-        <Grid Grid.Column="0" RowDefinitions="*,Auto">
+        <Grid Classes="WideOnly" RowDefinitions="*,Auto">
             <ListBox Name="PresetList" Grid.Row="0"
                      ItemsSource="{Binding Presets}"
-                     SelectedItem="{Binding SelectedPreset}">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vmt:PresetItem">
-                    <Grid>
-                        <TextBlock Text="{Binding Name}" IsVisible="{Binding IsCustom}" Foreground="{DynamicResource Z2PrimaryBrush}"/>
-                        <TextBlock Text="{Binding Name}" IsVisible="{Binding !IsCustom}"/>
-                    </Grid>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-            <StackPanel Grid.Row="1" Margin="0 4" Orientation="Horizontal" HorizontalAlignment="Left">
-                <Button Content="Save Flags as New Preset" Command="{Binding SaveNewPreset}"/>
-            </StackPanel>
+                     SelectedItem="{Binding SelectedPreset}"
+                     ItemTemplate="{StaticResource PresetName}" />
+            <Button Grid.Row="1" HorizontalAlignment="Left" Margin="2,6"
+                    Content="Save Flags as New Preset" Command="{Binding SaveNewPreset}"/>
         </Grid>
 
-        <Grid Grid.Column="1" Margin="16 0 0 0" RowDefinitions="Auto,Auto,Auto,*">
-            <TextBlock Grid.Row="0" Text="{Binding Title}" FontSize="{DynamicResource Z2PresetHeadingFontSize}" FontWeight="{DynamicResource Z2PresetHeadingFontWeight}"/>
+        <ScrollViewer Name="PresetDetails" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+                <TextBlock Classes="WideOnly" Text="{Binding Title}" TextWrapping="Wrap"
+                           FontSize="{DynamicResource Z2PresetHeadingFontSize}" FontWeight="{DynamicResource Z2PresetHeadingFontWeight}"/>
+                <z:Z2SelectionBox Classes="CompactOnly" Label="Preset" ItemsSource="{Binding Presets}"
+                                  SelectedItem="{Binding SelectedPreset}" ItemTemplate="{StaticResource PresetName}" />
 
-            <TextBlock Grid.Row="1" Text="{Binding Description}"
-                       TextWrapping="Wrap"
-                       IsVisible="{Binding HasDescription}"/>
+                <TextBlock Grid.Row="1" Text="{Binding Description}"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HasDescription}"/>
 
-            <StackPanel x:Name="PresetButtons" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0 8 0 16">
-                <Button Content="Load Preset" Command="{Binding LoadPreset}"/>
-                <Button Content="Update Preset" Command="{Binding UpdatePreset}"/>
-                <Button Content="Remove Preset" Command="{Binding RemovePreset}"/>
-            </StackPanel>
+                <WrapPanel Grid.Row="2" Margin="0,8,0,16" ItemSpacing="4" LineSpacing="4">
+                    <Button Content="Load Preset" Command="{Binding LoadPreset}"/>
+                    <Button Content="Update Preset" Command="{Binding UpdatePreset}"/>
+                    <Button Content="Remove Preset" Command="{Binding RemovePreset}"/>
+                    <Button Classes="CompactOnly" Content="Save Flags as New Preset" Command="{Binding SaveNewPreset}"/>
+                </WrapPanel>
 
-            <Expander Grid.Row="3"
-                      Theme="{StaticResource Z2DiffExpander}"
-                      Classes="DiffExpander"
-                      MinWidth="{Binding #PresetButtons.Bounds.Width}"
-                      HorizontalAlignment="Left" VerticalAlignment="Top"
-                      IsVisible="{Binding HasDiff}"
-                      IsExpanded="{Binding IsDiffExpanded, Mode=TwoWay}"
-                      Header="Compare To Current Flags">
-                <ScrollViewer Theme="{StaticResource Z2ComboBoxScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0 0">
+                <Expander Grid.Row="3"
+                          Theme="{StaticResource Z2DiffExpander}"
+                          Classes="DiffExpander"
+                          VerticalAlignment="Top"
+                          IsVisible="{Binding HasDiff}"
+                          IsExpanded="{Binding IsDiffExpanded, Mode=TwoWay}"
+                          Header="Compare To Current Flags">
                     <ItemsControl Theme="{StaticResource Z2DiffItems}" ItemsSource="{Binding DiffRows}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vmt:PresetDiffRow">
-                                <Grid ColumnDefinitions="310,*"
-                                      Classes.diffRemoving="{Binding IsRemoving}"
-                                      IsHitTestVisible="{Binding !IsRemoving}">
+                                <DockPanel Classes.diffRemoving="{Binding IsRemoving}"
+                                           IsHitTestVisible="{Binding !IsRemoving}">
                                     <Interaction.Behaviors>
                                         <!-- Duration matches RemovalFadeMilliseconds in PresetsViewModel. -->
                                         <behaviors:CollapseOnRemovingBehavior Duration="0:0:0.25"/>
                                     </Interaction.Behaviors>
-                                    <ContentControl Grid.Column="0" Content="{Binding Control}"
+                                    <ContentControl Classes="DiffEditor" Content="{Binding Control}"
                                                     VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Value}"
+                                    <TextBlock Classes="DiffValue" Text="{Binding Value}"
                                                VerticalAlignment="Center"
-                                               TextWrapping="Wrap"
-                                               Margin="0 0 0 0"/>
-                                </Grid>
+                                               TextWrapping="Wrap"/>
+                                </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </ScrollViewer>
-            </Expander>
-        </Grid>
+                </Expander>
+            </Grid>
+        </ScrollViewer>
     </Grid>
 </UserControl>
