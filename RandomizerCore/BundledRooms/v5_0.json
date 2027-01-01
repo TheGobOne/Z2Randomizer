@@ -14,10 +14,7 @@
       },
       {
         "target": "KEY",
-        "requires": [
-          ["JUMP", "GLOVE"],
-          ["GLOVE", "UPSTAB"]
-        ]
+        "requires": ["GLOVE"]
       }
     ]
   },

@@ -28,6 +28,8 @@ It reads rooms with the randomizer's own code, then moves a Link two tiles high 
 
 - What it says is blocked is blocked, unless Link fits through a one-tile gap. Fairy, crouching, falling blocks and crumbling bridges are not modeled.
 - It never finds a missing JUMP, FAIRY or DASH, because its Link does not fall. Judge heights and pits from the map.
+- Link can make 3-tile vertical jumps without the Jump spell by taking a running start (a running jump peaks 44 px up, clears the side check of a 3-tile ledge, and snaps Link onto the top). That counts as in-logic.
+- In rooms with falling blocks, players are expected to leave and re-enter the room to reset falling blocks if an unfavorable pattern gets in the way (for example, to reach a high key). That counts as in-logic.
 - Of 143 bundled rooms with glove or stab needs, its answer matched the file in 114. In 21 the file asks for more. Five of those were opened: two have a pit or a height that a flying Link ignores, and three are key piles where the file also asks for downstab, although the map can be dug from the side. In 6 the file asks for less, and 2 were unclear. (Checked 2026-12-28.)
 
 | Heading | Meaning |
