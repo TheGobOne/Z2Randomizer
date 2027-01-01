@@ -114,7 +114,7 @@ public static class RoomValidator
 
             // Turning on size mixing can only add candidates to a Small or Large selection.
             IEnumerable<T> EligibleEnemies(RoomEnemySelection selection) =>
-                PalaceEnemyPlacement.GetEligibleEnemies(room, solidGrid, selection, pools, mixSizes: false);
+                PalaceEnemyPlacement.GetEligibleEnemies(room, group, solidGrid, selection, pools, mixSizes: false);
 
             bool EveryLayoutHasCommonGenerator()
             {

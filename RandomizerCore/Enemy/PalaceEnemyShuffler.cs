@@ -283,16 +283,16 @@ public class PalaceEnemyShuffler
     internal static GeneratedEnemyData ShuffleEnemyLayout(Room room, PalaceGrouping group, bool mixSizes, bool matchGenerators, Random random) =>
         group switch
         {
-            PalaceGrouping.Palace125 => ChooseEnemies(room, Enemies.GroupedPalace125Enemies, mixSizes, matchGenerators, random),
-            PalaceGrouping.Palace346 => ChooseEnemies(room, Enemies.GroupedPalace346Enemies, mixSizes, matchGenerators, random),
-            PalaceGrouping.PalaceGp => ChooseEnemies(room, Enemies.GroupedGreatPalaceEnemies, mixSizes, matchGenerators, random),
+            PalaceGrouping.Palace125 => ChooseEnemies(room, group, Enemies.GroupedPalace125Enemies, mixSizes, matchGenerators, random),
+            PalaceGrouping.Palace346 => ChooseEnemies(room, group, Enemies.GroupedPalace346Enemies, mixSizes, matchGenerators, random),
+            PalaceGrouping.PalaceGp => ChooseEnemies(room, group, Enemies.GroupedGreatPalaceEnemies, mixSizes, matchGenerators, random),
             _ => throw new ArgumentOutOfRangeException(nameof(group)),
         };
 
-    private static GeneratedEnemyData ChooseEnemies<T>(Room room, GroupedEnemies<T> enemyGroup, bool mixSizes, bool matchGenerators, Random random)
+    private static GeneratedEnemyData ChooseEnemies<T>(Room room, PalaceGrouping group, GroupedEnemies<T> enemyGroup, bool mixSizes, bool matchGenerators, Random random)
         where T : struct, Enum
     {
-        var slots = ResolveEnemyCandidates(room, enemyGroup, mixSizes, random);
+        var slots = ResolveEnemyCandidates(room, group, enemyGroup, mixSizes, random);
         var stream = new EnemiesEditable<T>([1]);
         T? generator = null;
         foreach (var slot in slots)
@@ -323,7 +323,7 @@ public class PalaceEnemyShuffler
     /// <summary>An enemy selection and its eligible IDs in the destination palace.</summary>
     private sealed record Slot<T>(RoomEnemySelection Selection, T[] Candidates) where T : struct, Enum;
 
-    private static List<Slot<T>> ResolveEnemyCandidates<T>(Room room, GroupedEnemies<T> enemyGroup, bool mixSizes, Random random)
+    private static List<Slot<T>> ResolveEnemyCandidates<T>(Room room, PalaceGrouping group, GroupedEnemies<T> enemyGroup, bool mixSizes, Random random)
         where T : struct, Enum
     {
         var entries = room.EnemyShuffle!.Entries;
@@ -352,6 +352,6 @@ public class PalaceEnemyShuffler
         return slots;
 
         void AddSlot(RoomEnemySelection selection) =>
-            slots.Add(new Slot<T>(selection, PalaceEnemyPlacement.GetEligibleEnemies(room, grid, selection, enemyGroup, mixSizes).ToArray()));
+            slots.Add(new Slot<T>(selection, PalaceEnemyPlacement.GetEligibleEnemies(room, group, grid, selection, enemyGroup, mixSizes).ToArray()));
     }
 }

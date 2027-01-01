@@ -1,3 +1,4 @@
+using FluentAssertions;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Enemy;
@@ -132,6 +133,35 @@ public class RoomEnemyLayoutTests
     }
 
     [TestMethod]
+    [DataRow(1, true, 0x0A)]
+    [DataRow(3, true, 0x0F)]
+    [DataRow(1, false, 0x0A)]
+    [DataRow(3, false, 0x0F)]
+    public void BlueDragonHeadGeneratorValidatesAndEncodesForItsDestination(int palaceNumber, bool shared, int expectedId)
+    {
+        var rooms = new List<RoomValidationInput>();
+        var diagnostics = new List<RoomDiagnostic>();
+        RoomFileReader.Read("generator.yaml", $$"""
+            name: Blue dragon head generator
+            author: Test
+            target_palace_number: {{(shared ? "null" : palaceNumber.ToString())}}
+            sideview: "04600008"
+            connections: "1001"
+            enemy_shuffle: [{enemy: BLUE_DRAGON_HEAD_GENERATOR, x: 8, y: 3}]
+            """, rooms, diagnostics);
+        diagnostics.Should().BeEmpty();
+        RoomValidator.Validate(rooms).Should().NotContain(d => d.Id == "InvalidEnemyShuffle");
+
+        // Serialization also exercises the JSON reader before the room is assigned.
+        var room = new Room(rooms.Should().ContainSingle().Which.Room.Serialize()) { FinalPalaceNumber = palaceNumber };
+        var palace = new Palace(palaceNumber, false);
+        palace.AllRooms.Add(room);
+        palace.RandomizeEnemies(EnemySettings(true), new Random(7));
+        room.GeneratedEnemies!.Bytes.Should().Equal((byte)3, (byte)0x18, (byte)expectedId);
+        room.GetFixedEnemies(true).Should().ContainSingle().Which.IdByte.Should().Be((byte)expectedId);
+    }
+
+    [TestMethod]
     [DataRow(1, true)]
     [DataRow(7, false)]
     public void FixedEnemyNamesUseDestinationGroup(int palace, bool expectEnemyError)
@@ -153,6 +183,7 @@ public class RoomEnemyLayoutTests
 
     [TestMethod]
     [DataRow(1, "BLUE_DRAGON_HEAD_GENERATOR_P125", 0x0A)]
+    [DataRow(1, "BLUE_DRAGON_HEAD_GENERATOR", 0x0A)]
     [DataRow(3, "BLUE_DRAGON_HEAD_GENERATOR", 0x0F)]
     [DataRow(1, "SLOW_BUBBLE", 0x06)]
     [DataRow(7, "SLOW_BUBBLE", 0x14)]
@@ -160,16 +191,13 @@ public class RoomEnemyLayoutTests
     [DataRow(7, "FAST_BUBBLE", 0x15)]
     [DataRow(1, "ORANGE_MOA", 0x07)]
     [DataRow(7, "ORANGE_MOA", 0x06)]
-    public void FixedEnemyIdsAreResolvedWhenTheRoomIsRead(int palaceNumber, string enemy, int expectedId)
+    public void FixedEnemyNamesEncodeTheCorrectIdsAndRoundTrip(int palaceNumber, string enemy, int expectedId)
     {
-        var room = ReadLayout($"[{{one_of: [[], [{{enemy: {enemy}, x: 8, y: 3}}]]}}]", palaceNumber);
-        var selection = room.EnemyShuffle!.AllEnemySelections().Single();
-        Assert.AreEqual((byte?)expectedId, selection.EnemyId);
-
+        var room = ReadLayout($"[{{one_of: [[{{enemy: {enemy}, x: 8, y: 3}}]]}}]", palaceNumber);
         var roundTrip = new Room(room.Serialize());
-        var restored = roundTrip.EnemyShuffle!.AllEnemySelections().Single();
-        Assert.AreEqual(enemy, restored.Enemy);
-        Assert.AreEqual(selection.EnemyId, restored.EnemyId);
+        roundTrip.EnemyShuffle!.AllEnemySelections().Should().ContainSingle().Which.Enemy.Should().Be(enemy);
+        var result = RollEnemyLayout(roundTrip, room.PalaceGroup!.Value, false, false, new Random(7));
+        result.Bytes.Should().Equal((byte)3, (byte)0x18, (byte)expectedId);
     }
 
     private static Room ReadLayout(string layout, int palace = 1)
@@ -230,7 +258,7 @@ public class RoomEnemyLayoutTests
         var grid = new SideviewEditable<PalaceObject>(room.SideView).CreateSolidGrid();
         var pools = Enemies.GroupedPalace125Enemies;
         var selection = room.EnemyShuffle!.AllEnemySelections().Single();
-        var candidates = PalaceEnemyPlacement.GetEligibleEnemies(room, grid, selection, pools, mix).ToArray();
+        var candidates = PalaceEnemyPlacement.GetEligibleEnemies(room, PalaceGrouping.Palace125, grid, selection, pools, mix).ToArray();
 
         CollectionAssert.AreEqual(new[] { EnemiesPalace125.BOT }, candidates.Where(pools.SmallEnemies.Contains).ToArray());
         Assert.AreEqual(hasLarge, candidates.Any(pools.LargeEnemies.Contains));
