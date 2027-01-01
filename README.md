@@ -49,18 +49,25 @@ This part is for players and also for Ellendar and initsu. The bugs are sorted b
 
 ### Bugs in 5.2.5 and in initsu's testing build
 
-TheGobOne fixed these bugs in this fork. A bug is listed for a version only if we saw it in a run of that version or found it in its code.
+Bugs marked with a commit under Fix are fixed in this fork. A bug is listed for a version only if we saw it in a run of that version or found it in its code.
 
 - 5.2.5 is Ellendar's official release. The linked lines are the same in the newest [`main`](https://github.com/Ellendar/Z2Randomizer/commit/450c5503455718067873a4b7e6d54bf39696aa2c) (checked on 2026-12-27). We made the test seeds with 5.2.5, not with `main`.
-- initsu's build is the `testing` branch. The links and runs are for [495c885e](https://github.com/initsu/Z2Randomizer/commit/495c885efea187152ebd97d87296a4a745aa5733), the newest commit when we checked on 2026-12-27. Since then `testing` moved to [86555670](https://github.com/initsu/Z2Randomizer/commit/865556708152c7f6551e7b2b25303ca09b7989ea). Bugs that it fixed, or that the maintainers marked as won't-fix or not bugs, are no longer listed. For the remaining row, the code that causes the bug is the same in 86555670.
+- initsu's build is the `testing` branch. Row 34 links to [495c885e](https://github.com/initsu/Z2Randomizer/commit/495c885efea187152ebd97d87296a4a745aa5733) (and the same code is in [86555670](https://github.com/initsu/Z2Randomizer/commit/865556708152c7f6551e7b2b25303ca09b7989ea)). Rows 52 and 53 link directly to `86555670`. Bugs that `testing` fixed, or that the maintainers marked as won't-fix or not bugs, are no longer listed.
 - The links go to the lines that cause the bug, in that version. A dash means that we do not claim the bug for that version.
 - Proof: "Run" means that we ran the code of that version and saw the bug. "Code" means that we only read the code.
 - Fixed in: "Beta 3" means that the fix is new in beta 3.
+
+#### High: an option, a hint or the app does the wrong thing
+
+| # | Bug | Lines in 5.2.5 | Lines in initsu's build | Proof | Fix | Fixed in |
+|---|---|---|---|---|---|---|
+| 52 | **NEW** A palace or town can never hold two Heart Containers or two Magic Containers, because the reachability check counts locations instead of containers and rejects any layout that puts two in the same place. | [Hyrule.cs 1525-1559](https://github.com/Ellendar/Z2Randomizer/blob/5.2.5/RandomizerCore/Hyrule.cs#L1525-L1559) | [ReachabilitySimulation.cs 251-294](https://github.com/initsu/Z2Randomizer/blob/865556708152c7f6551e7b2b25303ca09b7989ea/RandomizerCore/ReachabilitySimulation.cs#L251-L294) | Run | - | - |
 
 #### Medium: a small problem, or a problem in a tool
 
 | # | Bug | Lines in 5.2.5 | Lines in initsu's build | Proof | Fix | Fixed in |
 |---|---|---|---|---|---|---|
+| 53 | **NEW** Starting at Great Palace fails at random when Shuffle GP or Palaces Can Swap Continents is set to Random, and the error message does not name those options. | - | [RandomizerConfiguration.cs 1225-1226](https://github.com/initsu/Z2Randomizer/blob/865556708152c7f6551e7b2b25303ca09b7989ea/RandomizerCore/RandomizerConfiguration.cs#L1225-L1226)<br>[Hyrule.cs 2005](https://github.com/initsu/Z2Randomizer/blob/865556708152c7f6551e7b2b25303ca09b7989ea/RandomizerCore/Hyrule.cs#L2005) | Run | - | - |
 | 34 | The command line tool cannot read `Sample.json`, the example settings file. | [Sample.json 4](https://github.com/Ellendar/Z2Randomizer/blob/5.2.5/CommandLine/Sample.json#L4)<br>[Sample.json 105](https://github.com/Ellendar/Z2Randomizer/blob/5.2.5/CommandLine/Sample.json#L105) | [Sample.json 4](https://github.com/initsu/Z2Randomizer/blob/495c885efea187152ebd97d87296a4a745aa5733/CommandLine/Sample.json#L4)<br>[Sample.json 106](https://github.com/initsu/Z2Randomizer/blob/495c885efea187152ebd97d87296a4a745aa5733/CommandLine/Sample.json#L106) | Run | [381f5436](https://github.com/TheGobOne/Z2Randomizer/commit/381f5436300c2517b6b8d9a10b9b84d8dcbf4b15) | Beta 3 |
 
 ### How to repeat each bug
@@ -68,6 +75,8 @@ TheGobOne fixed these bugs in this fork. A bug is listed for a version only if w
 <details>
 <summary>Show the steps</summary>
 
+- Bug 52: In `ReachabilitySimulation.UpdateGettableItems` (`Hyrule.cs` in 5.2.5), `heartContainerGetLocations` and `magicContainerGetLocations` store each `Location` once instead of counting each container collected there. When a multi-item palace or a two-check town gets two Heart Containers or two Magic Containers, the second container is ignored, `IsEverythingReachable` thinks Link is short by one container, and the generator rejects the item shuffle and retries. Across 200 Max Rando preset seeds (avg 6.3 multi-item places per seed) and 200 Max Rando seeds with 2 item rooms per palace and 1 starting Heart and Magic Container (avg 11.0 multi-item places per seed), 0 of 400 seeds placed two Heart Containers or two Magic Containers in the same palace or town, while 79 of 400 doubled up other minor items. Counting containers directly from the collected items instead of tracking locations fixes it (note: this changes generated seeds for mixed pools and multi-item palaces).
+- Bug 53: Start from the built-in Great Palace Ready preset in `86555670` and set Shuffle GP to Random (`g7+zg#GreMKSOBaJjJmKTBh6rAx+#Kmn5njWaAEAGARKRBeA`). Seeds 5, 7, 9, 10 and 11 fail with "Great Palace can not be in the West with the current settings." Setting both Shuffle GP and Palaces Can Swap Continents to Random (`g7+zg#GreOKSOBaJjJmKTBh6rAx+#Kmn5njWaAEAGARKRBeA`) fails 8 of the first 12 seeds. Both options are rolled without checking for a Great Palace start, and the error does not tell the player which options caused it.
 - Bug 34: Start the tool with `-c Sample.json`. It stops with "The JSON value could not be converted" for `AttackEffectiveness`. With that value changed to `"VANILLA"`, it stops the same way for `ShuffleEnemyHP`, which is now a list of choices and not true or false. With both changed to `"VANILLA"`, 5.2.5 makes the seed. initsu's build (495c885e) then stops with "The method or operation is not implemented", because the file uses the room pool checkboxes. initsu fixed that error in f58a434f.
 
 </details>
