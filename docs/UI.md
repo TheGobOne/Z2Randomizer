@@ -311,10 +311,12 @@ The tab themes are in `Controls/Z2Tabs.axaml`. Their `TabIdleOutline`,
 `TabHoverOutline`, and `TabActiveOutline` resources control corner cuts and which
 edges are drawn. `MultiRowTabsPanel` lays out the rows and search box.
 
-At the breakpoint in `ResponsiveLayout.CompactTabStripWidth`, the tab font,
-inputs, seed icon, and selected-tab decoration switch to a compact presentation.
-Font sizes are configured in `Typography.axaml`; layout styles are in
-`Views/RandomizerView.axaml`.
+Below `ResponsiveLayout.CompactTabStripWidth`, the tab font, inputs, seed icon,
+and selected-tab decoration switch to a compact presentation. Below
+`ResponsiveLayout.StackedToolbarWidth`, the flag string occupies its own line
+above the seed and actions. The tabs below the first row wrap when their
+labels no longer fit. Font sizes are configured in `Typography.axaml` and
+layout styles in `Views/RandomizerView.axaml`.
 
 ## 8. Menus
 

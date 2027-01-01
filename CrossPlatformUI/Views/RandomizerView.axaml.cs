@@ -60,8 +60,11 @@ public partial class RandomizerView : ReactiveUserControl<RandomizerViewModel>
         });
     }
 
-    private void UpdateCompactLayout(double tabStripWidth) =>
+    private void UpdateCompactLayout(double tabStripWidth)
+    {
         Classes.Set("CompactLayout", tabStripWidth < ResponsiveLayout.CompactTabStripWidth);
+        Classes.Set("StackedToolbar", tabStripWidth < ResponsiveLayout.StackedToolbarWidth);
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {

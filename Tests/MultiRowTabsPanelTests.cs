@@ -77,6 +77,52 @@ public class MultiRowTabsPanelTests
     }
 
     [TestMethod]
+    public void WrappedHeadersKeepTheirWidthAndArrowKeysFollowTheDisplayedRows()
+    {
+        var panel = CreatePanel();
+        INavigableContainer navigation = panel;
+        // The five lower tabs fit in two rows of three and two.
+        foreach (var tab in panel.Children.Skip(2)) tab.MinWidth = 65;
+        var c = panel.Children[2];
+        var e = panel.Children[4];
+        var f = panel.Children[5];
+        var g = panel.Children[6];
+
+        Layout(panel, 220);
+        Assert.AreEqual(80d, panel.DesiredSize.Height);
+        Assert.AreEqual(c.Bounds.Top, e.Bounds.Top);
+        Assert.AreEqual(e.Bounds.Bottom, f.Bounds.Top);
+        Assert.AreEqual(f.Bounds.Top, g.Bounds.Top);
+        Assert.AreSame(e, navigation.GetControl(NavigationDirection.Up, g, false));
+        Assert.AreSame(f, navigation.GetControl(NavigationDirection.Down, c, false));
+        Assert.AreSame(f, navigation.GetControl(NavigationDirection.Right, e, false));
+        Assert.IsNull(navigation.GetControl(NavigationDirection.Down, g, false));
+        foreach (var tab in panel.Children.Where(tab => tab.IsVisible))
+        {
+            Assert.IsTrue(tab.Bounds.Width >= tab.DesiredSize.Width);
+            Assert.IsTrue(tab.Bounds.Right <= panel.Bounds.Width);
+        }
+
+        Layout(panel, 800);
+        Assert.AreEqual(40d, panel.DesiredSize.Height);
+        Assert.AreEqual(c.Bounds.Top, g.Bounds.Top);
+        Assert.IsNull(navigation.GetControl(NavigationDirection.Down, c, false));
+    }
+
+    [TestMethod]
+    public void UnevenLabelsCanShareOneRowWhenTheirTotalWidthFits()
+    {
+        var panel = CreatePanel();
+        panel.Children[3].MinWidth = 100;
+
+        Layout(panel, 220);
+
+        Assert.AreEqual(panel.Children[2].Bounds.Top, panel.Children[6].Bounds.Top);
+        Assert.IsTrue(panel.Children[3].Bounds.Width >= 100);
+        Assert.AreEqual(220d, panel.Children[6].Bounds.Right);
+    }
+
+    [TestMethod]
     public void TabTargetsTheSearchBoxOnlyWhileTheHiddenPageIsSelected()
     {
         var panel = CreatePanel();
