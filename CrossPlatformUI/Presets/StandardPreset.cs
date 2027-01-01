@@ -65,7 +65,6 @@ Tournament preset for the brackets part of the Standard Tournament of 2026.
 
         //Spells
         ShuffleLifeRefillAmount = true,
-        ShuffleSpellLocations = true,
         DisableMagicContainerRequirements = true,
         RandomizeSpellSpellEnemy = true,
         FireOption = FireOption.PAIR_WITH_RANDOM,

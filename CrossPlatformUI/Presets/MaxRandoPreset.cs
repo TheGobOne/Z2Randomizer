@@ -106,7 +106,6 @@ Very high variance in difficulty. You may start with anything from 1 Heart Conta
         IncludePBagCavesInItemShuffle = true,
         IncludeSwordTechsInShuffle = true,
         IncludeQuestItemsInShuffle = true,
-        IncludeSpellsInShuffle = true,
 
         ShuffleSmallItems = true,
         ShufflePBagAmounts = true,

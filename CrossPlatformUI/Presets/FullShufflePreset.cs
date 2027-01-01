@@ -66,7 +66,6 @@ Normal combat difficulty settings with every item, spell and sword technique in 
 
         //Spells
         ShuffleLifeRefillAmount = true,
-        ShuffleSpellLocations = true,
         DisableMagicContainerRequirements = true,
         RandomizeSpellSpellEnemy = true,
         FireOption = FireOption.PAIR_WITH_RANDOM,

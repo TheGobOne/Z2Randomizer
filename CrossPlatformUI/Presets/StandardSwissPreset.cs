@@ -63,7 +63,6 @@ Tournament preset for the swiss part of the Standard Tournament of 2026.
         LifeEffectiveness = LifeEffectiveness.AVERAGE,
 
         //Spells
-        ShuffleSpellLocations = true,
         DisableMagicContainerRequirements = true,
         RandomizeSpellSpellEnemy = true,
         FireOption = FireOption.PAIR_WITH_RANDOM,
