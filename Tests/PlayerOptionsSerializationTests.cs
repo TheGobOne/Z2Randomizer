@@ -8,6 +8,18 @@ namespace Z2Randomizer.Tests;
     [TestClass]
     public class PlayerOptionsSerializationTests
     {
+        [TestMethod]
+        public void DefaultPlayerOptionsContainsOnlyRecognizedSettings()
+        {
+            var settings = new JsonSerializerSettings
+            {
+                MissingMemberHandling = MissingMemberHandling.Error
+            };
+            var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DefaultPlayerOptions.json"));
+
+            JsonConvert.DeserializeObject<PlayerOptions>(json, settings).Should().NotBeNull();
+        }
+
         [TestClass]
         public class BeepThresholdTests
         {

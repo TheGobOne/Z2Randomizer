@@ -1,4 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using FluentAssertions;
+using CrossPlatformUI;
 using Z2Randomizer.RandomizerCore;
 
 namespace Z2Randomizer.Tests;
@@ -10,6 +13,32 @@ public class CommandLineConfigurationTests
 
     [TestCleanup]
     public void Cleanup() => File.Delete(path);
+
+    [TestMethod]
+    public void BundledSampleContainsOnlyRecognizedSettings()
+    {
+        var options = new JsonSerializerOptions(SerializationContext.ConfigurationReadTypeInfo.Options)
+        {
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+        };
+        var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Sample.json"));
+
+        JsonSerializer.Deserialize<RandomizerConfiguration>(json, options).Should().NotBeNull();
+    }
+
+    [TestMethod]
+    public void BundledSampleLoadsThroughTheCommandLine()
+    {
+        var cli = new CommandLine.Program { Configuration = Path.Combine(AppContext.BaseDirectory, "Sample.json") };
+
+        var config = cli.LoadConfiguration();
+
+        config.AttackEffectiveness.Should().Be(AttackEffectiveness.VANILLA);
+        config.ShuffleEnemyHP.Should().Be(EnemyLifeOption.VANILLA);
+        config.RoomPoolOption.Should().Be(RoomPoolOption.USE_CHECKBOXES);
+        config.Includev4_0Rooms.Should().BeTrue();
+        config.IncludeVanillaRooms.Should().BeTrue();
+    }
 
     [TestMethod]
     public void JsonResetsDisabledRoomChoicesAndPreservesNonFlagSettings()
