@@ -10,7 +10,10 @@
     "requirements": [
       {
         "target": "EXIT",
-        "requires": ["GLOVE", "FAIRY"]
+        "requires": [
+          "GLOVE",
+          "FAIRY"
+        ]
       },
       {
         "target": "KEY",

@@ -83,14 +83,15 @@ namespace Z2Randomizer.CommandLine
             configuration.DisableUnsafeMusic = playerOptions.DisableUnsafeMusic;
             configuration.DisableHUDLag = playerOptions.DisableHUDLag;
             configuration.FastSpellCasting = playerOptions.FastSpellCasting;
-            configuration.UpdatedHud = playerOptions.UpdatedHud;
-            configuration.BeamSprite = playerOptions.BeamSprite;
+            configuration.UpdatedHud = playerOptions.UpdatedHud ?? configuration.UpdatedHud;
+            configuration.BeamSprite = playerOptions.BeamSprite ?? configuration.BeamSprite;
 
-            var sprite = GetSprite(playerOptions.Sprite);
-            // If somehow sprite is null, default to Link; resolve Random so the ROM gets a real sprite.
+            // If somehow sprite is null, default to Link
+            var sprite = GetSprite(playerOptions.Sprite) ?? CharacterSprite.LINK;
+            configuration.SpriteName = sprite.DisplayName;
             configuration.Sprite = sprite == CharacterSprite.RANDOM
-                ? CharacterSprite.Random([.. spriteOptions])
-                : sprite ?? CharacterSprite.LINK;
+                ? configuration.WithRandomSprite(spriteOptions).Sprite
+                : sprite;
         }
 
         private static void ValidateTunicColor(string? color)

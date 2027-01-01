@@ -187,9 +187,6 @@ public class Hyrule
 
     public string Hash { get; private set; }
 
-    /// <summary>Used in place of the configured sprite, so that a random pick stays out of the settings.</summary>
-    public CharacterSprite? SpriteOverride { get; init; }
-
     //This entire class structure is hot fucking garbage, but refactoring it such that it makes sense is
     //going to be a massive project, so for now we're just ignoring the fact that basically every property
     //is not guaranteed to initialize to the analyzer
@@ -2271,7 +2268,7 @@ public class Hyrule
 
             // Mario mode sprites and colors are too weird to allow changing it atm 
             // maybe after we fix the bugs with it...
-            rom.UpdateSprite(SpriteOverride ?? props.CharSprite, true, props.ChangeItemSprites, props.ChangeEnemySprites);
+            rom.UpdateSprite(props.CharSprite, true, props.ChangeItemSprites, props.ChangeEnemySprites);
             rom.UpdateSpritePalette(props.TunicColor, props.SkinTone, props.OutlineColor, props.ShieldColor, props.BeamSprite);
         }
 

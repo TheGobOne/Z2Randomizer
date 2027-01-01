@@ -1,4 +1,6 @@
-﻿using Z2Randomizer.RandomizerCore;
+﻿using FluentAssertions;
+using Z2Randomizer.RandomizerCore;
+using static Z2Randomizer.RandomizerCore.RequirementType;
 
 namespace Z2Randomizer.Tests;
 
@@ -243,6 +245,34 @@ public class RequirementsTests
 
         Assert.IsFalse(requirements.AreSatisfiedBy([], RequirementTarget.EXIT));
         Assert.IsTrue(requirements.AreSatisfiedBy([RequirementType.GLOVE], RequirementTarget.EXIT));
+    }
+
+    [TestMethod]
+    public void TopLevelAlternativeCanSatisfyKeyAccessWithoutMatchingTheKeyRule()
+    {
+        Requirements requirements = new("""
+            ["GLOVE", {"target": "KEY", "requires": [["GLOVE", "UPSTAB"]]}]
+            """);
+
+        requirements.KeyIsAccessible([GLOVE], Direction.WEST).Should().BeTrue();
+        requirements.KeyIsAccessible([UPSTAB], Direction.WEST).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void MatchingKeyRuleAndTopLevelCompositeAreIndependentAlternatives()
+    {
+        Requirements requirements = new("""
+            [
+              {"target": "KEY", "requires": ["DOWNSTAB"], "routes": [{"from": ["EAST"]}]},
+              ["GLOVE", "UPSTAB"]
+            ]
+            """);
+
+        requirements.KeyIsAccessible([GLOVE, UPSTAB], Direction.EAST).Should().BeTrue();
+        requirements.KeyIsAccessible([GLOVE], Direction.EAST).Should().BeFalse();
+        requirements.KeyIsAccessible([DOWNSTAB], Direction.EAST).Should().BeTrue();
+        requirements.KeyIsAccessible([DOWNSTAB], Direction.WEST).Should().BeFalse();
+        requirements.AreSatisfiedBy([DOWNSTAB], RequirementTarget.EXIT, Direction.EAST, Direction.WEST).Should().BeFalse();
     }
 
     [TestMethod]

@@ -1050,6 +1050,17 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         flags.Append(index, extent);
     }
 
+    // Keep this configuration's sprite as Random while exporting a copy with a concrete sprite choice
+    public RandomizerConfiguration WithRandomSprite(IEnumerable<CharacterSprite> sprites)
+    {
+        var spriteRandom = new System.Random(); // determinism is not required here, any RNG will do
+        var candidates = sprites.Where(candidate => candidate != CharacterSprite.RANDOM).ToArray();
+        var copy = (RandomizerConfiguration)MemberwiseClone();
+        copy.PropertyChanged = null;
+        copy.sprite = candidates[spriteRandom.Next(candidates.Length)];
+        return copy;
+    }
+
     public RandomizerProperties Export(Random r, bool includeDifficulty = true)
     {
         ValidateRemovalOptions();
