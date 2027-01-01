@@ -159,9 +159,9 @@ public class Program
         RoomPoolSpec? roomPoolSpec = null;
         if (configuration.RoomPoolOption == RoomPoolOption.CUSTOM)
         {
-            const string specFile = CustomRoomLoader.SpecFilename;
-            if (!RandomizerCore.Util.FileExists(specFile)) { throw new UserFacingException("Custom Room Pool Issue", $"{specFile} is missing."); }
-            roomPoolSpec = RoomPoolSpecDeserializer.FromString(RandomizerCore.Util.ReadAllTextFromFile(specFile))
+            var specFile = Path.Combine(AppContext.BaseDirectory, CustomRoomLoader.SpecFilename);
+            if (!File.Exists(specFile)) { throw new UserFacingException("Custom Room Pool Issue", $"{specFile} is missing."); }
+            roomPoolSpec = RoomPoolSpecDeserializer.FromString(File.ReadAllText(specFile))
                 ?? throw new UserFacingException("Custom Room Pool Issue", $"{specFile} is empty.");
             var folder = Path.Combine(AppContext.BaseDirectory, "Rooms");
             logger.Info($"Custom rooms folder: {folder}");

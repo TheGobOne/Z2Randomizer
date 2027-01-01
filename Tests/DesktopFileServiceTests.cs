@@ -1,5 +1,7 @@
+using CrossPlatformUI.Services;
 using Desktop.Common;
 using FluentAssertions;
+using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 
 namespace Z2Randomizer.Tests;
 
@@ -14,6 +16,20 @@ public class DesktopFileServiceTests
 
     [TestCleanup]
     public void Cleanup() => folder.Delete(recursive: true);
+
+    [TestMethod]
+    public async Task CustomRoomPoolOnlyLoadsFromBesideTheExecutable()
+    {
+        var loader = new RoomLoaderService(new DesktopFileService(folder.FullName));
+        var filename = CustomRoomLoader.SpecFilename;
+        File.WriteAllText(Path.Combine(folder.FullName, "Settings", filename), "name: Settings");
+
+        (await loader.GetRoomPoolSpec()).Should().BeNull();
+
+        File.WriteAllText(Path.Combine(folder.FullName, filename), "name: Beside executable");
+        var pool = await loader.GetRoomPoolSpec();
+        pool.Should().BeEquivalentTo(new { Name = "Beside executable" });
+    }
 
     [TestMethod]
     [DataRow("Sprites")]
