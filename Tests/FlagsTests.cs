@@ -23,8 +23,12 @@ public class FlagsTests
             BossGuardian = true,
             Seed = "123456",
             OutputFilenameTemplate = "mine",
+            CustomRoomPoolFile = "MyPool.yaml",
         };
         Assert.IsFalse(config.itemGuardianIncluded());
+
+        int originalNotifications = 0;
+        config.PropertyChanged += (_, _) => originalNotifications++;
 
         var copy = config.CopyThroughFlags();
 
@@ -33,6 +37,10 @@ public class FlagsTests
         Assert.AreEqual(config.SerializeFlags(), copy.SerializeFlags());
         Assert.AreEqual("123456", copy.Seed);
         Assert.AreEqual("mine", copy.OutputFilenameTemplate);
+        Assert.AreEqual("MyPool.yaml", copy.CustomRoomPoolFile);
+        Assert.AreEqual(0, originalNotifications);
+        copy.Seed = "654321";
+        Assert.AreEqual(0, originalNotifications);
         Assert.IsTrue(config.ItemGuardian);
         Assert.IsTrue(config.BossGuardian);
 

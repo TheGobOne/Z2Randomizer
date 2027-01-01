@@ -85,7 +85,7 @@ public class RoomPool
         SplitRooms(rooms);
         FinalizePool(palaceRooms.BundledRooms, palaceNumber, props, UsesOverriddenRoom);
         // The fallback boss rooms are added after the conversion above.
-        if (BossRooms.Count == 1 && ReferenceEquals(BossRooms[0], VanillaBossRoom)) { BossRooms[0] = WithGuardian(VanillaBossRoom); }
+        if (BossRooms.Count > 0 && ReferenceEquals(BossRooms[^1], VanillaBossRoom)) { BossRooms[^1] = WithGuardian(VanillaBossRoom); }
         if (DefaultDownBossRoom != null) { DefaultDownBossRoom = WithGuardian(DefaultDownBossRoom); }
         // Some palace styles draw the layout first and take any room that fits it. Without plain rooms to take,
         // they draw a new layout until a guardian room fits.

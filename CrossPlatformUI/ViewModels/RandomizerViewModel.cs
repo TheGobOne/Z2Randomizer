@@ -63,6 +63,7 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
     public bool HasRoomPicker => roomPickerPage.Exists;
 
     private CancellationTokenSource? customRoomRefresh;
+    private bool suppressRoomInputRefresh;
     private (string Rooms, string Spec, RoomDiagnostic[] Warnings)? acknowledgedWarnings;
     // Set when the app had to pick another pool file, until the player has seen the message.
     private RoomDiagnostic? missingPoolFile;
@@ -185,7 +186,9 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
             .CombineLatest(this.WhenAnyValue(x => x.IsLoadingCustomRooms), (hasRom, loading) => hasRom && !loading);
         ReloadRooms = ReactiveCommand.CreateFromTask(async () =>
         {
-            await RefreshRoomPoolFiles();
+            suppressRoomInputRefresh = true;
+            try { await RefreshRoomPoolFiles(); }
+            finally { suppressRoomInputRefresh = false; }
             await RefreshRoomPool(reviewAgain: true);
         }, canReload);
 
@@ -251,7 +254,7 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
             Main.Config.CustomRoomPoolFile = replacement;
         }
         this.RaisePropertyChanged(nameof(SelectedRoomPoolFile));
-        return replaceSaved;
+        return Main.Config.CustomRoomPoolFile != saved;
     }
 
     private async Task<CustomRoomSnapshot?> RefreshRoomPool(bool reviewAgain = false)
@@ -354,9 +357,17 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
             (rom, option, poolFile) => (rom, option, poolFile)).DistinctUntilChanged();
         SubscribeExtensions.Subscribe(roomInputs, async inputs =>
         {
-            // Changing the saved choice raises this again, so the refresh waits for that pass.
-            if (inputs.option == RoomPoolOption.CUSTOM && await RefreshRoomPoolFiles()) { return; }
-            _ = RefreshRoomPool();
+            if (suppressRoomInputRefresh) { return; }
+            try
+            {
+                // Changing the saved choice raises this again, so the refresh waits for that pass.
+                if (inputs.option == RoomPoolOption.CUSTOM && await RefreshRoomPoolFiles()) { return; }
+                await RefreshRoomPool();
+            }
+            catch (Exception exception)
+            {
+                NLog.LogManager.GetCurrentClassLogger().Error(exception, "Unable to refresh custom room pool.");
+            }
         })
             .DisposeWith(disposables);
 

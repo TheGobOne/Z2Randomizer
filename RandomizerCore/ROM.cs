@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Z2Randomizer.RandomizerCore.Enemy;
 using Z2Randomizer.RandomizerCore.Overworld;
@@ -2441,11 +2442,11 @@ FaceExitSide:
     }
 
     /// <summary>The bytes of bank 4 that vanilla leaves unused: the FREE "PRG4" lines in FreeSpace.s.</summary>
-    private static readonly (int Start, int End)[] Bank4FreeRanges =
-    [
-        (0x83DC, 0x8470), (0x84F0, 0x8500), (0x8508, 0x850C), (0x870E, 0x871B), (0x8817, 0x88A0), (0x8EC3, 0x9400),
-        (0x9EE0, 0xA000), (0xA3FB, 0xA440), (0xA539, 0xA640), (0xA765, 0xA900), (0xBEFD, 0xBF00), (0xBF60, 0xC000),
-    ];
+    internal static readonly (int Start, int End)[] Bank4FreeRanges =
+        Regex.Matches(Util.ReadResource("Z2Randomizer.RandomizerCore.Asm.FreeSpace.s"),
+            @"^\s*FREE\s+""PRG4""\s+\[\$([0-9A-Fa-f]+),\s*\$([0-9A-Fa-f]+)\)", RegexOptions.Multiline)
+        .Select(m => (Convert.ToInt32(m.Groups[1].Value, 16), Convert.ToInt32(m.Groups[2].Value, 16)))
+        .ToArray();
 
     /// <summary>
     /// Returns bank 4 with Harder Carock added, for the Gauntlet's copy. Bank 4 itself stays as it is, so palace 4

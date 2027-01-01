@@ -431,4 +431,15 @@ public class GauntletPalaceTests
         CollectionAssert.AreEqual(new[] { "Gauntlet", "Random" }, Enums.GpStyleList.Select(style => style.Description).TakeLast(2).ToArray());
         Assert.IsFalse(Enums.NormalPalaceStyleList.Any(style => style.Description == "Gauntlet"));
     }
+
+    [TestMethod]
+    public void Bank4FreeRangesMatchFreeSpaceAssembly()
+    {
+        var expected = new (int Start, int End)[]
+        {
+            (0x83DC, 0x8470), (0x84F0, 0x8500), (0x8508, 0x850C), (0x870E, 0x871B), (0x8817, 0x88A0), (0x8EC3, 0x9400),
+            (0x9EE0, 0xA000), (0xA3FB, 0xA440), (0xA539, 0xA640), (0xA765, 0xA900), (0xBEFD, 0xBF00), (0xBF60, 0xC000),
+        };
+        CollectionAssert.AreEqual(expected, ROM.Bank4FreeRanges);
+    }
 }

@@ -520,4 +520,23 @@ public class GuardianOptionTests
             Assert.AreEqual("", string.Join(", ", plain.Select(room => room.Name)), $"seed {seed}");
         }
     }
+
+    [TestMethod]
+    public void MirrorFallbackVanillaBossRoomBecomesBossGuardianWhenOtherBossRoomExists()
+    {
+        var rooms = LoadRooms();
+        var nonLeftBoss = rooms.BundledRooms.BossRooms(RoomGroup.V4_0)
+            .First(room => room.Enabled && room.InPoolForPalace(1) && room.CategorizeExits() != RoomExitType.DEADEND_EXIT_LEFT);
+        var props = PoolProps();
+        props.PalaceStyles = Enumerable.Repeat(PalaceStyle.MIRROR, 7).ToArray();
+        props.BossRoomsExitToPalace = Enumerable.Repeat(true, 7).ToArray();
+        props.ItemGuardian = false;
+        var spec = RoomPoolSpecDeserializer.FromString($"rooms_include:\n  - \"{nonLeftBoss.Name}\"\n")!;
+
+        var pool = new RoomPool(rooms, 1, props, spec);
+
+        Assert.IsTrue(pool.BossRooms.Count >= 2);
+        Assert.IsTrue(pool.BossRooms.Any(room => room.CategorizeExits() == RoomExitType.DEADEND_EXIT_LEFT));
+        Assert.IsTrue(pool.BossRooms.All(GuardianDoors.IsGuardianRoom));
+    }
 }

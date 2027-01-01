@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using NLog;
 using Z2Randomizer.RandomizerCore.Diagnostics;
@@ -977,14 +976,9 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     /// </summary>
     public RandomizerConfiguration CopyThroughFlags()
     {
-        var copy = new RandomizerConfiguration(SerializeFlags());
-        foreach (var field in typeof(RandomizerConfiguration).GetFields(BindingFlags.Instance | BindingFlags.NonPublic))
-        {
-            if (field.GetCustomAttribute<IgnoreInFlagsAttribute>() != null)
-            {
-                field.SetValue(copy, field.GetValue(this));
-            }
-        }
+        var copy = (RandomizerConfiguration)MemberwiseClone();
+        copy.PropertyChanged = null;
+        copy.DeserializeFlags(SerializeFlags());
         return copy;
     }
 
