@@ -22,7 +22,7 @@ public class Program
     public string? Rom { get; }
 
     [Option(ShortName = "c", Description = "Path to a file containing the JSON for a RandomizerConfiguration. See the included examples.")]
-    public string? Configuration { get; }
+    public string? Configuration { get; init; }
 
     [Option(ShortName = "o", Description = "Path to the folder to save the ROM")]
     public string? OutputPath { get; }
@@ -37,31 +37,52 @@ public class Program
     private byte[]? vanillaRomData;
     private static readonly Logger logger = LogManager.GetCurrentClassLogger();
 
+    public RandomizerConfiguration LoadConfiguration()
+    {
+        if (Configuration == null)
+        {
+            return new RandomizerConfiguration(Flags!);
+        }
+
+        var json = File.ReadAllText(Configuration);
+        var config = JsonSerializer.Deserialize(json, SerializationContext.ConfigurationReadTypeInfo)
+            ?? throw new JsonException("Expected a configuration object.");
+
+        // Reset disabled options to their flag defaults without losing non-flag settings.
+        Flags = config.SerializeFlags();
+        config.DeserializeFlags(Flags);
+        return config;
+    }
+
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Program))]
     public int OnExecute()
     {
         SetNlogLogLevel(LogLevel.Info);
 
-
-        if (Configuration == null)
+        if (Configuration != null && Flags != null)
         {
-            if (string.IsNullOrEmpty(Flags))
-            {
-                logger.Error("The flag string is required");
-                return -1;
-            }
-            configuration = new RandomizerConfiguration(Flags);
+            logger.Error("Cannot use -f and -c together. Supply either a flag string (-f) or a JSON configuration file (-c).");
+            return -1;
         }
-        else
+        if (Configuration == null && string.IsNullOrEmpty(Flags))
         {
+            logger.Error("Supply either a flag string (-f) or a JSON configuration file (-c).");
+            return -1;
+        }
+        if (Configuration != null && !File.Exists(Configuration))
+        {
+            logger.Error($"The specified Configuration file does not exist: {Configuration}");
+            return -4;
+        }
 
-            if (!File.Exists(Configuration))
-            {
-                logger.Error($"The specified Configuration file does not exist: {Configuration}");
-                return -4;
-            }
-            string configurationString = File.ReadAllText(Configuration);
-            configuration = JsonSerializer.Deserialize(configurationString, SerializationContext.ConfigurationReadTypeInfo);
+        try
+        {
+            configuration = LoadConfiguration();
+        }
+        catch (JsonException exception)
+        {
+            logger.Error($"Could not read configuration file {Configuration}: {exception.Message}");
+            return -4;
         }
 
         if (!Seed.HasValue)
@@ -69,7 +90,7 @@ public class Program
             var r = new System.Random();
             Seed = r.Next(1000000000);
         }
-        configuration!.Seed = Seed.Value.ToString();
+        configuration.Seed = Seed.Value.ToString();
 
         if (string.IsNullOrEmpty(Rom))
         {
@@ -102,10 +123,6 @@ public class Program
             return -4;
         }
 
-        if (Flags == null)
-        {
-            Flags = configuration.SerializeFlags();
-        }
         logger.Info($"Flags: {Flags}");
         logger.Info($"Rom: {Rom}");
         logger.Info($"Seed: {Seed}");
