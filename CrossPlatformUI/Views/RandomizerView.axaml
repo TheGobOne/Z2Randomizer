@@ -50,7 +50,7 @@
         <Style Selector="views|RandomizerView.CompactLayout TabItem">
             <Setter Property="MinWidth" Value="0" />
         </Style>
-        <Style Selector="views|RandomizerView.CompactLayout TabItem:selected /template/ Path#TabOutline">
+        <Style Selector="views|RandomizerView.CompactLayout TabItem:selected:not(:focus-visible) /template/ Path#TabOutline">
             <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="views|RandomizerView.CompactLayout TabItem:selected /template/ Grid#TabRoot">

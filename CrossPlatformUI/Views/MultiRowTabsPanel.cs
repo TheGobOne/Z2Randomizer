@@ -54,7 +54,10 @@ public class MultiRowTabsPanel : Panel, INavigableContainer
         if (change.Property == KeyboardNavigation.TabOnceActiveElementProperty)
         {
             // The Tab key would skip the whole strip while the selected tab is a hidden one, like Search.
-            if (change.NewValue is Control { IsVisible: false } && FirstRowContent is { } content) { KeyboardNavigation.SetTabOnceActiveElement(this, content); }
+            if (change.NewValue is Control { IsVisible: false } && FirstRowContent is { IsVisible: true } content)
+            {
+                KeyboardNavigation.SetTabOnceActiveElement(this, content);
+            }
             return;
         }
         if (change.Property != FirstRowContentProperty) return;
@@ -72,32 +75,64 @@ public class MultiRowTabsPanel : Panel, INavigableContainer
         }
     }
 
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        // At the end of the text, even Shift+Down can bubble up to the TabControl.
+        // Only plain arrows should move focus out of the search box.
+        if (e.Source == FirstRowContent && e.KeyModifiers != KeyModifiers.None && e.Key is Key.Up or Key.Down)
+        {
+            e.Handled = true;
+        }
+    }
+
     /// <summary>
-    /// The control an arrow key moves to. Left and Right go through the first row, <see cref="FirstRowContent"/> and the
-    /// second row. Up and Down go to the nearest control in another row, and only they leave <see cref="FirstRowContent"/>:
-    /// the other keys move the cursor in its text.
+    /// Left and Right go through both rows of tabs, including <see cref="FirstRowContent"/>
+    /// when it fits beside the first row. Up and Down go to the nearest control in the
+    /// adjacent row. The other keys move the cursor inside the search box.
     /// </summary>
     IInputElement? INavigableContainer.GetControl(NavigationDirection direction, IInputElement? from, bool wrap)
     {
-        List<Control> stops = [.. visibleTabs];
-        if (FirstRowContent is { IsVisible: true } content) { stops.Insert(Math.Clamp(FirstRowCount, 0, stops.Count), content); }
-        int index = from is Control control ? stops.IndexOf(control) : -1;
-        if (index < 0 || from == FirstRowContent && direction is not (NavigationDirection.Up or NavigationDirection.Down)) { return null; }
+        if (from is not null && from == FirstRowContent && direction != NavigationDirection.Down) return null;
+        if (direction == NavigationDirection.First) return visibleTabs.FirstOrDefault();
+        if (direction == NavigationDirection.Last) return visibleTabs.LastOrDefault();
+        if (from is not Control current) return null;
 
-        var bounds = stops[index].Bounds;
+        int firstRowCount = Math.Clamp(FirstRowCount, 0, visibleTabs.Count);
+        var content = FirstRowContent is { IsVisible: true } trailing ? trailing : null;
+        if (current == content)
+        {
+            return trailingOnOwnRow && firstRowCount > 0
+                ? Nearest(visibleTabs.Take(firstRowCount))
+                : Nearest(visibleTabs.Skip(firstRowCount));
+        }
+
+        int index = visibleTabs.IndexOf(current);
+        if (index < 0) return null;
+
+        var inlineContent = trailingOnOwnRow ? null : content;
+        if (direction == NavigationDirection.Up)
+        {
+            if (firstRowCount == 0) return content;
+            if (index < firstRowCount) return trailingOnOwnRow ? content : null;
+            var firstRow = visibleTabs.Take(firstRowCount);
+            return Nearest(inlineContent is null ? firstRow : firstRow.Append(inlineContent));
+        }
+
         return direction switch
         {
-            NavigationDirection.First => stops[0],
-            NavigationDirection.Last => stops[^1],
-            NavigationDirection.Left => stops.ElementAtOrDefault(index - 1),
-            NavigationDirection.Right => stops.ElementAtOrDefault(index + 1),
-            NavigationDirection.Up => Nearest(stop => stop.Bounds.Center.Y < bounds.Top),
-            NavigationDirection.Down => Nearest(stop => stop.Bounds.Center.Y > bounds.Bottom),
+            NavigationDirection.Left when index == firstRowCount && inlineContent != null => inlineContent,
+            NavigationDirection.Right when index + 1 == firstRowCount && inlineContent != null => inlineContent,
+            NavigationDirection.Left when wrap && index == 0 => visibleTabs[^1],
+            NavigationDirection.Right when wrap && index == visibleTabs.Count - 1 => visibleTabs[0],
+            NavigationDirection.Left => visibleTabs.ElementAtOrDefault(index - 1),
+            NavigationDirection.Right => visibleTabs.ElementAtOrDefault(index + 1),
+            NavigationDirection.Down when index < firstRowCount => Nearest(visibleTabs.Skip(firstRowCount)),
             _ => null,
         };
 
-        Control? Nearest(Func<Control, bool> inRow) =>
-            stops.Where(inRow).MinBy(stop => Point.Distance(stop.Bounds.Center, bounds.Center));
+        Control? Nearest(IEnumerable<Control> row) =>
+            row.MinBy(stop => Math.Abs(stop.Bounds.Center.X - current.Bounds.Center.X));
     }
 
     protected override Size MeasureOverride(Size availableSize)

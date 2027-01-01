@@ -1,8 +1,8 @@
-# Working on the CrossPlatformUI
+# Z2Randomizer UI guide
 
-The Desktop and Browser apps share an Avalonia interface. This guide covers the
-usual UI work: adding settings, choosing controls, changing the appearance, and
-adding icons.
+The desktop and browser apps share an Avalonia interface. Most changes to
+settings, views, and themes belong in `CrossPlatformUI/`. The host projects
+supply platform services such as startup, storage, and file selection.
 
 ## Contents
 
@@ -24,9 +24,6 @@ adding icons.
 
 ## 1. Project layout
 
-Most UI changes belong in `CrossPlatformUI/`. The two host projects provide
-platform services; they use the same views and controls.
-
 | Project | Purpose |
 | --- | --- |
 | `CrossPlatformUI/` | Shared views, controls, view models, styles, and resources. |
@@ -37,16 +34,14 @@ platform services; they use the same views and controls.
 | `CoreSourceGenerator/` | Generates configuration properties, flag serialization, and `ConfigFlag`. |
 
 Within the shared project, `Views/` contains screens and `Views/Tabs/` contains
-settings pages. Their view models are under `ViewModels/`. Reusable controls and
-themes live in `Controls/`; labels and tooltips live in `Lang/Resources.resx`.
-`Presets/`, `Services/`, `Converters/`, and `Behaviors/` hold their corresponding
-UI features.
+settings pages. Their view models are under `ViewModels/`. Reusable controls
+and themes live in `Controls/`. Labels and tooltips are in `Lang/Resources.resx`.
 
 ## 2. How a flag becomes a control
 
-A flag control connects to a configuration property by name. Its label, tooltip,
-options, and numeric bounds come from shared metadata, so a view usually needs
-only the flag and its layout position:
+A flag control connects to a configuration property by name. It gets its
+label, tooltip, and choices or bounds from shared metadata. In a view, set
+the `Flag` property on the control that matches the setting's type.
 
 ```xml
 <z:Z2CheckBox Flag="StartWithCandle" />
@@ -54,10 +49,10 @@ only the flag and its layout position:
 <z:Z2NumericUpDown Flag="StartingAttackLevel" />
 ```
 
-These examples use `xmlns:z="clr-namespace:CrossPlatformUI.Controls"` on the
-view's root element. The control's DataContext supplies the configuration through
-`IFlagHost`, normally `MainViewModel`. A tab with its own view model can bind its
-flag controls to `Main`.
+Declare `xmlns:z="clr-namespace:CrossPlatformUI.Controls"` on the view's root
+element to use the examples. The control gets its configuration from a
+DataContext that implements `IFlagHost`, normally `MainViewModel`. A tab
+with its own view model can bind its flag controls to `Main`.
 
 Building the project generates a `FlagRegistry` entry for each supported property.
 The controls read that metadata and synchronize with the live configuration.
@@ -65,8 +60,8 @@ The controls read that metadata and synchronize with the live configuration.
 | Property type | Control | Label and other metadata |
 | --- | --- | --- |
 | `bool` / `bool?` | `Z2CheckBox` | `Resources.<Name>` and `<Name>ToolTip`. |
-| Enum | `Z2ComboBox` | The same resource keys, plus `Enums.<Name>List`. |
-| `int` / `int?` with bounds | `Z2NumericUpDown` | `[Minimum]`, `[Maximum]`, and a label resource; pair captions are described below. |
+| Enum | `Z2ComboBox` | `Resources.<Name>`, `<Name>ToolTip`, and `Enums.<Name>List`. |
+| `int` with bounds | `Z2NumericUpDown` | `[Minimum]`, `[Maximum]`, a label resource, and optional caption and tooltip resources. See [numeric controls](#44-numeric-controls-z2numericupdown). |
 
 The configuration attributes also describe how a setting appears:
 
@@ -95,27 +90,25 @@ using RUISG = ReactiveUI.SourceGenerators;
 public partial string SearchText { get; set; }
 ```
 
-The containing view-model class is `partial`. A property that needs side effects
-can instead use a backing field and a setter that calls `RaisePropertyChanged()`.
+Declare the containing view-model class as `partial` and observable properties
+as `public` or `internal`. For a property that needs side effects, use a backing
+field and a setter that calls `RaisePropertyChanged()`.
 
-Observable helpers come from `ReactiveUI.Primitives` and the project's
-`SubscribeExtensions`. Importing `System.Reactive.Linq` introduces conflicting
-extensions. The core's separate `ReactiveAttribute` is for configuration code;
-UI view models use the `RUISG` alias above.
+Use `ReactiveUI.Primitives` and `SubscribeExtensions` for observable helpers.
+`System.Reactive.Linq` introduces conflicting extensions. The `RUISG` alias
+distinguishes the UI attribute from the core's configuration attribute.
 
 ## 4. Flag controls in detail
 
 ### 4.1 The shared contract
 
-The flag controls share a small API: `Flag` identifies the setting, while the
-DataContext provides an `IFlagHost`. `MainViewModel` implements that interface,
-and `SpriteCustomizationViewModel` forwards it to `Main`. A control without a
-compatible DataContext has no configuration to edit.
+If a control renders but fails to read or edit its setting, check its
+DataContext. `MainViewModel` implements `IFlagHost`, and
+`SpriteCustomizationViewModel` forwards the configuration through `Main`.
 
-The registry supplies labels and tooltips. `Classes` is useful for visual variants
-of a shared control; `[DifficultyOnly]` adds its class automatically. Custom
-controls such as the sprite picker and the experience-shuffle grouping have their
-own bindings rather than a `Flag` property.
+Use `Classes` for visual variants of a shared control. `[DifficultyOnly]`
+adds its class automatically. The sprite picker and the group checkbox for
+experience shuffle use custom bindings.
 
 For a dynamically built editor, `FlagControlFactory.Create(ConfigFlag)` returns
 the appropriate control, or `null` for a setting without a standard editor. This
@@ -123,8 +116,9 @@ is how search results and preset differences display the same editors as the tab
 
 ### 4.2 Checkboxes (`Z2CheckBox`)
 
-A nullable boolean has three states. Checked and unchecked mean true and false;
-the question mark means the randomizer will choose. Labels wrap to fit the page.
+A nullable boolean has three states. Checked means true, unchecked means
+false, and the question mark lets the randomizer choose. Labels wrap to fit
+the page.
 
 `Controls/Z2CheckBox.axaml` defines the checkbox appearance, including focus,
 disabled, and difficulty-only states. Its colors come from `AppPalette.axaml`.
@@ -148,9 +142,9 @@ value remains visible when disabled. The templates are in `Controls/Z2ComboBox.a
 
 #### 4.3.1 Required symbols
 
-Each enum control uses `Resources.<Name>`, `Resources.<Name>ToolTip`, and
-`Enums.<Name>List`. Missing symbols produce a build error naming the resource
-or list to add.
+An enum editor needs a label, a tooltip, and a named options list. The
+generator references those symbols directly, so the build identifies any
+missing symbol.
 
 #### 4.3.2 Shared tooltips (`[TooltipResource]`)
 
@@ -178,9 +172,8 @@ where that filtering belongs:
 ### 4.4 Numeric controls (`Z2NumericUpDown`)
 
 Numeric editors use the configuration's `[Minimum]` and `[Maximum]` attributes.
-The registry label appears underneath the field as its `Hint`. Clearing a nullable
-value selects the random state. Numerics remain editable rather than being
-automatically disabled by flag enablement rules.
+The registry label appears underneath the field as its `Hint`. You can clear a
+field while typing. If you leave it blank, the editor restores the previous value.
 
 For rows containing both numeric fields and a ComboBox, `Classes="AlignedFields"`
 on their parent Grid aligns the outlines:
@@ -195,24 +188,27 @@ on their parent Grid aligns the outlines:
 
 #### 4.4.1 Min/Max pairs
 
-Both fields in a pair carry `[UiNumericPair(nameof(partner))]`. Changing either
-end updates the other's allowed range; clearing an end restores the partner's
-configured bound.
+Both fields in a pair carry `[UiNumericPair(nameof(partner))]`. A minimum
+value raises the floor of the maximum editor, and a maximum value lowers
+the ceiling of the minimum editor. For starting Heart and Magic Containers,
+set both bounds to the same value for a fixed count. Set different bounds
+to let the generator choose a count within the inclusive range.
 
-A pair has labels for each editor, a `<Name>Caption` for the group, and a shared
-`<MinName>ToolTip`. `Z2NumericPanel` adds the group caption when an editor appears
-on its own in search results or the preset diff.
+Each editor in a pair has its own `<Name>` label. Set `<Name>Caption` on
+each end for the group caption and use `<MinName>ToolTip` for the shared
+tooltip. `Z2NumericPanel` adds the caption when an editor appears on its
+own in search results or the preset diff.
 
 ### 4.5 Text entry
 
 `Z2TextBox` is used for flags, seed, search, preset names, and output filenames.
-`Label` sits in the outline; `PlaceholderText` appears while the field is empty.
-`InnerLeftContent` and `InnerRightContent` accept icons or buttons, as in the search
-field. It otherwise uses the standard TextBox bindings and editing behavior.
+`Label` sits in the outline. `PlaceholderText` appears while the field is empty.
+Use `InnerLeftContent` and `InnerRightContent` for icons or buttons inside the
+field. Text binding and editing follow Avalonia's TextBox behavior.
 
 The theme in `Controls/Z2TextBox.axaml` provides focus and validation feedback.
-The flag-string field receives its validity border from `ThemeHelper`, so an
-invalid string stays visibly marked during editing.
+`RandomizerView.axaml` styles the flag-string border based on whether the
+current string is valid.
 
 ### 4.6 Buttons
 
@@ -230,10 +226,10 @@ and padding settings are available for toolbar actions and color swatches.
 
 ### 4.7 Semantic palette
 
-Colors are configured in [AppPalette.axaml](../CrossPlatformUI/AppPalette.axaml).
-The `Default` and `Dark` dictionaries hold theme-specific values; resources above
-them apply to both themes. There are separate roles for control states,
-validation, difficulty highlights, flag alerts, borders, and shadows.
+The `Default` and `Dark` dictionaries hold theme-specific colors. Resources
+outside them apply to both themes. The palette has separate brushes for
+control states, validation, difficulty highlights, flag alerts, borders,
+and shadows. [AppPalette.axaml](../CrossPlatformUI/AppPalette.axaml)
 
 For example, changing this resource changes the wiki-link color throughout the app:
 
@@ -248,11 +244,10 @@ of the interface theme.
 
 ## 5. Enabling and disabling controls
 
-Most enablement comes from a configuration method named after the property:
-`fooIncluded()` supplies the rule for `Foo`. The same predicate can describe
-whether a setting belongs in the flag string and whether its editor is available.
-The presence of the predicate enables this behavior; it also works for settings
-that are not serialized flags.
+In the UI, a configuration method named `fooIncluded()` controls whether
+the checkbox or combo box for `Foo` is available. If `Foo` also has
+`[ConditionallyIncludeInFlags]`, flag serialization uses the same predicate
+to decide whether to write the setting.
 
 ### 5.1 The tri-state rule: `!= false`, never `== true`
 
@@ -263,9 +258,8 @@ reuse the configuration's rule.
 
 ### 5.2 Rules the generator derives for you
 
-The generator recognizes the PascalCase property and its camelCase predicate
-without an extra UI attribute. Numerics are the exception: their editors are not
-automatically disabled.
+The generator matches a PascalCase property to its camelCase predicate.
+Numeric editors stay editable under this rule.
 
 A rule based on view-model state can use a `<Name>EnabledObservable` instead. For
 simple non-nullable UI properties, an ordinary `IsEnabled` binding also works.
@@ -274,24 +268,38 @@ random state into false; use the predicate or observable for that case.
 
 ## 6. Adding a flag, end to end
 
-1. Add the configuration field and its attributes in `RandomizerConfiguration.cs`.
-   An integer needs bounds; a Min/Max pair needs partner attributes on both fields.
-   A conditional flag also needs its `xIncluded()` predicate.
-2. Add the label and tooltip in `CrossPlatformUI/Lang/Resources.resx`. Enum and
-   boolean labels use `<Name>` and `<Name>ToolTip`; a numeric pair also has its
-   group caption. [Section 4](#4-flag-controls-in-detail) describes the differences.
+1. Add a backing field in `RandomizerConfiguration.cs` and mark it with the
+   core `[Reactive]` attribute to generate the public property the control edits.
+   Give integer fields bounds and link both ends of a Min/Max pair. For a
+   conditional flag, add `[ConditionallyIncludeInFlags]`, supply its
+   `xIncluded()` predicate, and declare the field after the flags that predicate
+   reads. Give it an explicit initializer so the decoder can restore the default
+   when the flag is omitted.
+2. Add the resources in `CrossPlatformUI/Lang/Resources.resx`. For booleans and
+   enums, use `<Name>` for the label and `<Name>ToolTip` for the default tooltip.
+   For numeric pairs, see [Min/Max pairs](#441-minmax-pairs).
 3. For an enum, add `<Name>List` to `RandomizerCore/EnumTypes.cs`, including any
    filtering specific to that setting.
 4. Add the matching `z:Z2CheckBox`, `z:Z2ComboBox`, or `z:Z2NumericUpDown` to the
    relevant tab. The examples in [section 2](#2-how-a-flag-becomes-a-control) show
-   the usual markup; normal Grid and margin attributes handle its placement.
+   the usual markup. Use normal Grid and margin attributes for placement.
+5. If the setting affects generation, resolve it in `RandomizerConfiguration.Export`
+   and use the resolved value where the feature runs. Build the desktop host
+   and check that editing the control changes the setting, including the
+   random or disabled state when applicable.
 
 ## 7. The settings search box
 
-Search opens from the box beside the top tab row. It matches the beginning of
-words in labels, tooltips, and ComboBox options, with synonyms for terms such as
-"gems" and "crystals." Multiple words narrow the results. Each result is the same
-editor used on the settings page; a newly registered flag becomes searchable
+Search opens from the box beside the top tab row. On narrow screens the box
+moves above the tabs. Tabbing into the strip focuses the selected tab or the
+active search box. Use **Left** and **Right** to move along the tabs. Use
+**Up** and **Down** to move between rows. In Search, **Left** and **Right**
+move the cursor. Press **Tab** to reach the first available result.
+
+Search matches the beginning of words in labels, tooltips, and ComboBox
+options, with synonyms for terms such as "gems" and "crystals." Multiple
+words narrow the results. Search results reuse
+the flag editors from the settings pages and include newly registered flags
 automatically. Clearing the query returns to the previous tab.
 
 The relevant files are
@@ -349,16 +357,17 @@ The shared themes also cover ordinary Avalonia controls:
 | `HyperlinkButton` | `Controls/Z2Hyperlink.axaml` |
 
 Scroll viewers support wheel and touch input, thumb dragging, and track paging.
-For a link, `HyperlinkButton.NavigateUri` provides the destination and Avalonia
-handles opening it. The `WikiLink` class applies the app's wiki-link appearance.
+Set `HyperlinkButton.NavigateUri` to the destination and use the `WikiLink`
+class for the app's wiki-link appearance. Avalonia opens the link.
 
 ## 12. App shell
 
 ### Fonts
 
-[Typography.axaml](../CrossPlatformUI/Typography.axaml) is the place to change
-font families, weights, styles, and sizes. Settings are grouped by their visual
-role rather than by the view where they happen to appear:
+[Typography.axaml](../CrossPlatformUI/Typography.axaml) defines the app font.
+Desktop windows, the browser host, and popups inherit the bundled Roboto
+family from the shared root theme. Change `Z2FontFamily` to change it across
+the app. Weights, styles, and sizes are grouped by visual role.
 
 | Role | Resource prefix |
 | --- | --- |
@@ -371,27 +380,23 @@ role rather than by the view where they happen to appear:
 | Button | `Z2Button` |
 | Tab header | `Z2Tab` |
 
-For example, a button's family, style, weight, and size are configured together:
+The button style, weight, and size use these resources.
 
 ```xml
-<FontFamily x:Key="Z2ButtonFontFamily">$Default</FontFamily>
 <FontStyle x:Key="Z2ButtonFontStyle">Normal</FontStyle>
-<FontWeight x:Key="Z2ButtonFontWeight">Normal</FontWeight>
+<FontWeight x:Key="Z2ButtonFontWeight">Medium</FontWeight>
 <x:Double x:Key="Z2ButtonFontSize">14</x:Double>
 ```
 
-`$Default` selects the host's default font. A bundled font uses an Avalonia
-resource URI, such as `avares://CrossPlatformUI/Assets/Fonts/Roboto#Roboto`.
-The file also contains heading sizes, compact input sizes, and the wide/compact
-tab sizes. This keeps font experiments in one file.
-Tab headers share their family, style, and weight across both sizes;
-`Z2TabFontSize` and `Z2CompactTabFontSize` set the wide and compact sizes.
+Tab headers share a style and weight across layouts. Set the wide and compact
+sizes through `Z2TabFontSize` and `Z2CompactTabFontSize`.
 
 ### Theme and window appearance
 
-`ThemeHelper` selects Light, Dark, or the system theme. Most appearance changes
-belong in [the palette](#47-semantic-palette), `Typography.axaml`, or a control's
-theme under `Controls/`.
+Avalonia follows the system theme by default. The Light/Dark toggle saves an
+explicit theme preference, which the app applies through `RequestedThemeVariant`.
+Most appearance changes belong in [the palette](#47-semantic-palette),
+`Typography.axaml`, or a control's theme under `Controls/`.
 
 `Z2Application.axaml` provides the window and popup surfaces, tooltips, and routed
 content presentation. `Z2WindowDecorations.axaml` provides app-drawn title bars
@@ -420,10 +425,8 @@ Navigation, filtering, selection, and cancellation remain Avalonia features.
 
 ## 15. Adding a Material Design icon
 
-Icons are small vector paths in
-[ToolbarIcons.axaml](../CrossPlatformUI/Views/ToolbarIcons.axaml). They come from
-**Pictogrammers Material Design Icons (MDI)**; the app includes only the paths it
-uses, rather than an icon catalog package.
+The app embeds individual paths from Pictogrammers Material Design Icons
+(MDI). [ToolbarIcons.axaml](../CrossPlatformUI/Views/ToolbarIcons.axaml)
 
 ### Choose the icon and add its path
 
