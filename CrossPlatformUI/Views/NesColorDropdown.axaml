@@ -1,12 +1,34 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:CrossPlatformUI.Views"
              x:Class="CrossPlatformUI.Views.NesColorDropdown"
-             Width="340" Height="40" Foreground="{DynamicResource Z2ForegroundBrush}">
-    <Grid ColumnDefinitions="108,222" Margin="16 0 0 0">
-        <TextBlock Grid.Column="0" Margin="32, 0, 8, 0" Width="97" x:Name="ControlLabel" VerticalAlignment="Center" />
+             Height="48" Foreground="{DynamicResource Z2ForegroundBrush}">
+    <UserControl.Styles>
+        <Style Selector="UniformGrid#PaletteGrid">
+            <Setter Property="Columns" Value="14" />
+        </Style>
+        <Style Selector="views|RandomizerView.PhoneLayout UniformGrid#PaletteGrid">
+            <Setter Property="Columns" Value="7" />
+        </Style>
+        <!-- Shade each swatch using its own contrast color, independent of the app theme. -->
+        <Style Selector="Button:pointerover /template/ Border#ButtonFeedback,
+                         Button:pressed /template/ Border#ButtonFeedback,
+                         Button:focus-visible /template/ Border#ButtonFeedback">
+            <Setter Property="Background" Value="{Binding $parent[Button].Foreground}" />
+            <Setter Property="Opacity" Value="0.20" />
+        </Style>
+        <Style Selector="Button:pressed /template/ Border#ButtonFeedback">
+            <Setter Property="Opacity" Value="0.32" />
+        </Style>
+        <Style Selector="UniformGrid#PaletteGrid > Button:pointerover, UniformGrid#PaletteGrid > Button:focus-visible">
+            <Setter Property="RenderTransform" Value="scale(1.1)" />
+        </Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="98,*" Margin="8,0">
+        <TextBlock Grid.Column="0" Margin="0,0,8,0" x:Name="ControlLabel" VerticalAlignment="Center" TextWrapping="Wrap" />
 
-        <Button Grid.Column="1" x:Name="SelectedButton" BorderBrush="{DynamicResource Z2ColorPickerBorderBrush}" BorderThickness="1" Width="184" Height="32" Padding="16,0" HorizontalAlignment="Left" HorizontalContentAlignment="Stretch">
-            <TextBlock x:Name="SelectedLabel" VerticalAlignment="Center" Text="Default" TextTrimming="CharacterEllipsis" />
+        <Button Grid.Column="1" x:Name="SelectedButton" BorderBrush="{DynamicResource Z2ColorPickerBorderBrush}" BorderThickness="1" Height="44" Padding="8,0" HorizontalContentAlignment="Stretch">
+            <TextBlock x:Name="SelectedLabel" VerticalAlignment="Center" Text="Default" TextWrapping="Wrap" />
         </Button>
 
         <Popup x:Name="Popup"
@@ -14,13 +36,15 @@
                Placement="Bottom"
                IsLightDismissEnabled="true">
             <Border Background="{DynamicResource Z2PaperBrush}" BorderBrush="{DynamicResource Z2ColorPickerBorderBrush}" BorderThickness="1" Padding="8">
-                <StackPanel>
-                    <Grid x:Name="PaletteGrid"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0, 8, 0, 0" Spacing="6">
-                        <Button x:Name="DefaultButton" Content="Default" Width="100" Height="32"/>
-                        <Button x:Name="RandomButton" Content="Random" Width="100" Height="32"/>
+                <Grid RowDefinitions="*,Auto">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <UniformGrid x:Name="PaletteGrid" />
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0, 8, 0, 0" Spacing="6">
+                        <Button x:Name="DefaultButton" Content="Default" Width="100" Height="44"/>
+                        <Button x:Name="RandomButton" Content="Random" Width="100" Height="44"/>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
             </Border>
         </Popup>
     </Grid>

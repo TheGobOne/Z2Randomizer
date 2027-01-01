@@ -10,8 +10,12 @@ namespace CrossPlatformUI.Views;
 
 public partial class MainView : ReactiveUserControl<MainViewModel>
 {
-    public static IValueConverter PresetDialogWidthLimit { get; } = new FuncValueConverter<double, double>(
-        hostWidth => Math.Max(0, hostWidth - 48));
+    public static IValueConverter DialogSizeLimit { get; } = new FuncValueConverter<double, double>(
+        available => Math.Max(0, available - 48));
+
+    // Keep progress messages at a stable width while allowing long filenames to expand the dialog.
+    public static IValueConverter GenerateDialogMinWidth { get; } = new FuncValueConverter<double, double>(
+        maxWidth => Math.Min(440, maxWidth));
 
     public MainView()
     {

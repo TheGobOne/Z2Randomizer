@@ -26,18 +26,21 @@
                                            DataContext="{Binding RoomDiagnostics}" />
                 <views:GenerateRomView
                     IsVisible="{Binding $parent[dialogHost:DialogHost].((vm:MainViewModel)DataContext).GenerateRomDialogOpen, Mode=TwoWay}"
-                    MinHeight="200" MinWidth="400" DataContext="{Binding GenerateRomViewModel}"/>
+                    MinWidth="{Binding $self.MaxWidth, Converter={x:Static views:MainView.GenerateDialogMinWidth}}"
+                    MaxWidth="{Binding $parent[dialogHost:DialogHost].Bounds.Width, Converter={x:Static views:MainView.DialogSizeLimit}}"
+                    MaxHeight="{Binding $parent[dialogHost:DialogHost].Bounds.Height, Converter={x:Static views:MainView.DialogSizeLimit}}"
+                    DataContext="{Binding GenerateRomViewModel}"/>
                 <views:SaveNewPresetView
                     IsVisible="{Binding $parent[dialogHost:DialogHost].((vm:MainViewModel)DataContext).SaveNewPresetDialogOpen, Mode=TwoWay}"
-                    MaxWidth="{Binding $parent[dialogHost:DialogHost].Bounds.Width, Converter={x:Static views:MainView.PresetDialogWidthLimit}}"
+                    MaxWidth="{Binding $parent[dialogHost:DialogHost].Bounds.Width, Converter={x:Static views:MainView.DialogSizeLimit}}"
                     MinHeight="200" Width="400" DataContext="{Binding SaveNewPresetViewModel}"/>
                 <views:RemovePresetView
                     IsVisible="{Binding $parent[dialogHost:DialogHost].((vm:MainViewModel)DataContext).RemovePresetDialogOpen, Mode=TwoWay}"
-                    MaxWidth="{Binding $parent[dialogHost:DialogHost].Bounds.Width, Converter={x:Static views:MainView.PresetDialogWidthLimit}}"
+                    MaxWidth="{Binding $parent[dialogHost:DialogHost].Bounds.Width, Converter={x:Static views:MainView.DialogSizeLimit}}"
                     MinHeight="160" Width="360" DataContext="{Binding RemovePresetViewModel}"/>
                 <views:UpdatePresetView
                     IsVisible="{Binding $parent[dialogHost:DialogHost].((vm:MainViewModel)DataContext).UpdatePresetDialogOpen, Mode=TwoWay}"
-                    MaxWidth="{Binding $parent[dialogHost:DialogHost].Bounds.Width, Converter={x:Static views:MainView.PresetDialogWidthLimit}}"
+                    MaxWidth="{Binding $parent[dialogHost:DialogHost].Bounds.Width, Converter={x:Static views:MainView.DialogSizeLimit}}"
                     MinHeight="160" Width="360" DataContext="{Binding UpdatePresetViewModel}"/>
             </Grid>
         </dialogHost:DialogHost.DialogContent>

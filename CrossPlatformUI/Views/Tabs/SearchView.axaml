@@ -9,15 +9,26 @@
              x:Class="CrossPlatformUI.Views.Tabs.SearchView"
              x:DataType="vmt:SearchViewModel">
     <UserControl.Styles>
+        <Style Selector="z|Z2TextBox#PhoneSearch">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="views|RandomizerView.PhoneLayout z|Z2TextBox#PhoneSearch">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
         <Style Selector="views|RandomizerView.CompactLayout StackPanel.SearchResults,
                          views|RandomizerView.CompactLayout z|Z2ComboBox /template/ StackPanel#FieldLayout">
             <Setter Property="Margin" Value="0,8" />
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,*" Margin="4">
-        <TextBlock Grid.Row="0" Text="{Binding StatusText}" Margin="4 4 4 8" TextWrapping="Wrap"/>
+    <Grid RowDefinitions="Auto,Auto,*" Margin="4">
+        <z:Z2TextBox Name="PhoneSearch" PlaceholderText="Search settings" AutomationProperties.Name="Search settings" Text="{Binding Query}">
+            <z:Z2TextBox.InnerRightContent>
+                <Button Classes="Flat" Content="Clear" Command="{Binding Clear}" IsVisible="{Binding HasQuery}" Padding="8,4" />
+            </z:Z2TextBox.InnerRightContent>
+        </z:Z2TextBox>
+        <TextBlock Grid.Row="1" Text="{Binding StatusText}" Margin="4 4 4 8" TextWrapping="Wrap"/>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding Results}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>

@@ -23,7 +23,7 @@ namespace CrossPlatformUI.ViewModels;
 public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, IActivatableViewModel
 {
     [JsonIgnore]
-    public IObservable<bool> CanGenerateObservable { get; private set; }
+    public IObservable<string> GenerationHint { get; }
 
     [RUISG.Reactive]
     public partial bool FlagsValid { get; set; } = true;
@@ -124,23 +124,20 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
                 : nameof(ThemeVariant.Dark);
         });
 
-        var seedValidObservable = Main.WhenAnyValue(x => x.Config.Seed)
-            .Select(seed => !string.IsNullOrWhiteSpace(seed))
-            .DistinctUntilChanged();
+        var generationState = this.WhenAnyValue(
+                vm => vm.Main.GenerateRomViewModel.IsRunning,
+                vm => vm.Main.RomFileViewModel.HasRomData,
+                vm => vm.FlagsValid,
+                vm => vm.Main.Config.Seed,
+                vm => vm.Main.Config.RoomPoolOption,
+                vm => vm.CustomRoomsReady,
+                GetGenerationState)
+            .DistinctUntilChanged()
+            .Replay(1)
+            .RefCount();
 
-        var customMode = Main.WhenAnyValue(x => x.Config.RoomPoolOption)
-            .Select(option => option == RoomPoolOption.CUSTOM)
-            .DistinctUntilChanged();
-        var roomsReady = customMode.CombineLatest(this.WhenAnyValue(x => x.CustomRoomsReady),
-            (isCustom, ready) => !isCustom || ready);
-
-        CanGenerateObservable = this.WhenAnyValue(vm => vm.FlagsValid).CombineLatest(
-            seedValidObservable,
-            Main.RomFileViewModel.HasRomDataObservable,
-            Main.GenerateRomViewModel.WhenAnyValue(vm => vm.IsRunning),
-            (flagsValid, seedValid, hasRom, isRunning) =>
-                flagsValid && seedValid && hasRom && !isRunning)
-            .CombineLatest(roomsReady, (canGenerate, ready) => canGenerate && ready);
+        GenerationHint = generationState.Select(state => state.Hint);
+        var canGenerate = generationState.Select(state => state.CanGenerate).DistinctUntilChanged();
 
         Generate = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -155,7 +152,7 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
             {
                 Main.GenerateRomViewModel.Open(snapshot);
             }
-        }, CanGenerateObservable);
+        }, canGenerate);
 
         var canReload = Main.RomFileViewModel.HasRomDataObservable
             .CombineLatest(this.WhenAnyValue(x => x.IsLoadingCustomRooms), (hasRom, loading) => hasRom && !loading);
@@ -189,6 +186,17 @@ public partial class RandomizerViewModel : ReactiveObject, IRoutableViewModel, I
         });
 
         this.WhenActivated(OnActivate);
+    }
+
+    private static (bool CanGenerate, string Hint) GetGenerationState(
+        bool isRunning, bool hasRom, bool flagsValid, string? seed, RoomPoolOption roomPool, bool customRoomsReady)
+    {
+        if (isRunning) return (false, "Generating…");
+        if (!hasRom) return (false, "Provide a Zelda II ROM to enable generation");
+        if (!flagsValid) return (false, "Enter a valid flag string or load a preset");
+        if (string.IsNullOrWhiteSpace(seed)) return (false, "Enter a seed or tap the dice to roll one");
+        if (roomPool == RoomPoolOption.CUSTOM && !customRoomsReady) return (false, "Check the custom room pool");
+        return (true, "Ready to generate");
     }
 
     private async Task<CustomRoomSnapshot?> RefreshRoomPool(bool reviewAgain = false)

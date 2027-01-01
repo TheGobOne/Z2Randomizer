@@ -38,7 +38,8 @@
                             <TextBlock Name="Placeholder" Text="{TemplateBinding PlaceholderText}" Opacity="0.6"
                                        VerticalAlignment="Center" IsHitTestVisible="False" IsVisible="False" />
                             <ScrollViewer Name="PART_ScrollViewer" Theme="{StaticResource Z2TextBoxScrollViewer}"
-                                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                                          HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
                                 <TextPresenter Name="PART_TextPresenter" VerticalAlignment="Center"
                                                Text="{TemplateBinding Text, Mode=TwoWay}" TextWrapping="{TemplateBinding TextWrapping}"
                                                TextAlignment="{TemplateBinding TextAlignment}" CaretIndex="{TemplateBinding CaretIndex}"
@@ -56,6 +57,12 @@
                 </Grid>
             </ControlTemplate>
         </Setter>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        <Style Selector="^[TextWrapping=Wrap]">
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" />
+        </Style>
         <Style Selector="^:empty /template/ TextBlock#Placeholder">
             <Setter Property="IsVisible" Value="True" />
         </Style>

@@ -291,8 +291,19 @@ random state into false; use the predicate or observable for that case.
 
 ## 7. The settings search box
 
-Search opens from the box beside the top tab row. On narrow screens the box
-moves above the tabs. Tabbing into the strip focuses the selected tab or the
+On phones, the first screen after ROM selection shows the flag string,
+seed, and **Generate**. **Paste Flags & Seed** accepts a message containing both
+flags and a seed. If the browser blocks clipboard access, paste directly
+into the selected field. Tap **Presets and settings**, then choose **Search**
+or a settings page from the section list. **Done** returns to the generation
+screen. The section list and the desktop tabs share the same selection.
+
+The phone layout applies below 600 units wide. It also covers short browser
+windows under 1000 units wide and 480 units tall, such as a phone in
+landscape. The generation form scrolls when space is tight.
+
+On larger screens, search opens from the box beside the top tab row. The box
+moves above the tabs when space runs out. Tabbing into the strip focuses the selected tab or the
 active search box. Use **Left** and **Right** to move along the tabs. Use
 **Up** and **Down** to move between rows. In Search, **Left** and **Right**
 move the cursor. Press **Tab** to reach the first available result.
