@@ -1,4 +1,5 @@
-﻿using Newtonsoft.Json;
+﻿using FluentAssertions;
+using Newtonsoft.Json;
 using Z2Randomizer.CommandLine.Models;
 using Z2Randomizer.RandomizerCore;
 
@@ -88,5 +89,34 @@ namespace Z2Randomizer.Tests;
                 output!.Sprite = "Link";
                 Console.WriteLine(JsonConvert.SerializeObject(output));
             }
+        }
+
+        [TestMethod]
+        [DataRow("{\"UpdatedHud\":false,\"BeamSprite\":\"DEFAULT\"}", false, BeamSprites.DEFAULT)]
+        [DataRow("{\"UpdatedHud\":true,\"BeamSprite\":\"FIRE\"}", true, BeamSprites.FIRE)]
+        public void AppliesHudAndBeamSprite(string json, bool hud, BeamSprites beam)
+        {
+            var options = JsonConvert.DeserializeObject<PlayerOptions>(json)!;
+            var config = new RandomizerConfiguration
+            {
+                UpdatedHud = !hud,
+                BeamSprite = beam == BeamSprites.FIRE ? BeamSprites.DEFAULT : BeamSprites.FIRE
+            };
+
+            new CommandLine.PlayerOptionsService().ApplyOptionsToConfiguration(options, config);
+
+            config.UpdatedHud.Should().Be(hud);
+            config.BeamSprite.Should().Be(beam);
+        }
+
+        [TestMethod]
+        public void OmittedHudAndBeamSpritePreserveConfiguration()
+        {
+            var config = new RandomizerConfiguration { UpdatedHud = false, BeamSprite = BeamSprites.FIRE };
+
+            new CommandLine.PlayerOptionsService().ApplyOptionsToConfiguration(new PlayerOptions(), config);
+
+            config.UpdatedHud.Should().BeFalse();
+            config.BeamSprite.Should().Be(BeamSprites.FIRE);
         }
     }

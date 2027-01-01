@@ -19,7 +19,7 @@ namespace Z2Randomizer.CommandLine.Models
 
         public bool RemoveFlashingUponDeath { get; set; }
 
-        public bool UpdatedHud { get; set; }
+        public bool? UpdatedHud { get; set; }
 
         public bool DisableHUDLag { get; set; }
 
@@ -42,7 +42,7 @@ namespace Z2Randomizer.CommandLine.Models
         public NesColor ShieldTunicColor { get; set; }
 
         [JsonConverter(typeof(StringEnumConverter))]
-        public BeamSprites BeamSprite { get; set; }
+        public BeamSprites? BeamSprite { get; set; }
 
         [JsonConverter(typeof(StringEnumConverter))]
         public BeepThreshold BeepThreshold { get; set; }

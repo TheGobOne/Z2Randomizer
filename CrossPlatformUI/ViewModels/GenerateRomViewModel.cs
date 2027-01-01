@@ -94,10 +94,8 @@ Seed: {config.Seed}
                     if (config.Sprite == CharacterSprite.RANDOM)
                     {
                         var spriteLoader = services.GetRequiredService<SpriteLoaderService>();
-                        var spriteRandom = new Random();
                         var sprites = await spriteLoader.Sprites.FirstAsync();
-                        var candidates = sprites.Where(sprite => sprite != CharacterSprite.RANDOM).ToArray();
-                        config.Sprite = candidates[spriteRandom.Next(candidates.Length)];
+                        config = config.WithRandomSprite(sprites);
                     }
                     var randomizer = new Hyrule(createAsm!, palaceRooms, custom?.Spec);
                     var output = await Task.Run(async () => await randomizer.Randomize(romdata, config, UpdateProgress, tokenSource.Token));

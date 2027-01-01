@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Z2Randomizer.RandomizerCore;
+﻿namespace Z2Randomizer.RandomizerCore;
 
 /// <summary>
 /// Collection of singletons representing character sprite options.
@@ -44,19 +42,4 @@ public class CharacterSprite
     //
     //     return options.ToArray();
     // }
-    // public static CharacterSprite ByIndex(int index)
-    // {
-    //     CharacterSprite[] options = Options();
-    //     if (index == options.Length - 1)
-    //     {
-    //         return Random(options);
-    //     }
-    //     return options[index];
-    // }
-
-    public static CharacterSprite Random(CharacterSprite[] options)
-    {
-        System.Random random = new();
-        return options[random.Next(options.Length - 1)];
-    }
 };
