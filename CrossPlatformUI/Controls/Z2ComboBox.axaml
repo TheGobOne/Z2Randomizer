@@ -96,6 +96,7 @@
                         <Grid ColumnDefinitions="*,Auto" Margin="{TemplateBinding Padding}">
                             <ContentPresenter Name="SelectedContent" Content="{TemplateBinding SelectionBoxItem}"
                                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              TextWrapping="Wrap"
                                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                             <Path Name="DropDownArrow" Grid.Column="1" Data="M0,0 L4,4 L8,0"

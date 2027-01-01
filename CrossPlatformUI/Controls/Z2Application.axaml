@@ -121,7 +121,8 @@
             <ControlTemplate>
                 <Border Name="ToolTipSurface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
                     <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                      ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}" />
+                                      ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                                      TextWrapping="Wrap" />
                 </Border>
             </ControlTemplate>
         </Setter>

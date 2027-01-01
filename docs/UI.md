@@ -156,7 +156,8 @@ configuration fields.
 
 An enum description can include supplementary text after a semicolon:
 `[Description("Long name;Extra info")]`. The dropdown displays that text in a
-second column. Descriptions without it use the ordinary one-line layout.
+second column. A selected value without a second column can wrap when the
+field is narrow.
 
 #### 4.3.4 Why not derive the list from the enum type?
 
@@ -298,9 +299,10 @@ move the cursor. Press **Tab** to reach the first available result.
 
 Search matches the beginning of words in labels, tooltips, and ComboBox
 options, with synonyms for terms such as "gems" and "crystals." Multiple
-words narrow the results. Search results reuse
-the flag editors from the settings pages and include newly registered flags
-automatically. Clearing the query returns to the previous tab.
+words narrow the results. Search results reuse the flag editors from the
+settings pages and include newly registered flags automatically. The result
+column is at most 310 units wide and shrinks to fit beside the scrollbar.
+Clearing the query returns to the previous tab.
 
 The relevant files are
 `Controls/FlagSearchIndex.cs`,
