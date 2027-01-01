@@ -1129,6 +1129,7 @@ Available Modes:
     chosen from your checked items.
   • With Shuffle Starting Items enabled, unchecked items may be added with a 25% chance
     each, but the total number of items will never exceed the limit.
+  • With Allow Difficulty Levels enabled, the Candle and Cross do not count towards this limit.
 
 (Note that the total number of starting items may still be below the limit, depending on
 the results of the random rolls.)

@@ -12,6 +12,23 @@ public class BundledRoomRequirementsTests
     private static readonly PalaceRooms Rooms = TestRoomFiles.LoadNonVanillaRooms();
 
     [TestMethod]
+    public void TetrisBlockClipsKeepsTraversalAndKeyAccessSeparate()
+    {
+        var requirements = Rooms.GetRoomByName("Tetris Block Clips")!.LinkRequirements;
+        RequirementType[] fairy = [FAIRY, FOUR_CONTAINERS];
+
+        requirements.AreSatisfiedBy([], RequirementTarget.EXIT, WEST, EAST).Should().BeFalse();
+        requirements.AreSatisfiedBy([GLOVE], RequirementTarget.EXIT, WEST, EAST).Should().BeTrue();
+        requirements.AreSatisfiedBy(fairy, RequirementTarget.EXIT, WEST, EAST).Should().BeTrue();
+
+        requirements.KeyIsAccessible([GLOVE], WEST).Should().BeFalse();
+        requirements.KeyIsAccessible(fairy, WEST).Should().BeFalse();
+        requirements.KeyIsAccessible([JUMP, TWO_CONTAINERS, UPSTAB], WEST).Should().BeFalse();
+        requirements.KeyIsAccessible([GLOVE, JUMP, TWO_CONTAINERS], WEST).Should().BeTrue();
+        requirements.KeyIsAccessible([GLOVE, UPSTAB], WEST).Should().BeTrue();
+    }
+
+    [TestMethod]
     public void EunosM27RequiresGloveOnlyForTravelToOrFromTheNorthElevator()
     {
         var room = Rooms.GetRoomByName("eunosRooms M27")!;
