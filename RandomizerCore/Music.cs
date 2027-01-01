@@ -295,7 +295,7 @@ internal class MusicRandomizer
         return songs;
     }
 
-    void LoadLibrariesSongs(
+    internal static void LoadLibrariesSongs(
         IEnumerable<string> libPaths,
         Func<string, IEnumerable<FtSong>> loader,
         bool includeDiverse,
@@ -303,28 +303,18 @@ internal class MusicRandomizer
     {
         foreach (var libPath in libPaths)
         {
-            string libData = File.ReadAllText(libPath, Encoding.UTF8);
-
             try
             {
+                string libData = File.ReadAllText(libPath, Encoding.UTF8);
                 songs.AddRange(loader(libData).Where(song => includeDiverse || !song.Tags.Contains("diverse")));
             }
-            catch (ParsingError ex)
+            catch (Exception ex) when (ex is ParsingError or IOException or UnauthorizedAccessException or FormatException)
             {
-                StringBuilder sb = new();
-                sb.AppendLine($"Error loading custom music from '{libPath}'");
-
-                string? atStr = ex.AtString;
-                if (atStr is not null)
-                    sb.AppendLine(atStr);
-
-                sb.AppendLine();
-
-                sb.AppendLine(ex.Message);
-                if (ex.Submessage is not null)
-                    sb.AppendLine(ex.Submessage);
-
-                throw new Exception(sb.ToString(), ex);
+                var error = ex as ParsingError;
+                string?[] details = [error?.AtString, ex.Message, error?.Submessage];
+                var message = $"Could not load '{Path.GetFileName(libPath)}'. Fix the file or move it out of the Music folder.\n\n"
+                    + string.Join("\n", details.Where(line => !string.IsNullOrWhiteSpace(line)));
+                throw new UserFacingException("Custom Music Error", message);
             }
         }
     }
