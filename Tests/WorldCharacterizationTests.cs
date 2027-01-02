@@ -670,6 +670,8 @@ public class WorldCharacterizationTests
         }
         public int NextRandom() => RNG.Next();
         public void StartGeneratedMap() => InitializeGeneratedMap();
+        internal void PaintCave(IntVector2 position, IntVector2 forward, Terrain approach)
+            => PlaceCave(position, forward, approach);
         public void PaintBorder(Terrain terrain) => FillMapBorder(terrain);
         public void SeedStripes(Terrain terrain, int nearEdgeMargin, int farEdgeMargin)
             => DrawTerrainStripes(terrain, nearEdgeMargin, farEdgeMargin);

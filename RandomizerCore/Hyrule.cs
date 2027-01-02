@@ -61,6 +61,8 @@ public class Hyrule
     private const int NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT = 100;
     // Without an item shuffle, only the containers and minor items change between attempts.
     private const int FIXED_ITEMS_ATTEMPT_LIMIT = 10;
+    // Fixed progression items can leave every shuffle with the same blockers on this terrain.
+    private const int STUCK_SHUFFLE_LIMIT = 16;
 
     // New terrain rarely saves a palace placement that failed, so give up on it early.
     private const int NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT = 2;
@@ -1511,7 +1513,6 @@ public class Hyrule
             //shuffleSmallItems(4, true);
             //shuffleSmallItems(4, false);
         }
-        bool everythingReachable;
         int rounds = 0;
         do
         {
@@ -1795,10 +1796,9 @@ public class Hyrule
             GetWorld(startLocation!).SetStart(startLocation!);
 
             int nonContinentGenerationAttempts = 0;
-            int nonTerrainShuffleAttempt = 0;
             DateTime timestamp;
             //Shuffle everything else
-            do //while (wtries < 10 && !EverythingReachable());
+            do
             {
                 //GENERATE WEST
                 if (ct.IsCancellationRequested) 
@@ -1874,10 +1874,10 @@ public class Hyrule
                 UpdateProgress(progress, ProgressEnum.SHUFFLING_ITEMS_AND_SPELLS);
 
                 //Then perform non-terrain shuffles looking for one that works.
-                nonTerrainShuffleAttempt = 0;
                 int itemShuffleLimit = props.ShuffleOverworldItems || props.ShufflePalaceItems || props.ShuffleSpellLocations
                     ? NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT : FIXED_ITEMS_ATTEMPT_LIMIT;
-                do
+                reachability.ResetStuckTracking();
+                for (int attempt = 1; attempt <= itemShuffleLimit; attempt++)
                 {
                     worlds.ForEach(i => i.ResetVisitabilityState()); // Sets all locations as unreachable
                     worlds.ForEach(i => i.ResetCollectables(props));
@@ -1890,19 +1890,20 @@ public class Hyrule
                     mazeIsland.UpdateAllReached();
                     deathMountain.UpdateAllReached();
 
-                    nonTerrainShuffleAttempt++;
-                    Diag.Retry("overworld.items", nonTerrainShuffleAttempt,
+                    Diag.Retry("overworld.items", attempt,
                         $"outer={totalReachabilityOverworldAttempts} terrain={nonContinentGenerationAttempts} limit={itemShuffleLimit}");
-                } while (nonTerrainShuffleAttempt < itemShuffleLimit && !IsEverythingReachable());
 
-                if (nonTerrainShuffleAttempt != itemShuffleLimit)
-                {
-                    break;
+                    if (IsEverythingReachable()) return true;
+                    if (reachability.ConsecutiveIdenticalFailures >= STUCK_SHUFFLE_LIMIT)
+                    {
+                        Diag.Trace("overworld.items", $"event=stuck attempt={attempt} outer={totalReachabilityOverworldAttempts} "
+                            + $"terrain={nonContinentGenerationAttempts} identical={reachability.ConsecutiveIdenticalFailures}");
+                        break;
+                    }
                 }
             } while (nonContinentGenerationAttempts < NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT);
-            everythingReachable = IsEverythingReachable();
-        } while (!everythingReachable && ++rounds < OVERWORLD_ROUND_LIMIT);
-        return everythingReachable;
+        } while (++rounds < OVERWORLD_ROUND_LIMIT);
+        return false;
     }
 
     private void GenerateTerrain(World world, string name, ref int totalAttempts, CancellationToken ct)

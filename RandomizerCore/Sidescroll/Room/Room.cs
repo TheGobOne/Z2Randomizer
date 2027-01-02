@@ -98,7 +98,8 @@ public class Room : IJsonOnDeserialized, IDeterministicHash
             {
                 X = selection.X,
                 Y = selection.Y,
-                IdByte = selection.EnemyId!.Value
+                IdByte = (primary.PalaceGroup is { } group
+                    ? EnemyIdStringParser.FromString(group, selection.Enemy) : null) ?? selection.EnemyId!.Value
             });
     }
 

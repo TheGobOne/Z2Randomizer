@@ -8,16 +8,20 @@ public class Climate
 {
     public ClimateEnum? Type { get; }
     private const float EXCESSIVELY_LARGE = 1000f;
+    /// <summary>Terrain growth distance multipliers. Smaller values spread farther after climate inversion.</summary>
     public float[] DistanceCoefficients { get; }
+    /// <summary>Controls how far the walkable tiles in front of a cave spread.</summary>
+    public float CaveEntranceDistanceCoefficient { get; private set; }
     public string Name { get; init; }
     public int SeedTerrainCount { get; set; }
     private IWeightedSampler<Terrain> weightedSampler;
 
     public Climate(string name, Dictionary<Terrain, float> distanceCoefficients, IWeightedSampler<Terrain> terrainWeights,
-        int seedTerrainCount, ClimateEnum? type = null)
+        int seedTerrainCount, ClimateEnum? type = null, float caveEntranceDistanceCoefficient = 1f)
     {
         Name = name;
         Type = type;
+        CaveEntranceDistanceCoefficient = caveEntranceDistanceCoefficient;
         // Precompute distance coefficients into a inverse list
         DistanceCoefficients = new float[Enum.GetValues<Terrain>().Length];
         for (int i = 0; i < DistanceCoefficients.Length; i++)
@@ -37,6 +41,7 @@ public class Climate
 
     public void MultiplyDistanceCoefficients(float multiplier)
     {
+        CaveEntranceDistanceCoefficient *= multiplier;
         for (int i = 0; i < DistanceCoefficients.Length; i++)
         {
             DistanceCoefficients[i] *= multiplier;
@@ -77,19 +82,23 @@ public class Climate
                 .ToDictionary(pair => (Terrain)pair.index, pair => pair.value)),
             weightedSampler.Clone(),
             SeedTerrainCount,
-            Type);
+            Type,
+            CaveEntranceDistanceCoefficient);
     }
 
     /// renamed this because Clone returning an object with different values is not great
     public Climate CloneWithInvertedDistances()
     {
+        static float Invert(float value) => value == EXCESSIVELY_LARGE ? EXCESSIVELY_LARGE : 1f / value;
+
         return new(Name,
             new Dictionary<Terrain, float>(DistanceCoefficients
                 .Select((value, index) => new { value, index })
-                .ToDictionary(pair => (Terrain)pair.index, pair => pair.value == EXCESSIVELY_LARGE ? EXCESSIVELY_LARGE : 1f / pair.value)),
+                .ToDictionary(pair => (Terrain)pair.index, pair => Invert(pair.value))),
             weightedSampler.Clone(),
             SeedTerrainCount,
-            Type);
+            Type,
+            Invert(CaveEntranceDistanceCoefficient));
     }
 
     /// <summary>

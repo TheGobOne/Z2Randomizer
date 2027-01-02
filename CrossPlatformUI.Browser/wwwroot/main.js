@@ -6,6 +6,17 @@ const BUNDLE_DOWNLOAD_SIZE = 71 * 1024 * 1024; // used for progress bar - doesn'
 const is_browser = typeof window != "undefined";
 if (!is_browser) throw new Error(`Expected to be running in a browser`);
 
+// Some mobile browsers shrink only the visual viewport for the keyboard.
+// Keep the canvas within that area without resizing the app on pinch zoom.
+const viewport = window.visualViewport;
+if (viewport) {
+    const fitKeyboard = () => {
+        document.body.style.maxHeight = viewport.scale === 1 ? `${viewport.height}px` : "";
+    };
+    viewport.addEventListener("resize", fitKeyboard);
+    fitKeyboard();
+}
+
 function showError(msg) {
     const el = document.getElementById("error-message");
     if (!el) return;

@@ -48,7 +48,6 @@ Starting items and spells: Candle, Downstab
         GpStyle = PalaceStyle.TOWER,
         RoomPoolOption = RoomPoolOption.V5_0_NO_EXPERT,
         BlockingRoomsInAnyPalace = true,
-        RemoveLongDeadEnds = true,
         RestartAtPalacesOnGameOver = true,
         Global5050JarDrop = true,
         KeyLogic = KeyLogicOption.FAIRY_OR_MAGICKEY,

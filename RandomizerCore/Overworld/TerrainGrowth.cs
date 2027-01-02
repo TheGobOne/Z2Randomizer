@@ -63,10 +63,10 @@ internal static class TerrainGrowth
     /// Existing cells survive unchanged; backing-map padding is neither read nor copied.
     /// </remarks>
     internal static OverworldMap Grow(OverworldMap map, int rows, int columns,
-        IReadOnlyList<float> distanceCoefficients, Random rng)
+        Climate climate, Random rng, IReadOnlySet<IntVector2>? caveApproachTiles = null)
     {
         var output = new OverworldMap(rows, columns);
-        var anchors = CollectAnchors(map, rows, columns, distanceCoefficients);
+        var anchors = CollectAnchors(map, rows, columns, climate, caveApproachTiles);
         const double epsilon = 1e-9;
         // Anchors are in row order. The last cell's nearest anchor limits how far away this cell's can be,
         // so only the rows within that distance are searched. The margin covers rounding and ties.
@@ -126,7 +126,7 @@ internal static class TerrainGrowth
     private readonly record struct TerrainAnchor(IntVector2 Position, Terrain Terrain, double CoefficientSquared);
 
     private static TerrainAnchor[] CollectAnchors(OverworldMap map, int rows, int columns,
-        IReadOnlyList<float> distanceCoefficients)
+        Climate climate, IReadOnlySet<IntVector2>? caveApproachTiles)
     {
         var knownTerrains = Enum.GetValues<Terrain>();
         List<TerrainAnchor> anchors = [];
@@ -136,8 +136,11 @@ internal static class TerrainGrowth
             {
                 Terrain terrain = map[y, x];
                 if (terrain == Terrain.NONE || !knownTerrains.Contains(terrain)) continue;
-                double coefficient = distanceCoefficients[(int)terrain];
-                anchors.Add(new(new(x, y), terrain, coefficient * coefficient));
+                var position = new IntVector2(x, y);
+                double coefficient = caveApproachTiles?.Contains(position) == true
+                    ? climate.CaveEntranceDistanceCoefficient
+                    : climate.DistanceCoefficients[(int)terrain];
+                anchors.Add(new(position, terrain, coefficient * coefficient));
             }
         }
         Debug.Assert(anchors.Count > 0);

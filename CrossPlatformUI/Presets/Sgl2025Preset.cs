@@ -57,7 +57,7 @@ A challenging preset focused on combat, with low XP gains and slightly lower tha
         ShuffleLifeExperience = true,
 
         AttackLevelCap = 6,
-        AttackEffectiveness = AttackEffectiveness.AVERAGE_LOW, // was AttackValues = [2, 3, 4, 6, 8, 12, 14, 16];
+        AttackEffectiveness = AttackEffectiveness.BALANCED, // was AttackValues = [2, 3, 4, 6, 8, 12, 14, 16];
         MagicEffectiveness = MagicEffectiveness.AVERAGE,
 
         //Spells

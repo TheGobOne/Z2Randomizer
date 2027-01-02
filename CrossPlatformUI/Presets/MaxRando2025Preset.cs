@@ -72,7 +72,6 @@ Very high variance in difficulty. You may start with anything from 1 Heart Conta
 
         //Spells
         ShuffleLifeRefillAmount = true,
-        ShuffleSpellLocations = true,
         DisableMagicContainerRequirements = true,
         RandomizeSpellSpellEnemy = true,
         FireOption = FireOption.RANDOM,

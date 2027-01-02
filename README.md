@@ -2,7 +2,7 @@
 
 The Zelda II Randomizer shuffles the items, palaces, enemies and maps of Zelda II: The Adventure of Link for the NES, and writes a new ROM to play. Gob Stuff adds a boss rush Great Palace, guarded items and your own room pools. It also fixes bugs that the official version still has.
 
-It is built on the `testing` branch of [initsu/Z2Randomizer](https://github.com/initsu/Z2Randomizer) (commit 86555670). It is not an official release.
+It is built on the `testing` branch of [initsu/Z2Randomizer](https://github.com/initsu/Z2Randomizer) (commit a431e070). It is not an official release.
 
 ## Download and play
 
@@ -49,30 +49,7 @@ This part is for players and also for Ellendar and initsu. The bugs are sorted b
 
 ### Bugs in 5.2.5 and in initsu's testing build
 
-Bugs marked with a commit under Fix are fixed in this fork. A bug is listed for a version only if we saw it in a run of that version or found it in its code.
-
-- 5.2.5 is Ellendar's official release. The linked lines are the same in the newest [`main`](https://github.com/Ellendar/Z2Randomizer/commit/450c5503455718067873a4b7e6d54bf39696aa2c) (checked on 2026-12-27). We made the test seeds with 5.2.5, not with `main`.
-- initsu's build is the `testing` branch. Row 34 links to [495c885e](https://github.com/initsu/Z2Randomizer/commit/495c885efea187152ebd97d87296a4a745aa5733) (and the same code is in [86555670](https://github.com/initsu/Z2Randomizer/commit/865556708152c7f6551e7b2b25303ca09b7989ea)). Row 53 links directly to `86555670`. Bugs that `testing` fixed, or that the maintainers marked as won't-fix or not bugs, are no longer listed.
-- The links go to the lines that cause the bug, in that version. A dash means that we do not claim the bug for that version.
-- Proof: "Run" means that we ran the code of that version and saw the bug. "Code" means that we only read the code.
-- Fixed in: "Beta 3" means that the fix is new in beta 3.
-
-#### Medium: a small problem, or a problem in a tool
-
-| # | Bug | Lines in 5.2.5 | Lines in initsu's build | Proof | Fix | Fixed in |
-|---|---|---|---|---|---|---|
-| 53 | **NEW** Starting at Great Palace fails at random when Shuffle GP or Palaces Can Swap Continents is set to Random, and the error message does not name those options. | - | [RandomizerConfiguration.cs 1225-1226](https://github.com/initsu/Z2Randomizer/blob/865556708152c7f6551e7b2b25303ca09b7989ea/RandomizerCore/RandomizerConfiguration.cs#L1225-L1226)<br>[Hyrule.cs 2005](https://github.com/initsu/Z2Randomizer/blob/865556708152c7f6551e7b2b25303ca09b7989ea/RandomizerCore/Hyrule.cs#L2005) | Run | - | - |
-| 34 | The command line tool cannot read `Sample.json`, the example settings file. | [Sample.json 4](https://github.com/Ellendar/Z2Randomizer/blob/5.2.5/CommandLine/Sample.json#L4)<br>[Sample.json 105](https://github.com/Ellendar/Z2Randomizer/blob/5.2.5/CommandLine/Sample.json#L105) | [Sample.json 4](https://github.com/initsu/Z2Randomizer/blob/495c885efea187152ebd97d87296a4a745aa5733/CommandLine/Sample.json#L4)<br>[Sample.json 106](https://github.com/initsu/Z2Randomizer/blob/495c885efea187152ebd97d87296a4a745aa5733/CommandLine/Sample.json#L106) | Run | [381f5436](https://github.com/TheGobOne/Z2Randomizer/commit/381f5436300c2517b6b8d9a10b9b84d8dcbf4b15) | Beta 3 |
-
-### How to repeat each bug
-
-<details>
-<summary>Show the steps</summary>
-
-- Bug 53: Start from the built-in Great Palace Ready preset in `86555670` and set Shuffle GP to Random (`g7+zg#GreMKSOBaJjJmKTBh6rAx+#Kmn5njWaAEAGARKRBeA`). Seeds 5, 7, 9, 10 and 11 fail with "Great Palace can not be in the West with the current settings." Setting both Shuffle GP and Palaces Can Swap Continents to Random (`g7+zg#GreOKSOBaJjJmKTBh6rAx+#Kmn5njWaAEAGARKRBeA`) fails 8 of the first 12 seeds. Both options are rolled without checking for a Great Palace start, and the error does not tell the player which options caused it.
-- Bug 34: Start the tool with `-c Sample.json`. It stops with "The JSON value could not be converted" for `AttackEffectiveness`. With that value changed to `"VANILLA"`, it stops the same way for `ShuffleEnemyHP`, which is now a list of choices and not true or false. With both changed to `"VANILLA"`, 5.2.5 makes the seed. initsu's build (495c885e) then stops with "The method or operation is not implemented", because the file uses the room pool checkboxes. initsu fixed that error in f58a434f.
-
-</details>
+All bugs previously listed here have been fixed in initsu's `testing` branch as of [a431e070](https://github.com/initsu/Z2Randomizer/commit/a431e070), or marked as won't-fix or not bugs by the maintainers.
 
 ## Build it yourself
 

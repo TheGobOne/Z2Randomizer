@@ -42,6 +42,7 @@ public abstract partial class World
     public Continent continentId;
     protected Climate climate;
     private GeneratedLocationPlan? generatedLocationPlan;
+    private HashSet<IntVector2>? caveApproachTiles;
     /// south encounter version will be used when Link's Y >= this
     public int northSouthEncounterSeparator { get; init; }
 
@@ -354,9 +355,15 @@ public abstract partial class World
             map[pos + d] = Terrain.MOUNTAIN;
         }
 
-        map[pos - forward] = entranceTerrain;
-        map[pos - forward + side] = entranceTerrain;
-        map[pos - forward - side] = entranceTerrain;
+        void PaintCaveApproach(IntVector2 tile)
+        {
+            map[tile] = entranceTerrain;
+            caveApproachTiles?.Add(tile);
+        }
+
+        PaintCaveApproach(pos - forward);
+        PaintCaveApproach(pos - forward + side);
+        PaintCaveApproach(pos - forward - side);
 
         map[pos] = Terrain.CAVE;
     }
@@ -470,7 +477,8 @@ public abstract partial class World
     protected bool GrowTerrain(Climate climate)
     {
         TerrainGrowthAttempts++;
-        map = TerrainGrowth.Grow(map, MapRows, MapColumns, climate.DistanceCoefficients, RNG);
+        map = TerrainGrowth.Grow(map, MapRows, MapColumns, climate, RNG, caveApproachTiles);
+        caveApproachTiles = null;
         return true;
     }
 
@@ -617,7 +625,7 @@ public abstract partial class World
 #endif
 
     [Conditional("Z2R_DIAGNOSTICS")]
-    private protected void TraceTerrainRejection(string reason, string detail = "")
+    private protected void TraceTerrainRejection(string reason, string detail = "", IReadOnlyList<Location>? unreached = null)
     {
 #if Z2R_DIAGNOSTICS
         terrainRejections ??= new();
@@ -625,6 +633,8 @@ public abstract partial class World
         terrainRejections[reason] = count;
         if (Diag.IsSample(count))
         {
+            if (unreached is not null)
+                detail = $"unreached={string.Join(",", unreached.Take(5).Select(location => location.ID))}";
             Diag.Trace("terrain.reject", $"world={continentId} biome={biome} reason={reason} count={count} {detail}".TrimEnd());
         }
 #endif
@@ -660,6 +670,10 @@ public abstract partial class World
     protected void InitializeGeneratedMap()
     {
         map = new OverworldMap(MapRows, MapColumns, Terrain.NONE);
+        // Currently only doing this for Islands West/East,
+        // but it might be useful in other places, especially for DM
+        bool useCaveGrowthFromClimate = biome == Biome.ISLANDS && continentId is Continent.WEST or Continent.EAST;
+        caveApproachTiles = useCaveGrowthFromClimate ? [] : null;
     }
 
     /// <summary>Paints the logical perimeter, leaving the interior and any backing-map padding intact.</summary>

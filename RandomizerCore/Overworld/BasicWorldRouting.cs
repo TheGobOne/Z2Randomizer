@@ -25,6 +25,13 @@ internal static class BasicWorldRouting
         IReadOnlyList<Location> roots, IEnumerable<Location> requiredLocations,
         Func<Location, IEnumerable<Location>> exits,
         bool assumeBoots = true)
+#if Z2R_DIAGNOSTICS
+        => CanReachRequiredLocations(map, rows, columns, roots, requiredLocations, exits, assumeBoots, out _);
+
+    internal static bool CanReachRequiredLocations(OverworldMap map, int rows, int columns,
+        IReadOnlyList<Location> roots, IEnumerable<Location> requiredLocations,
+        Func<Location, IEnumerable<Location>> exits, bool assumeBoots, out List<Location> unreached)
+#endif
     {
         var remaining = requiredLocations.ToList();
         var visited = new bool[rows, columns];
@@ -59,6 +66,9 @@ internal static class BasicWorldRouting
             if (y < rows - 1 && map[y + 1, x].IsWalkable(assumeBoots))    { pending.Enqueue(new(x, y + 1)); }
         } while (pending.Count > 0);
 
+#if Z2R_DIAGNOSTICS
+        unreached = remaining;
+#endif
         return remaining.Count == 0;
     }
 }

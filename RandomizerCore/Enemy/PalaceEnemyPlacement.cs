@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Z2Randomizer.RandomizerCore.Sidescroll;
+using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 
 namespace Z2Randomizer.RandomizerCore.Enemy;
@@ -86,7 +87,7 @@ internal static class PalaceEnemyPlacement
         selection.Y >= 0 && selection.Y < solidGrid.GetLength(1);
 
     /// <summary>Returns the enemies allowed by the selection that fit at its position.</summary>
-    internal static IEnumerable<T> GetEligibleEnemies<T>(Room room, bool[,] grid, RoomEnemySelection selection,
+    internal static IEnumerable<T> GetEligibleEnemies<T>(Room room, PalaceGrouping group, bool[,] grid, RoomEnemySelection selection,
         GroupedEnemies<T> enemyGroup, bool mixSizes) where T : struct, Enum
     {
         bool mix = mixSizes && selection.MixSizes != false;
@@ -97,7 +98,8 @@ internal static class PalaceEnemyPlacement
             PalaceEnemyType.Ground => enemyGroup.GroundEnemies,
             PalaceEnemyType.Flying => enemyGroup.FlyingEnemies,
             PalaceEnemyType.Generator => enemyGroup.Generators,
-            null when selection.EnemyId is { } id => [(T)Enum.ToObject(typeof(T), id)],
+            null when EnemyIdStringParser.FromString(group, selection.Enemy) is { } id =>
+                [(T)Enum.ToObject(typeof(T), id)],
             _ => [],
         };
 

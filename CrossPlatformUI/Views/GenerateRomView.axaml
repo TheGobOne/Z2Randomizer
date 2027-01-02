@@ -6,13 +6,18 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:DataType="viewModels:GenerateRomViewModel"
              x:Class="CrossPlatformUI.Views.GenerateRomView">
-    <Grid RowDefinitions="*, *, Auto">
-        <TextBlock Grid.Row="0" Margin="16 16 16 0" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding ProgressHeading}" FontSize="{DynamicResource Z2ProgressHeadingFontSize}" FontWeight="{DynamicResource Z2ProgressHeadingFontWeight}" />
-        <TextBlock Grid.Row="1" Margin="16 0 16 16" TextAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding ProgressBody}" TextWrapping="WrapWithOverflow" />
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="12" Margin="12,20">
+                <TextBlock Text="{Binding ProgressHeading}" TextAlignment="Center" TextWrapping="Wrap"
+                           FontSize="{DynamicResource Z2ProgressHeadingFontSize}" FontWeight="{DynamicResource Z2ProgressHeadingFontWeight}" />
+                <TextBlock Text="{Binding ProgressBody}" TextWrapping="Wrap" HorizontalAlignment="Center" />
+            </StackPanel>
+        </ScrollViewer>
+        <WrapPanel Grid.Row="1" HorizontalAlignment="Right" Margin="8" ItemSpacing="8" LineSpacing="4">
             <Button Content="Copy Error" IsVisible="{Binding HasError}" Command="{Binding CopyError}" />
             <Button Name="CancelGen" IsCancel="True" Focusable="True" Content="Cancel" Classes="accent" IsVisible="{Binding !IsComplete}" Command="{Binding CancelGeneration}" />
             <Button Name="CloseGen" IsDefault="True" Focusable="True" Content="Close" IsVisible="{Binding IsComplete}" Command="{Binding CancelGeneration}" />
-        </StackPanel>
+        </WrapPanel>
     </Grid>
 </UserControl>

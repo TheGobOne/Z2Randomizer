@@ -6,6 +6,7 @@ using FluentAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Z2Randomizer.RandomizerCore;
 using Z2Randomizer.RandomizerCore.Diagnostics;
+using Z2Randomizer.RandomizerCore.Overworld;
 using Z2Randomizer.RandomizerCore.Sidescroll.Palace;
 using Z2Randomizer.RandomizerCore.Sidescroll.Room;
 using Random = Z2Randomizer.RandomizerCore.Primitives.Random;
@@ -96,6 +97,37 @@ public class DiagnosticsTests
             output.ToString().Should().Contain("items=[RAFT]");
         }
         else output.ToString().Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void BasicRouting_ReportsOnlyTheFirstFiveUnreachedTargetsInOrder()
+    {
+        var world = new WorldCharacterizationTests.TestWorld(1, 7);
+        world.raft = new Location(LocationID.WEST_RAFT_TO_EAST, 30, 0, 0, Continent.WEST);
+        world.AddLocation(world.raft);
+        LocationID[] targets = [LocationID.WEST_PALACE3, LocationID.WEST_TOWN_RUTO, LocationID.WEST_PALACE1,
+            LocationID.WEST_CAVE_TROPHY, LocationID.WEST_PALACE2, LocationID.WEST_TOWN_MIDO];
+        for (int i = 0; i < targets.Length; i++)
+            world.AddLocation(new Location(targets[i], 30, i + 1, 0, Continent.WEST));
+
+        using var output = new StringWriter();
+        TextWriter original = Console.Error;
+        try
+        {
+            Console.SetError(output);
+            world.ValidateBasicRouting().Should().BeFalse();
+            for (int x = 1; x < world.MapColumns; x++) world.map[0, x] = Terrain.ROAD;
+            world.ValidateBasicRouting().Should().BeTrue();
+        }
+        finally { Console.SetError(original); }
+
+        var lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        if (Enabled)
+        {
+            lines.Should().ContainSingle().Which.Should().EndWith(
+                "reason=basic-routing count=1 unreached=WEST_PALACE3,WEST_TOWN_RUTO,WEST_PALACE1,WEST_CAVE_TROPHY,WEST_PALACE2");
+        }
+        else lines.Should().BeEmpty();
     }
 
     [TestMethod]

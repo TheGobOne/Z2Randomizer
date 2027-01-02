@@ -78,17 +78,6 @@ public partial class NesColorDropdown : UserControl
     {
         const int cols = 14, rows = 4;
         PaletteGrid.Children.Clear();
-        PaletteGrid.ColumnDefinitions.Clear();
-        PaletteGrid.RowDefinitions.Clear();
-
-        for (int i = 0; i < cols; i++)
-        {
-            PaletteGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-        }
-        for (int i = 0; i < rows; i++)
-        {
-            PaletteGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        }
 
         for (int row = 0; row < rows; row++)
         {
@@ -106,8 +95,6 @@ public partial class NesColorDropdown : UserControl
                         Margin = new Thickness(2),
                         Background = Brushes.Transparent
                     };
-                    Grid.SetRow(blank, row);
-                    Grid.SetColumn(blank, col);
                     PaletteGrid.Children.Add(blank);
                     continue;
                 }
@@ -117,6 +104,7 @@ public partial class NesColorDropdown : UserControl
                 var btn = new Button
                 {
                     Background = brush,
+                    Foreground = GetContrastBrush(brush.Color),
                     [!Button.BorderBrushProperty] = new DynamicResourceExtension("Z2ColorPickerBorderBrush"),
                     BorderThickness = new Thickness(1),
                     Margin = new Thickness(2),
@@ -128,8 +116,6 @@ public partial class NesColorDropdown : UserControl
 
                 btn.Click += OnColorClick;
 
-                Grid.SetRow(btn, row);
-                Grid.SetColumn(btn, col);
                 PaletteGrid.Children.Add(btn);
             }
         }
@@ -182,12 +168,12 @@ public partial class NesColorDropdown : UserControl
         {
             // Keep the random swatch in sync with live light/dark changes.
             randomBackgroundBinding = SelectedButton.Bind(Button.BackgroundProperty, new DynamicResourceExtension("Z2PaperBrush"));
-            randomForegroundBinding = SelectedLabel.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Z2ForegroundBrush"));
+            randomForegroundBinding = SelectedButton.Bind(Button.ForegroundProperty, new DynamicResourceExtension("Z2ForegroundBrush"));
             return;
         }
 
         var background = GetBrushFromNesColor(index == (int)NesColor.Default ? DefaultColorIndex : index);
         SelectedButton.Background = background;
-        SelectedLabel.Foreground = GetContrastBrush(background.Color);
+        SelectedButton.Foreground = GetContrastBrush(background.Color);
     }
 }

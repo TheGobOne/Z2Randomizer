@@ -60,10 +60,6 @@
 
     <ItemGroup>
         <Content Update="wwwroot/main.js" RelativePath="main#[.{fingerprint}]!.js" />
-        <!-- Avalonia supplies these paths directly, so they bypass the fingerprint pattern. -->
-        <StaticWebAsset Update="$(_AvaloniaWebAssetsFolder)avalonia.js;$(_AvaloniaWebAssetsFolder)storage.js">
-            <RelativePath>_framework/%(Filename)#[.{fingerprint}]!.js</RelativePath>
-        </StaticWebAsset>
         <!-- js65 reads embedded core resources. Exclude Asm copies left by older builds. -->
         <Content Remove="wwwroot\Asm\**" />
         <Content Remove="wwwroot\PalaceRooms.json" />

@@ -1058,6 +1058,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     public RandomizerProperties Export(Random r, bool includeDifficulty = true)
     {
         ValidateRemovalOptions();
+        ValidateGreatPalaceStart();
 
         RandomizerProperties properties = new()
         {
@@ -1903,6 +1904,17 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         }).ToArray();
     }
 
+    private void ValidateGreatPalaceStart()
+    {
+        if (startingLocation == StartingLocation.GREAT_PALACE
+            && (palacesCanSwapContinents != true || shuffleGP != true))
+        {
+            throw new UserFacingException("Impossible Start Location",
+                "Starting at Great Palace requires it to be in the West on every seed.\n\n"
+                + "Set both Allow Palaces to Swap Continents and Include Great Palace in Shuffle to On, or choose another starting location.");
+        }
+    }
+
     private void ValidateRemovalOptions()
     {
         if (lockedDoorsBlockFairy != false && removeMagicKey && (!keyLogicIncluded() || keyLogic != KeyLogicOption.KEYS_PER_PALACE_SOLVABLE))
@@ -1949,8 +1961,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
     /// Let the user know when their combination of flags will not be
     /// possible to achieve.
     /// 
-    /// For indeterminate options, we will only check that the best case
-    /// scenario should work.
+    /// Most indeterminate options only need a best-case scenario that works.
     public void CheckForFlagConflicts()
     {
         ValidateRemovalOptions();
@@ -1961,6 +1972,7 @@ public sealed partial class RandomizerConfiguration() : INotifyPropertyChanged
         }
 
         ValidateRaftLogic();
+        ValidateGreatPalaceStart();
 
         (int overworldMinorItemCount, int palaceMinorItemCount) = CountPossibleMinorItems();
         if (mixOverworldAndPalaceItemsIncluded() && mixOverworldAndPalaceItems == true)

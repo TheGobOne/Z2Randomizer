@@ -57,6 +57,60 @@ public class TerrainGrowthTests
     }
 
     [TestMethod]
+    [DataRow(Continent.WEST, Biome.ISLANDS, Terrain.GRAVE)]
+    [DataRow(Continent.EAST, Biome.ISLANDS, Terrain.GRAVE)]
+    [DataRow(Continent.DM, Biome.ISLANDS, Terrain.MOUNTAIN)]
+    [DataRow(Continent.WEST, Biome.COASTAL_ISLANDS, Terrain.MOUNTAIN)]
+    public void Growth_OnlyWestAndEastIslandsUseTheCaveEntranceCoefficient(
+        Continent continent, Biome biome, Terrain expectedGrowth)
+    {
+        var world = new TestWorld(5, 7) { continentId = continent, biome = biome };
+        world.StartGeneratedMap();
+        world.PaintCave(new(3, 1), IntVector2.NORTH, Terrain.GRAVE);
+        var climate = Climate(grassDistance: 2, caveEntranceDistance: 0.8f);
+        climate.DistanceCoefficients[(int)Terrain.GRAVE] = 3;
+        climate.DistanceCoefficients[(int)Terrain.MOUNTAIN] = 1;
+
+        // Each approach tile competes with an equally distant mountain for the next row.
+        for (int x = 2; x <= 4; x++) world.map[4, x] = Terrain.MOUNTAIN;
+        world.GrowWithClimate(climate);
+
+        for (int x = 2; x <= 4; x++)
+        {
+            world.map[2, x].Should().Be(Terrain.GRAVE);
+            world.map[3, x].Should().Be(expectedGrowth);
+        }
+        climate.DistanceCoefficients[(int)Terrain.GRAVE].Should().Be(3);
+    }
+
+    [TestMethod]
+    public void Climate_ClonesInvertsAndScalesCaveEntranceDistanceIndependentlyOfGrass()
+    {
+        var source = Climate(grassDistance: 3, caveEntranceDistance: 2);
+        var clone = source.Clone();
+        clone.MultiplyDistanceCoefficients(4);
+
+        source.CaveEntranceDistanceCoefficient.Should().Be(2);
+        clone.CaveEntranceDistanceCoefficient.Should().Be(8);
+        source.CloneWithInvertedDistances().CaveEntranceDistanceCoefficient.Should().Be(0.5f);
+    }
+
+    [TestMethod]
+    public void Growth_RetryDoesNotUseThePreviousCaveApproachPositions()
+    {
+        var world = new TestWorld(5, 7) { continentId = Continent.WEST, biome = Biome.ISLANDS };
+        world.StartGeneratedMap();
+        world.PaintCave(new(3, 1), IntVector2.NORTH, Terrain.GRAVE);
+
+        world.StartGeneratedMap();
+        world.map[2, 3] = Terrain.GRAVE;
+        world.map[2, 6] = Terrain.MOUNTAIN;
+        world.GrowWithClimate(Climates.Create(Continent.WEST, ClimateEnum.SCRUBLAND));
+
+        world.map[2, 4].Should().Be(Terrain.MOUNTAIN, "ordinary grave terrain keeps its Scrubland growth rate");
+    }
+
+    [TestMethod]
     public void Growth_TiesUseSeededRandomnessAndRemainReproducible()
     {
         var outcomes = new HashSet<Terrain>();
@@ -84,7 +138,10 @@ public class TerrainGrowthTests
         for (int seed = 0; seed < 40; seed++)
         {
             var random = new System.Random(seed);
-            var coefficients = Enum.GetValues<Terrain>().Select(_ => 0.5f + random.NextSingle()).ToArray();
+            var climate = new Climate("Random",
+                terrains.ToDictionary(t => t, _ => 0.5f + random.NextSingle()),
+                new TableWeightedRandom<Terrain>(terrains.Select(t => (t, 1)).ToArray()), 0);
+            var coefficients = climate.DistanceCoefficients;
             var map = new OverworldMap(rows, columns, Terrain.NONE);
             List<(int X, int Y, Terrain Terrain)> anchors = [];
             for (int i = 0; i <= seed * 3; i++)
@@ -94,7 +151,7 @@ public class TerrainGrowthTests
                 anchors.Add((x, y, map[y, x] = terrains[random.Next(terrains.Length)]));
             }
 
-            var grown = TerrainGrowth.Grow(map, rows, columns, coefficients, new Random(seed));
+            var grown = TerrainGrowth.Grow(map, rows, columns, climate, new Random(seed));
 
             double Distance((int X, int Y, Terrain Terrain) anchor, int x, int y) => coefficients[(int)anchor.Terrain]
                 * Math.Sqrt((anchor.X - x) * (anchor.X - x) + (anchor.Y - y) * (anchor.Y - y));
@@ -251,7 +308,7 @@ public class TerrainGrowthTests
         var before = Snapshot(map);
         var coefficients = climate.DistanceCoefficients.ToArray();
 
-        var result = TerrainGrowth.Grow(map, 1, 7, climate.DistanceCoefficients, new Random(42));
+        var result = TerrainGrowth.Grow(map, 1, 7, climate, new Random(42));
 
         result.Should().NotBeSameAs(map);
         result[0, 2].Should().Be(Terrain.FOREST);
@@ -268,9 +325,11 @@ public class TerrainGrowthTests
         return world;
     }
 
-    private static Climate Climate(int seedCount = 5, float grassDistance = 1, int forestWeight = 1)
+    private static Climate Climate(int seedCount = 5, float grassDistance = 1, int forestWeight = 1,
+        float caveEntranceDistance = 1)
         => new("Growth fixture", new() { [Terrain.GRASS] = grassDistance, [Terrain.FOREST] = 1 },
-            new TableWeightedRandom<Terrain>(new[] { (Terrain.GRASS, 1), (Terrain.FOREST, forestWeight) }), seedCount);
+            new TableWeightedRandom<Terrain>(new[] { (Terrain.GRASS, 1), (Terrain.FOREST, forestWeight) }),
+            seedCount, caveEntranceDistanceCoefficient: caveEntranceDistance);
 
     private static Terrain[] Snapshot(OverworldMap map)
         => (from y in Enumerable.Range(0, map.GetLength(0))
