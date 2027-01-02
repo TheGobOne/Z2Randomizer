@@ -15,6 +15,39 @@ namespace Z2Randomizer.Tests;
 public class PalaceTests
 {
     [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(null, true)]
+    [DataRow(true, false)]
+    [DataRow(true, null)]
+    public void GreatPalaceStartRequiresBothShuffleOptionsEnabled(bool? swapContinents, bool? shuffleGP)
+    {
+        var config = new RandomizerConfiguration
+        {
+            StartingLocation = StartingLocation.GREAT_PALACE,
+            PalacesCanSwapContinents = swapContinents,
+            ShuffleGP = shuffleGP,
+        };
+
+        config.Invoking(c => c.CheckForFlagConflicts()).Should().Throw<UserFacingException>()
+            .WithMessage("*Starting at Great Palace*");
+        config.Invoking(c => c.Export(new Random(42))).Should().Throw<UserFacingException>()
+            .WithMessage("*Starting at Great Palace*");
+    }
+
+    [TestMethod]
+    public void GreatPalaceStartAllowsGuaranteedWesternPlacement()
+    {
+        var config = new RandomizerConfiguration
+        {
+            StartingLocation = StartingLocation.GREAT_PALACE,
+            PalacesCanSwapContinents = true,
+            ShuffleGP = true,
+        };
+
+        config.Invoking(c => c.CheckForFlagConflicts()).Should().NotThrow();
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void PalaceSwapKeepsRevealRequirementsAtTheLocation(bool startAtGreatPalace)
