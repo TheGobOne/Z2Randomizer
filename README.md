@@ -45,7 +45,7 @@ The fork also has everything in initsu's testing build, such as Keys Per Palace,
 
 ## Fixes
 
-This part is for players and also for Ellendar and initsu. The bugs are sorted by how serious we think they are, with the most serious first. Each bug keeps its number, so the numbers are not in order.
+This part is for players and also for Ellendar and initsu.
 
 ### Bugs in 5.2.5 and in initsu's testing build
 

@@ -81,8 +81,8 @@ Use a custom room pool
 
 Change RoomPoolOption in settings.json to "CUSTOM" and rerun the -c
 command. You can also use a flag string with Palaces > Room Pool set to
-Custom in the desktop app. Z2R reads RoomPools/CustomRoomPool.yaml beside
-the executable when run from the extracted folder. To use another file in
+Custom in the desktop app. Z2R reads RoomPools/CustomRoomPool.yaml only
+from the folder containing the executable. To use another file in
 RoomPools/, set "CustomRoomPoolFile" in settings.json to its name. Edit or
 replace the pool file to choose groups, include or exclude individual
 rooms, or set room overrides.

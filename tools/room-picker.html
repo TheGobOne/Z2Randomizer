@@ -155,10 +155,10 @@
           status.textContent = [`${file.name} has no rooms that this page can pick, so nothing was loaded.`, ...result.notes].join(' ');
           return;
         }
-        // Saving over a file that has group rules or skipped custom rooms would lose them, so only a lossless plain list keeps its file name.
-        const isPlainList = Object.keys(pool).every(key => ['name', 'description', 'version', 'rooms_include'].includes(key));
-        fileName = isPlainList && result.notes.length === 0 ? file.name : 'My Room Pool.yaml';
-        if (pool.name) { poolName = pool.name; }
+        // Saving over a file that has group rules, version metadata, or skipped custom rooms would lose them, so only a lossless plain list keeps its file name.
+        const isPlainList = Object.keys(pool).every(key => ['name', 'description', 'rooms_include'].includes(key));
+        fileName = isPlainList && result.notes.length === 0 ? file.name : file.name.replace(/(\.ya?ml)?$/i, ' (copy).yaml');
+        poolName = pool.name || 'My Room Pool';
         descriptionBox.value = (pool.description ?? '').replace(/\s+/g, ' ').trim();
         localStorage.setItem('z2r-room-description', descriptionBox.value);
         picked.clear();

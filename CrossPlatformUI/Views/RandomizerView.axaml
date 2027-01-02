@@ -189,7 +189,7 @@
       <ScrollViewer Name="Setup" HorizontalScrollBarVisibility="Disabled">
         <Grid Name="Toolbar" ColumnDefinitions="2*,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
             <z:Z2TextBox Name="FlagInputTextBox" PlaceholderText="Paste Flags Here" PastingFromClipboard="PasteFlags"
-                         Classes.invalidFlags="{Binding !FlagsValid}" Label="Flag String" Text="{Binding FlagInput}" />
+                         Classes.invalidFlags="{Binding !FlagsValid}" Text="{Binding FlagInput}" />
             <z:Z2TextBox Name="SeedInputTextBox" PlaceholderText="Paste Seed Here" Label="Seed" Text="{Binding Seed}">
                 <z:Z2TextBox.InnerRightContent>
                     <Button Name="RerollSeedButton" ToolTip.Tip="Generate a random number as your Seed" AutomationProperties.Name="Roll a random seed" Classes="Flat" Width="{Binding $self.Bounds.Height}"

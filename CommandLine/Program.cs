@@ -166,9 +166,9 @@ public class Program
         {
             // Only the file name is used, so the setting cannot point outside the RoomPools folder.
             var specName = Path.GetFileName(configuration.CustomRoomPoolFile);
-            var specFile = Path.Combine(CustomRoomLoader.SpecFolder, specName);
-            if (!RandomizerCore.Util.FileExists(specFile)) { throw new UserFacingException("Custom Room Pool Issue", $"{specFile} is missing."); }
-            roomPoolSpec = RoomPoolSpecDeserializer.FromString(RandomizerCore.Util.ReadAllTextFromFile(specFile))
+            var specFile = Path.Combine(AppContext.BaseDirectory, CustomRoomLoader.SpecFolder, specName);
+            if (!File.Exists(specFile)) { throw new UserFacingException("Custom Room Pool Issue", $"{specFile} is missing."); }
+            roomPoolSpec = RoomPoolSpecDeserializer.FromString(File.ReadAllText(specFile))
                 ?? throw new UserFacingException("Custom Room Pool Issue", $"{specFile} is empty.");
             var folder = Path.Combine(AppContext.BaseDirectory, "Rooms");
             logger.Info($"Custom rooms folder: {folder}");
