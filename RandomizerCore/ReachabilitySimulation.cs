@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text;
 using Z2Randomizer.RandomizerCore.Diagnostics;
 using Z2Randomizer.RandomizerCore.Overworld;
 
@@ -12,6 +13,14 @@ internal sealed class ReachabilitySimulation(Func<IEnumerable<Location>> itemLoc
 {
     private int accessibleMagicContainers;
     private int accessibleHeartContainers;
+    private string? lastFailureSignature;
+    internal int ConsecutiveIdenticalFailures { get; private set; }
+
+    internal void ResetStuckTracking()
+    {
+        lastFailureSignature = null;
+        ConsecutiveIdenticalFailures = 0;
+    }
 
 #if Z2R_DIAGNOSTICS
     private string? lastReachabilityFailure;
@@ -113,19 +122,19 @@ internal sealed class ReachabilitySimulation(Func<IEnumerable<Location>> itemLoc
         if (gettableItems.TrackedItems.Any(item => !gettableItems[item]))
         {
             failures++;
-            EmitReachabilityFailure(worlds, props, gettableItems, failures, "items", reachableLocationsCount, wh, eh, dm, mi);
+            RecordReachabilityFailure(worlds, props, gettableItems, failures, "items", reachableLocationsCount, wh, eh, dm, mi);
             return false;
         }
         if (accessibleMagicContainers != props.MaxMagicContainers)
         {
             failures++;
-            EmitReachabilityFailure(worlds, props, gettableItems, failures, "magic", reachableLocationsCount, wh, eh, dm, mi);
+            RecordReachabilityFailure(worlds, props, gettableItems, failures, "magic", reachableLocationsCount, wh, eh, dm, mi);
             return false;
         }
         if (accessibleHeartContainers < props.MaxHearts)
         {
             failures++;
-            EmitReachabilityFailure(worlds, props, gettableItems, failures, "hearts", reachableLocationsCount, wh, eh, dm, mi);
+            RecordReachabilityFailure(worlds, props, gettableItems, failures, "hearts", reachableLocationsCount, wh, eh, dm, mi);
             return false;
         }
         if (accessibleHeartContainers > props.MaxHearts)
@@ -141,7 +150,7 @@ internal sealed class ReachabilitySimulation(Func<IEnumerable<Location>> itemLoc
         if (!requiredLocationsReachable)
         {
             failures++;
-            EmitReachabilityFailure(worlds, props, gettableItems, failures, "locations", reachableLocationsCount, wh, eh, dm, mi);
+            RecordReachabilityFailure(worlds, props, gettableItems, failures, "locations", reachableLocationsCount, wh, eh, dm, mi);
             return false;
         }
 
@@ -154,11 +163,12 @@ internal sealed class ReachabilitySimulation(Func<IEnumerable<Location>> itemLoc
             if (!location.Reachable || !palace.CanBeat(props, finalInventory))
             {
                 failures++;
-                EmitReachabilityFailure(worlds, props, gettableItems, failures, $"palace-{palace.Number}", reachableLocationsCount, wh, eh, dm, mi);
+                RecordReachabilityFailure(worlds, props, gettableItems, failures, $"palace-{palace.Number}", reachableLocationsCount, wh, eh, dm, mi);
                 return false;
             }
         }
 
+        ResetStuckTracking();
 #if Z2R_DIAGNOSTICS
         lastReachabilityFailure = null;
         consecutiveReachabilityFailures = 0;
@@ -166,6 +176,33 @@ internal sealed class ReachabilitySimulation(Func<IEnumerable<Location>> itemLoc
         Diag.Trace("reach", $"event=success reachable={reachableLocationsCount}/"
             + $"{west.AllLocations.Count + east.AllLocations.Count + mountain.AllLocations.Count + maze.AllLocations.Count}");
         return true;
+    }
+
+    private void RecordReachabilityFailure(IReadOnlyList<World> worlds, RandomizerProperties props, GettableItemSet gettableItems,
+        int failures, string failureClass, int reachableLocations, int wh, int eh, int dm, int mi)
+    {
+        var locations = itemLocations().OrderBy(location => location.Name, StringComparer.Ordinal).ToList();
+        var signature = new StringBuilder();
+        signature.Append($"{failureClass}|{reachableLocations}|{wh},{eh},{dm},{mi}|{accessibleHeartContainers},{accessibleMagicContainers}|");
+        signature.AppendJoin(',', gettableItems.TrackedItems.Where(item => !gettableItems[item]).Order());
+
+        // Equal counts can hide a different placement, even in two slots of the same palace or town.
+        // Minor replacements can vary without changing progression.
+        foreach (var location in locations)
+        {
+            var items = location.GetAllCollectables();
+            for (int slot = 0; slot < items.Count; slot++)
+            {
+                if (!items[slot].IsMinorItem())
+                    signature.Append($"|{items[slot]}@{location.ID}:{slot}");
+            }
+        }
+        signature.Append('|').AppendJoin(',', locations.Where(location => !location.Reachable).Select(location => location.Name));
+
+        string current = signature.ToString();
+        ConsecutiveIdenticalFailures = current == lastFailureSignature ? ConsecutiveIdenticalFailures + 1 : 1;
+        lastFailureSignature = current;
+        EmitReachabilityFailure(worlds, props, gettableItems, failures, failureClass, reachableLocations, wh, eh, dm, mi);
     }
 
     /// <summary>

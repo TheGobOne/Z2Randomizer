@@ -57,6 +57,8 @@ public class Hyrule
     //It will also increase the number of seeds that have more arcane solutions, where only a specific item route works.
     //This was originally set to 10, but increasing it to 100 massively reduces the number of extremely degenerate caldera and mountain generation times
     private const int NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT = 100;
+    // Fixed progression items can leave every shuffle with the same blockers on this terrain.
+    private const int STUCK_SHUFFLE_LIMIT = 16;
 
     private const int NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT = 10;
 
@@ -1444,7 +1446,7 @@ public class Hyrule
             //shuffleSmallItems(4, true);
             //shuffleSmallItems(4, false);
         }
-        do //while (!EverythingReachable()) ;
+        while (true)
         {
             totalReachabilityOverworldAttempts++;
             Diag.Retry("overworld.retry", totalReachabilityOverworldAttempts, "event=begin loop=outer");
@@ -1726,10 +1728,9 @@ public class Hyrule
             GetWorld(startLocation!).SetStart(startLocation!);
 
             int nonContinentGenerationAttempts = 0;
-            int nonTerrainShuffleAttempt = 0;
             DateTime timestamp;
             //Shuffle everything else
-            do //while (wtries < 10 && !EverythingReachable());
+            do
             {
                 //GENERATE WEST
                 if (ct.IsCancellationRequested) 
@@ -1845,8 +1846,8 @@ public class Hyrule
                 UpdateProgress(progress, ProgressEnum.SHUFFLING_ITEMS_AND_SPELLS);
 
                 //Then perform non-terrain shuffles looking for one that works.
-                nonTerrainShuffleAttempt = 0;
-                do
+                reachability.ResetStuckTracking();
+                for (int attempt = 1; attempt <= NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT; attempt++)
                 {
                     worlds.ForEach(i => i.ResetVisitabilityState()); // Sets all locations as unreachable
                     worlds.ForEach(i => i.ResetCollectables(props));
@@ -1859,17 +1860,19 @@ public class Hyrule
                     mazeIsland.UpdateAllReached();
                     deathMountain.UpdateAllReached();
 
-                    nonTerrainShuffleAttempt++;
-                    Diag.Retry("overworld.items", nonTerrainShuffleAttempt,
+                    Diag.Retry("overworld.items", attempt,
                         $"outer={totalReachabilityOverworldAttempts} terrain={nonContinentGenerationAttempts} limit={NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT}");
-                } while (nonTerrainShuffleAttempt < NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT && !IsEverythingReachable());
 
-                if (nonTerrainShuffleAttempt != NON_TERRAIN_SHUFFLE_ATTEMPT_LIMIT)
-                {
-                    break;
+                    if (IsEverythingReachable()) return;
+                    if (reachability.ConsecutiveIdenticalFailures >= STUCK_SHUFFLE_LIMIT)
+                    {
+                        Diag.Trace("overworld.items", $"event=stuck attempt={attempt} outer={totalReachabilityOverworldAttempts} "
+                            + $"terrain={nonContinentGenerationAttempts} identical={reachability.ConsecutiveIdenticalFailures}");
+                        break;
+                    }
                 }
             } while (nonContinentGenerationAttempts < NON_CONTINENT_SHUFFLE_ATTEMPT_LIMIT);
-        } while (!IsEverythingReachable());
+        }
     }
 
     private async void UpdateProgress(Func<string, Task> progress, ProgressEnum v)
