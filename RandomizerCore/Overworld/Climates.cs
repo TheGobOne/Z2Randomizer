@@ -35,7 +35,8 @@ public static class Climates
             ( Terrain.ROAD, 1 ),
         ]),
         30,
-        ClimateEnum.CLASSIC
+        ClimateEnum.CLASSIC,
+        caveEntranceDistanceCoefficient: 1f
     );
 
     private static readonly Climate VANILLA_WEIGHTED_WEST = new(
@@ -68,7 +69,8 @@ public static class Climates
             ( Terrain.ROAD, 328 ),
         ]),
         30,
-        ClimateEnum.VANILLA_WEIGHTED
+        ClimateEnum.VANILLA_WEIGHTED,
+        caveEntranceDistanceCoefficient: 1f
     );
 
     private static readonly Climate VANILLA_WEIGHTED_EAST = new(
@@ -101,7 +103,8 @@ public static class Climates
             ( Terrain.ROAD, 128 ),
         ]),
         30,
-        ClimateEnum.VANILLA_WEIGHTED
+        ClimateEnum.VANILLA_WEIGHTED,
+        caveEntranceDistanceCoefficient: 1f
     );
 
     private static readonly Climate CHAOS = new(
@@ -136,7 +139,8 @@ public static class Climates
             ( Terrain.ROAD, 5 ),
         ]),
         300,
-        ClimateEnum.CHAOS
+        ClimateEnum.CHAOS,
+        caveEntranceDistanceCoefficient: 1f
     );
 
     private static readonly Climate WETLANDS = new(
@@ -171,7 +175,8 @@ public static class Climates
             ( Terrain.ROAD, 3 ),
         ]),
         30,
-        ClimateEnum.WETLANDS
+        ClimateEnum.WETLANDS,
+        caveEntranceDistanceCoefficient: 1f
     );
 
     private static readonly Climate SCRUBLAND = new(
@@ -206,7 +211,8 @@ public static class Climates
             ( Terrain.ROAD, 2 ),
         ]),
         30,
-        ClimateEnum.SCRUBLAND
+        ClimateEnum.SCRUBLAND,
+        caveEntranceDistanceCoefficient: 1f
     );
 
     //Scrubland is basically the most degenerate case for DM. Lots of low-growing terrain creates a bunch of tiny,
@@ -244,7 +250,8 @@ public static class Climates
             ( Terrain.ROAD, 2 ),
         ]),
         30,
-        ClimateEnum.SCRUBLAND
+        ClimateEnum.SCRUBLAND,
+        caveEntranceDistanceCoefficient: 1f
     );
 
     private static readonly Climate GREAT_LAKES = new(
@@ -279,7 +286,8 @@ public static class Climates
             ( Terrain.ROAD, 5 ),
        ]),
        30,
-       ClimateEnum.GREAT_LAKES
+       ClimateEnum.GREAT_LAKES,
+       caveEntranceDistanceCoefficient: 1.5f
    );
 
     /// <summary>Creates a world-owned climate with the biome's seed limit and continent's water rules.</summary>

@@ -43,6 +43,7 @@ public abstract partial class World
             this.destination = destination;
             locations = world.AllLocations.Concat(world.RemovedLocations).ToArray();
             var previousMap = world.map;
+            var previousCaveApproachTiles = world.caveApproachTiles;
             var previousVisitation = world.visitation;
             var previousPlacementFilter = world.walkableTerrains;
             var previousSeedFilter = world.randomTerrainFilter;
@@ -53,6 +54,7 @@ public abstract partial class World
             restoreWorld = () =>
             {
                 world.map = previousMap;
+                world.caveApproachTiles = previousCaveApproachTiles;
                 world.visitation = previousVisitation;
                 world.walkableTerrains = previousPlacementFilter;
                 world.randomTerrainFilter = previousSeedFilter;
@@ -65,6 +67,7 @@ public abstract partial class World
             // Copies only terrain/visitation data. Location/Town/Palace graphs and the
             // ROM remain the original objects. New generation replaces this map copy.
             world.map = previousMap?.Clone()!;
+            world.caveApproachTiles = null;
             world.visitation = (bool[,]?)previousVisitation?.Clone()!;
             world.walkableTerrains = previousPlacementFilter?.ToList()!;
             world.randomTerrainFilter = previousSeedFilter?.ToList()!;
