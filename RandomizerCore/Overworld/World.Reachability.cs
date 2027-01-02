@@ -18,8 +18,14 @@ public abstract partial class World
 
     private protected bool ValidateBasicRouting(IReadOnlyList<Location> roots, IEnumerable<Location> targets, bool assumeBoots = true)
     {
+#if Z2R_DIAGNOSTICS
+        bool reachable = BasicWorldRouting.CanReachRequiredLocations(map, MapRows, MapColumns, roots, targets,
+            GetLocalConnectionExits, assumeBoots, out var unreached);
+        if (!reachable) TraceTerrainRejection("basic-routing", unreached: unreached);
+#else
         bool reachable = BasicWorldRouting.CanReachRequiredLocations(map, MapRows, MapColumns, roots, targets, GetLocalConnectionExits, assumeBoots);
         if (!reachable) TraceTerrainRejection("basic-routing");
+#endif
         return reachable;
     }
 

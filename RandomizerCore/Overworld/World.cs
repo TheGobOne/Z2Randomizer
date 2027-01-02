@@ -617,7 +617,7 @@ public abstract partial class World
 #endif
 
     [Conditional("Z2R_DIAGNOSTICS")]
-    private protected void TraceTerrainRejection(string reason, string detail = "")
+    private protected void TraceTerrainRejection(string reason, string detail = "", IReadOnlyList<Location>? unreached = null)
     {
 #if Z2R_DIAGNOSTICS
         terrainRejections ??= new();
@@ -625,6 +625,8 @@ public abstract partial class World
         terrainRejections[reason] = count;
         if (Diag.IsSample(count))
         {
+            if (unreached is not null)
+                detail = $"unreached={string.Join(",", unreached.Take(5).Select(location => location.ID))}";
             Diag.Trace("terrain.reject", $"world={continentId} biome={biome} reason={reason} count={count} {detail}".TrimEnd());
         }
 #endif

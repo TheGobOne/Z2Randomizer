@@ -137,7 +137,7 @@ the retry and failure lines across tags.
 | `overworld.connector` | Connector rejection loop, current/other endpoint and excluded continents |
 | `overworld.terrain` | Terrain round, retry limit and each continent's `AllReached` value |
 | `terrain`, `terrain.retry` | Continent terraform begin/end, cumulative attempts and retry limit |
-| `terrain.reject` | Sampled connector, routing, cave-exit and map-size failures by continent and biome. `encoding-retry` reports an oversized map that will be regenerated inside the same Terraform call. `map-too-large` reports a rejected final encoding. Both include byte count and capacity. |
+| `terrain.reject` | Sampled connector, routing, cave-exit and map-size failures by continent and biome. For `basic-routing`, `unreached` lists the first five unreachable location IDs in target order, or all of them if fewer. `encoding-retry` reports an oversized map that will be regenerated inside the same Terraform call. `map-too-large` reports a rejected final encoding. Both include byte count and capacity. |
 | `terrain.visitation` | Explicitly requested visitation dump |
 | `overworld.items` | Item/spell shuffle attempt, limit, overworld and terrain round |
 | `reach` | Failure class, consecutive count, per-continent reachability, heart/magic counts and missing items/locations |
