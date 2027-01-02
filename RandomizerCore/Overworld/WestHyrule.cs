@@ -42,6 +42,7 @@ public sealed class WestHyrule : World
     private Location fairyCave2;
 
     private int calderaCenterX, calderaCenterY;
+    private readonly bool CanWalkOnWaterWithBoots;
 
     private const int CALDERA_DEAD_ZONE_X = 7;
     private const int CALDERA_DEAD_ZONE_Y = 7;
@@ -55,6 +56,7 @@ public sealed class WestHyrule : World
     public WestHyrule(RandomizerProperties props, Random r, ROM rom) : base(r, RomMap.WEST_MAP_OFFSET)
     {
         isHorizontal = props.WestIsHorizontal;
+        CanWalkOnWaterWithBoots = props.CanWalkOnWaterWithBoots;
         List<Location> loadedLocations =
         [
             .. rom.LoadLocations(LocationID.WEST_NORTH_PALACE, 10),
@@ -506,11 +508,11 @@ public sealed class WestHyrule : World
 
     public override bool ValidateBasicRouting()
     {
-        if (biome == Biome.ISLANDS || biome == Biome.COASTAL_ISLANDS)
+        if (CanWalkOnWaterWithBoots && (biome == Biome.ISLANDS || biome == Biome.COASTAL_ISLANDS))
         {
             var start = startLocation ?? throw new InvalidOperationException("West Islands needs a starting location before terrain validation.");
             var targets = RequiredLocations(false, false).Union(GetContinentConnections());
-            // in addition to not allowing boots, we only route from the start location, not all continent connectors
+            // Route only from the player start. Continent connectors are targets, not additional starts.
             return ValidateBasicRouting([start], targets, assumeBoots: false);
         }
 
